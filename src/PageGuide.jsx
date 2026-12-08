@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useLocalization } from './lib/localization'
+import ReadAloudButton from './ReadAloudButton'
+import VoiceInputButton from './VoiceInputButton'
 
 const workspaceTopics = {
   Overview: [
@@ -72,7 +74,7 @@ const customerTopics = [
 const ignoredSearchTerms = new Set(['a', 'an', 'and', 'can', 'do', 'for', 'how', 'i', 'in', 'is', 'me', 'my', 'of', 'on', 'the', 'to', 'what', 'where', 'with'])
 
 export default function PageGuideDialog({ page, audience = 'workspace', onClose }) {
-  const { t } = useLocalization()
+  const { language, t } = useLocalization()
   const [query, setQuery] = useState('')
   const topics = audience === 'customer'
     ? customerTopics
@@ -91,9 +93,9 @@ export default function PageGuideDialog({ page, audience = 'workspace', onClose 
         <button type="button" className="page-guide-close" onClick={onClose} aria-label={t('Close page guide')}>×</button>
       </header>
       <p id="page-guide-description">{t('Search built-in guidance for this page. Your question and page data stay in this browser; this guide does not contact an AI service and does not provide medical advice.')}</p>
-      <label className="page-guide-search">{t('Search page guidance')}<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} maxLength="120" placeholder={t('Try status, stock, or permissions')} autoFocus /></label>
+      <label className="page-guide-search">{t('Search page guidance')}<div className="storefront-inline-voice-field"><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} maxLength="120" placeholder={t('Try status, stock, or permissions')} autoFocus /><VoiceInputButton lang={language} purpose="search" onTranscript={setQuery} /></div></label>
       <div className="page-guide-results" aria-live="polite">
-        {results.map((topic) => <article className="page-guide-topic" key={topic.title}><h3>{topic.translatedTitle}</h3><p>{topic.translatedAnswer}</p></article>)}
+        {results.map((topic) => <article className="page-guide-topic" key={topic.title}><div className="page-guide-topic-head"><h3>{topic.translatedTitle}</h3><ReadAloudButton compact text={`${topic.translatedTitle}. ${topic.translatedAnswer}`} /></div><p>{topic.translatedAnswer}</p></article>)}
         {!results.length && <p className="page-guide-empty">{t('No matching built-in guidance. Try a related page term or contact your store owner.')}</p>}
       </div>
       <p className="page-guide-note">{t('This local guide searches only the instructions shown here; it does not read customer, order, inventory, or account records.')}</p>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocalization } from './lib/localization'
+import ReadAloudButton from './ReadAloudButton'
 
 export default function MedicineLabelInformation({ information, medicineName }) {
   const { t } = useLocalization()
@@ -39,7 +40,12 @@ export default function MedicineLabelInformation({ information, medicineName }) 
             <span className="medicine-label-eyebrow">{t('PHARMACIST-REVIEWED LABEL SUMMARY')}</span>
             <h2 id="medicine-label-title">{medicineName}</h2>
           </div>
-          <button ref={closeRef} type="button" className="medicine-label-close" aria-label={t('Close medicine information')} onClick={closeDialog}>{t('Close')}</button>
+          <div className="medicine-label-header-actions">
+            <ReadAloudButton text={information
+              ? `${medicineName}. ${t('Uses stated in the label')}: ${information.uses}. ${t('Precautions')}: ${information.precautions}. ${t('Possible side effects')}: ${information.side_effects}. ${t('How to use')}: ${howToUse}`
+              : `${medicineName}. ${t('No pharmacist-reviewed manufacturer-label information is available for this listing yet. Ask a pharmacist for guidance.')} ${t('How to use')}: ${howToUse}`} />
+            <button ref={closeRef} type="button" className="medicine-label-close" aria-label={t('Close medicine information')} onClick={closeDialog}>{t('Close')}</button>
+          </div>
         </div>
         {information
           ? <>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest } from './lib/api'
 import ClinicVerificationAdmin from './ClinicVerificationAdmin'
-import { useLocalization } from './lib/localization'
+import { formatLocalizedDateTime, useLocalization } from './lib/localization'
 import './PlatformAdmin.css'
 
 const emptyRecall = {
@@ -21,10 +21,10 @@ function formatMessage(message, values) {
   ))
 }
 
-function formatDate(value, t) {
+function formatDate(value, language, t) {
   if (!value) return t('Not specified')
   const parsed = new Date(value)
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString('en-IN')
+  return Number.isNaN(parsed.getTime()) ? value : formatLocalizedDateTime(parsed, language)
 }
 
 async function fetchRecallAdminData(countryFilter, t) {
@@ -47,7 +47,7 @@ async function fetchRecallAdminData(countryFilter, t) {
 }
 
 export default function PlatformAdmin() {
-  const { t } = useLocalization()
+  const { language, t } = useLocalization()
   const [enabled, setEnabled] = useState(null)
   const [offlineDemo, setOfflineDemo] = useState(false)
   const [items, setItems] = useState([])
@@ -241,7 +241,7 @@ export default function PlatformAdmin() {
               <div><dt>{t('Effective')}</dt><dd>{item.effective_date || t('Not specified')}</dd></div>
             </dl>
             <a href={item.source_url} target="_blank" rel="noreferrer">{item.source_title} {t('(opens in new tab)')}</a>
-            <small>{formatMessage(t('Created {date} | record #{id}'), { date: formatDate(item.created_at, t), id: item.id })}</small>
+            <small>{formatMessage(t('Created {date} | record #{id}'), { date: formatDate(item.created_at, language, t), id: item.id })}</small>
           </article>)}</div>}
       </section>
 
@@ -249,7 +249,7 @@ export default function PlatformAdmin() {
         <div className="platform-admin-section-title"><div><h2>{t('Recent audit activity')}</h2><p>{t('Record creation and status changes are append-only for the application role.')}</p></div></div>
         {auditItems.length === 0 ? <div className="platform-admin-empty"><strong>{t('No audit events yet')}</strong></div> : <div className="platform-admin-audit">
           {auditItems.map((event) => <div className="platform-admin-audit-row" key={event.id}>
-            <strong>{event.action}</strong><span>{event.medicine_name} | #{event.recall_id}</span><small>{formatMessage(t('{date} | admin {actorUid}'), { date: formatDate(event.created_at, t), actorUid: event.actor_uid })}</small>
+            <strong>{event.action}</strong><span>{event.medicine_name} | #{event.recall_id}</span><small>{formatMessage(t('{date} | admin {actorUid}'), { date: formatDate(event.created_at, language, t), actorUid: event.actor_uid })}</small>
           </div>)}
         </div>}
       </section>

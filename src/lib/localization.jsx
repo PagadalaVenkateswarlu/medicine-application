@@ -6,6 +6,7 @@ import { operationsUiTranslations } from './operationsUiTranslations'
 import { complianceUiTranslations } from './complianceUiTranslations'
 import { commonUiTranslations } from './commonUiTranslations'
 import { customerEntryUiTranslations } from './customerEntryUiTranslations'
+import { extraUiTranslations } from './extraUiTranslations'
 
 export const appLanguages = [
   ['en-IN', 'English'],
@@ -356,7 +357,53 @@ const translationCatalogs = [
   storefrontUiTranslations,
   operationsUiTranslations,
   complianceUiTranslations,
+  extraUiTranslations,
 ]
+
+export const quickLanguageCodes = [
+  'en-IN',
+  'hi-IN',
+  'te-IN',
+  'ta-IN',
+  'kn-IN',
+  'ml-IN',
+  'mr-IN',
+  'bn-IN',
+  'gu-IN',
+  'pa-IN',
+  'or-IN',
+  'as-IN',
+  'ur-IN',
+]
+
+export function translateTemplate(t, source, values = {}) {
+  return Object.entries(values).reduce(
+    (message, [key, value]) => message.replaceAll(`{${key}}`, () => String(value)),
+    t(source),
+  )
+}
+
+export function formatLocalizedDate(value, language = 'en-IN', options) {
+  if (!value) return ''
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return String(value)
+  try {
+    return date.toLocaleDateString(language || 'en-IN', options)
+  } catch {
+    return date.toLocaleDateString('en-IN', options)
+  }
+}
+
+export function formatLocalizedDateTime(value, language = 'en-IN', options) {
+  if (!value) return ''
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return String(value)
+  try {
+    return date.toLocaleString(language || 'en-IN', options)
+  } catch {
+    return date.toLocaleString('en-IN', options)
+  }
+}
 
 const rightToLeftLanguages = new Set(['ks-IN', 'sd-IN', 'ur-IN'])
 const LocaleContext = createContext(null)

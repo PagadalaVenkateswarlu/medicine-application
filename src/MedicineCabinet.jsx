@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { apiRequest } from './lib/api'
 import { isLocalDemoMode } from './lib/localDemoMode'
-import { useLocalization } from './lib/localization'
+import { translateTemplate, useLocalization } from './lib/localization'
 import './MedicineCabinet.css'
 
 const emptyForm = {
@@ -183,7 +183,9 @@ export default function MedicineCabinet() {
             ? t('Mock medicine and photo saved on this device.')
             : t('Medicine and encrypted photo saved to your private cabinet.')
         } catch (cause) {
-          savedNotice = `Medicine saved, but its photo was not saved: ${cause instanceof Error ? cause.message : 'photo upload failed.'}`
+          savedNotice = translateTemplate(t, 'Medicine saved, but its photo was not saved: {reason}', {
+            reason: cause instanceof Error ? cause.message : t('photo upload failed.'),
+          })
         }
       } else if (packPhoto) {
         savedNotice = photoConsentGranted
@@ -234,7 +236,7 @@ export default function MedicineCabinet() {
     } catch (previewError) {
       setPackPhoto(null)
       setError(previewError instanceof Error
-        ? `Could not preview this image: ${previewError.message}`
+        ? translateTemplate(t, 'Could not preview this image: {reason}', { reason: previewError.message })
         : t('Could not preview this image.'))
     }
   }
@@ -486,9 +488,9 @@ export default function MedicineCabinet() {
         return <article className="medicine-cabinet-item" key={item.id}>
           <div className="medicine-cabinet-item-header">
             <div><h3>{item.medicine_name}</h3><p>{item.strength || t('Strength not recorded')} · {item.expiry_month} · {t('Qty')} {item.quantity ?? t('unknown')}</p></div>
-            <span className={`medicine-cabinet-expiry medicine-cabinet-expiry-${item.status.toLowerCase().replaceAll(' ', '-')}`}>{item.status}</span>
+            <span className={`medicine-cabinet-expiry medicine-cabinet-expiry-${item.status.toLowerCase().replaceAll(' ', '-')}`}>{t(item.status)}</span>
           </div>
-          <p className="medicine-cabinet-item-meta">{item.pack_condition || t('Pack condition not recorded')} · {item.storage_type || t('Storage not recorded')}{item.batch_number ? ` · ${t('Batch')} ${item.batch_number}` : ''}</p>
+          <p className="medicine-cabinet-item-meta">{item.pack_condition === 'sealed' ? t('Sealed') : item.pack_condition === 'opened' ? t('Opened') : t('Pack condition not recorded')} · {item.storage_type === 'ambient' ? t('Room temperature') : item.storage_type === 'refrigerated' ? t('Refrigerated') : t('Storage not recorded')}{item.batch_number ? ` · ${t('Batch')} ${item.batch_number}` : ''}</p>
           <ul className="medicine-cabinet-checklist">
             <li className={item.pack_condition === 'sealed' ? 'passed' : 'blocked'}>{t('Seal intact')}: {item.pack_condition === 'sealed' ? t('reported sealed') : item.pack_condition === 'opened' ? t('opened; not shareable') : t('not confirmed')}</li>
             <li className={item.status === 'OK' ? 'passed' : 'blocked'}>{t('Expiry over six months away')}: {item.status === 'OK' ? t('yes') : t('no / review')}</li>

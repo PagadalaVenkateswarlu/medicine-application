@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest } from './lib/api'
-import { useLocalization } from './lib/localization'
+import { formatLocalizedDateTime, useLocalization } from './lib/localization'
 
 function formatMessage(message, values) {
   return message.replace(/\{(\w+)\}/g, (placeholder, key) => (
@@ -8,14 +8,14 @@ function formatMessage(message, values) {
   ))
 }
 
-function formatTimestamp(value, t) {
+function formatTimestamp(value, language, t) {
   if (!value) return t('Not recorded')
   const parsed = new Date(value)
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString('en-IN')
+  return Number.isNaN(parsed.getTime()) ? value : formatLocalizedDateTime(parsed, language)
 }
 
 export default function ClinicVerificationAdmin() {
-  const { t } = useLocalization()
+  const { language, t } = useLocalization()
   const [enabled, setEnabled] = useState(null)
   const [items, setItems] = useState([])
   const [auditItems, setAuditItems] = useState([])
@@ -118,17 +118,17 @@ export default function ClinicVerificationAdmin() {
         : <div className="clinic-verification-records">{items.map((application) => <article className="clinic-verification-record" key={application.store_id}>
           <div className="platform-admin-record-top">
             <div>
-              <span className="platform-admin-status">{application.status.replaceAll('_', ' ')}</span>
+              <span className="platform-admin-status">{t(application.status === 'submitted' ? 'Submitted' : application.status === 'mock_approved' ? 'Mock approved' : application.status === 'mock_rejected' ? 'Mock rejected' : application.status.replaceAll('_', ' '))}</span>
               <h3>{application.legal_name}</h3>
             </div>
             <span className="clinic-verification-mock-badge">{t('MOCK')}</span>
           </div>
           <dl className="platform-admin-details clinic-verification-details">
-            <div><dt>{t('Business')}</dt><dd>{application.business_type}</dd></div>
+            <div><dt>{t('Business')}</dt><dd>{t(application.business_type === 'pharmacy' ? 'Pharmacy' : application.business_type === 'clinic' ? 'Clinic' : application.business_type)}</dd></div>
             <div><dt>{t('License number')}</dt><dd>{application.license_number}</dd></div>
             <div><dt>{t('License expiry')}</dt><dd>{application.license_expires_on}</dd></div>
             <div><dt>{t('Evidence metadata')}</dt><dd>{application.document_media_type}, {Math.max(1, Math.round(application.document_size_bytes / 1024))} KB</dd></div>
-            <div><dt>{t('Submitted')}</dt><dd>{formatTimestamp(application.submitted_at, t)}</dd></div>
+            <div><dt>{t('Submitted')}</dt><dd>{formatTimestamp(application.submitted_at, language, t)}</dd></div>
             <div><dt>{t('Store reference')}</dt><dd>{application.store_id}</dd></div>
           </dl>
           {application.review_note && <p className="clinic-verification-admin-note">{t('Previous mock note:')} {application.review_note}</p>}
@@ -147,7 +147,7 @@ export default function ClinicVerificationAdmin() {
         {auditItems.length === 0 ? <p className="platform-admin-loading">{t('No audit events yet.')}</p> : auditItems.map((event) => <div className="clinic-verification-audit-row" key={event.id}>
           <strong>{event.action.replaceAll('_', ' ')}</strong>
           <span>{formatMessage(t('Store {storeId} | actor {actorUid}'), { storeId: event.store_id, actorUid: event.actor_uid })}</span>
-          <small>{formatTimestamp(event.created_at, t)}</small>
+          <small>{formatTimestamp(event.created_at, language, t)}</small>
         </div>)}
       </div>
     </>}

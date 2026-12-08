@@ -1,5 +1,36 @@
 import { useEffect, useRef, useState } from 'react'
-import { appLanguages, useLocalization } from './lib/localization'
+import { appLanguages, quickLanguageCodes, useLocalization } from './lib/localization'
+
+export function QuickLanguageStrip({ className = '' }) {
+  const { language, setLanguage, t } = useLocalization()
+  const [showAll, setShowAll] = useState(false)
+  const visibleLanguages = showAll
+    ? appLanguages
+    : appLanguages.filter(([code]) => quickLanguageCodes.includes(code) || code === language)
+
+  return <section className={`quick-language-strip ${className}`.trim()} aria-label={t('Choose your language')}>
+    <div className="quick-language-strip-heading">
+      <span className="quick-language-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></svg>
+      </span>
+      <strong>{t('Choose your language')}</strong>
+      <button type="button" className="quick-language-more" onClick={() => setShowAll((current) => !current)} aria-expanded={showAll}>
+        {showAll ? t('Show fewer languages') : t('All 23 languages')}
+      </button>
+    </div>
+    <div className="quick-language-pills" role="group" aria-label={t('Choose language')}>
+      {visibleLanguages.map(([code, name]) => <button
+        key={code}
+        type="button"
+        className={`quick-language-pill ${language === code ? 'is-selected' : ''}`}
+        aria-pressed={language === code}
+        onClick={() => setLanguage(code)}
+      >
+        {name}
+      </button>)}
+    </div>
+  </section>
+}
 
 export default function LanguageSelector({ compact = false }) {
   const { language, setLanguage, t } = useLocalization()

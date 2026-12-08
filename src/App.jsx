@@ -12,8 +12,9 @@ import { StoreFeatureAvailability } from './FeatureAvailability'
 import ProviderMockWorkspace from './ProviderMockWorkspace'
 import PlatformAdmin from './PlatformAdmin'
 import PhoneVerification, { PhoneOtpSignIn } from './PhoneVerification'
-import { useLocalization } from './lib/localization'
-import LanguageSelector from './LanguageSelector'
+import { formatLocalizedDate, formatLocalizedDateTime, translateTemplate, useLocalization } from './lib/localization'
+import LanguageSelector, { QuickLanguageStrip } from './LanguageSelector'
+import ReadAloudButton from './ReadAloudButton'
 import { StorefrontAdmin, StorefrontChatInbox, StorefrontProfile } from './Storefront'
 import VoiceInputButton from './VoiceInputButton'
 import {
@@ -46,13 +47,6 @@ function getSupplierSite(company) {
 function supplierSearchUrl(supplier, medicine) {
   const search = `site:${supplier.domain} ${medicine} ${supplier.name} product`
   return `https://www.google.com/search?q=${encodeURIComponent(search)}`
-}
-
-function translateTemplate(t, source, values = {}) {
-  return Object.entries(values).reduce(
-    (message, [key, value]) => message.replaceAll(`{${key}}`, () => String(value)),
-    t(source),
-  )
 }
 
 const navGroups = [
@@ -220,8 +214,8 @@ function firstStaffPage(permissions) {
 }
 const customerPrivacyNoticeVersion = '2026-12-05-v2'
 
-function getAuthErrorMessage(error) {
-  return getIdentityPlatformErrorMessage(error)
+function getAuthErrorMessage(error, t) {
+  return getIdentityPlatformErrorMessage(error, t)
 }
 
 const tourSteps = [
@@ -293,7 +287,7 @@ function Brand({ compact = false }) {
 }
 
 function TeamAccess() {
-  const { t } = useLocalization()
+  const { language, t } = useLocalization()
   const [invitations, setInvitations] = useState([])
   const [email, setEmail] = useState('')
   const [defaultPermissions, setDefaultPermissions] = useState(defaultStaffPermissions)
@@ -443,7 +437,7 @@ function TeamAccess() {
     <section className="panel privacy-history-panel">
       <div className="panel-heading"><div><span className="panel-kicker">{t('CURRENT AND RECENT ACCESS')}</span><h2>{t('Staff invitations')}</h2></div><span className="channel-tag">{invitations.length}</span></div>
       {invitations.length ? <div className="privacy-audit-list">{invitations.map((invitation) => <div className="team-access-item" key={invitation.id}>
-        <div className="privacy-audit-row team-access-row"><strong>{invitation.email}</strong><span>{invitation.status === 'accepted' ? t('Staff access active') : translateTemplate(t, 'Invitation {status}', { status: invitation.status })}</span><time>{invitation.status === 'pending' ? translateTemplate(t, 'Expires {date}', { date: new Date(invitation.expires_at).toLocaleString('en-IN') }) : new Date(invitation.created_at).toLocaleDateString('en-IN')}</time>{['pending', 'accepted'].includes(invitation.status) && <button className="text-button" type="button" disabled={busy} onClick={() => void revoke(invitation)}>{invitation.status === 'accepted' ? t('Remove access') : t('Revoke invitation')}</button>}</div>
+        <div className="privacy-audit-row team-access-row"><strong>{invitation.email}</strong><span>{invitation.status === 'accepted' ? t('Staff access active') : translateTemplate(t, 'Invitation {status}', { status: invitation.status })}</span><time>{invitation.status === 'pending' ? translateTemplate(t, 'Expires {date}', { date: formatLocalizedDateTime(invitation.expires_at, language) }) : formatLocalizedDate(invitation.created_at, language)}</time>{['pending', 'accepted'].includes(invitation.status) && <button className="text-button" type="button" disabled={busy} onClick={() => void revoke(invitation)}>{invitation.status === 'accepted' ? t('Remove access') : t('Revoke invitation')}</button>}</div>
         {['pending', 'accepted'].includes(invitation.status) && <form className="team-staff-permission-form" onSubmit={(event) => void savePermissions(event, invitation)}>
           <fieldset className="team-permission-fieldset">
             <legend>{t('Allowed sections')}</legend>
@@ -1026,7 +1020,7 @@ function App() {
     } catch (error) {
       const emailAlreadyInUse = authMode === 'sign-up' && error?.code === 'auth/email-already-in-use'
       setAccountAlreadyExists(emailAlreadyInUse)
-      setAuthError(getAuthErrorMessage(error))
+      setAuthError(getAuthErrorMessage(error, t))
       if (authMode === 'sign-up' && identityPlatformAuth?.currentUser && !identityPlatformAuth.currentUser.emailVerified) {
         await identityPlatformSignOut(identityPlatformAuth).catch(() => {})
       }
@@ -1055,7 +1049,7 @@ function App() {
       setVerificationPending(false)
       setAuthMessage(t('A verification email has been sent. Check your inbox and spam folder before requesting another.'))
     } catch (error) {
-      setAuthError(getAuthErrorMessage(error))
+      setAuthError(getAuthErrorMessage(error, t))
     } finally {
       endAuthAction()
     }
@@ -1070,7 +1064,7 @@ function App() {
       setVerificationPending(false)
       setAuthMessage(t('Signed out. Sign in again after verifying your email.'))
     } catch (error) {
-      setAuthError(getAuthErrorMessage(error))
+      setAuthError(getAuthErrorMessage(error, t))
     } finally {
       endAuthAction()
     }
@@ -1081,7 +1075,7 @@ function App() {
       if (isDevAuthUser(authUser)) clearDevAuthSession()
       if (identityPlatformAuth) await identityPlatformSignOut(identityPlatformAuth)
     } catch (error) {
-      setNotice(`Could not sign out: ${error.message}`)
+      setNotice(translateTemplate(t, 'Could not sign out: {message}', { message: error.message }))
       return
     }
     setSignedIn(false)
@@ -1112,7 +1106,7 @@ function App() {
       setAuthRole(isPlatformAdmin ? 'platform_admin' : role === 'staff' ? 'staff' : 'owner')
       setStaffPermissions([])
       setActive(isPlatformAdmin ? 'Recall registry' : 'Overview')
-      setStoreName(isPlatformAdmin ? 'Platform administration' : '')
+      setStoreName(isPlatformAdmin ? t('Platform administration') : '')
       setSignedIn(true)
       setWorkspaceLoading(!isPlatformAdmin)
       setWorkspaceError('')
@@ -1120,17 +1114,17 @@ function App() {
       setAuthMessage('')
       setAuthReady(true)
     } catch (error) {
-      setAuthError(error instanceof Error ? error.message : isLocalDemoBuild() ? 'Could not start the mock demo session.' : 'Could not start the local development session.')
+      setAuthError(error instanceof Error ? error.message : t(isLocalDemoBuild() ? 'Could not start the mock demo session.' : 'Could not start the local development session.'))
     }
   }
 
   async function resetMockData() {
-    if (!window.confirm('Reset all synthetic demo data saved on this device?')) return
+    if (!window.confirm(t('Reset all synthetic demo data saved on this device?'))) return
     try {
       await apiRequest('/api/demo/reset', { method: 'POST', body: {} })
       window.location.reload()
     } catch (error) {
-      setNotice(`Could not reset mock data: ${error instanceof Error ? error.message : 'Unexpected error'}`)
+      setNotice(translateTemplate(t, 'Could not reset mock data: {message}', { message: error instanceof Error ? error.message : t('Unexpected error') }))
     }
   }
 
@@ -1159,11 +1153,11 @@ function App() {
     const transactionRetention = transactionRetentionValue ? Number(transactionRetentionValue) : null
     const privacyContactEmail = String(formData.get('privacy_contact_email') || '').trim()
     if (!Number.isInteger(customerRetention) || customerRetention < 1 || customerRetention > 120) {
-      setNotice('Customer retention must be between 1 and 120 months.')
+      setNotice(t('Customer retention must be between 1 and 120 months.'))
       return
     }
     if (transactionRetention !== null && (!Number.isInteger(transactionRetention) || transactionRetention < 1 || transactionRetention > 1200)) {
-      setNotice('Transaction retention must be between 1 and 1200 months, or left unset.')
+      setNotice(t('Transaction retention must be between 1 and 1200 months, or left unset.'))
       return
     }
     try {
@@ -1176,7 +1170,7 @@ function App() {
         },
       })
     } catch (error) {
-      setNotice(`Could not save privacy settings: ${error instanceof Error ? error.message : 'Unexpected error'}`)
+      setNotice(translateTemplate(t, 'Could not save privacy settings: {message}', { message: error instanceof Error ? error.message : t('Unexpected error') }))
       return
     }
     setPrivacySettings({
@@ -1185,7 +1179,7 @@ function App() {
       privacy_contact_email: privacyContactEmail,
     })
     await refreshPrivacyHistory()
-    setNotice('Privacy and retention settings saved.')
+    setNotice(t('Privacy and retention settings saved.'))
   }
 
   async function refreshPrivacyHistory() {
@@ -1194,7 +1188,7 @@ function App() {
       setAuditEvents(history.audit || [])
       setPrivacyRequests(history.requests || [])
     } catch (error) {
-      setNotice(`Could not refresh privacy history: ${error instanceof Error ? error.message : 'Unexpected error'}`)
+      setNotice(translateTemplate(t, 'Could not refresh privacy history: {message}', { message: error instanceof Error ? error.message : t('Unexpected error') }))
       return
     }
   }
@@ -1212,19 +1206,19 @@ function App() {
         },
       })
     } catch (error) {
-      setNotice(`Could not complete the customer data request: ${error instanceof Error ? error.message : 'Unexpected error'}`)
+      setNotice(translateTemplate(t, 'Could not complete the customer data request: {message}', { message: error instanceof Error ? error.message : t('Unexpected error') }))
       return false
     }
     try {
       const workspace = await apiRequest('/api/workspace')
       setSales(workspace.data?.sales || [])
     } catch (error) {
-      setNotice(`Erasure was processed, but sales could not be refreshed: ${error instanceof Error ? error.message : 'Unexpected error'}`)
+      setNotice(translateTemplate(t, 'Erasure was processed, but sales could not be refreshed: {message}', { message: error instanceof Error ? error.message : t('Unexpected error') }))
       return true
     }
     await refreshPrivacyHistory()
     const count = Number(result.records_anonymized) || 0
-    setNotice(`${count} transaction record${count === 1 ? '' : 's'} anonymized. Financial transaction fields were retained.`)
+    setNotice(translateTemplate(t, '{count} transaction records anonymized. Financial transaction fields were retained.', { count }))
     return true
   }
 
@@ -1246,7 +1240,7 @@ function App() {
     try {
       payload = await apiRequest('/api/privacy/export')
     } catch (error) {
-      setNotice(`Could not export store data: ${error instanceof Error ? error.message : 'Unexpected error'}`)
+      setNotice(translateTemplate(t, 'Could not export store data: {message}', { message: error instanceof Error ? error.message : t('Unexpected error') }))
       return false
     }
     await refreshPrivacyHistory()
@@ -1266,7 +1260,7 @@ function App() {
         },
       })
     } catch (error) {
-      setNotice(`Could not export customer data: ${error instanceof Error ? error.message : 'Unexpected error'}`)
+      setNotice(translateTemplate(t, 'Could not export customer data: {message}', { message: error instanceof Error ? error.message : t('Unexpected error') }))
       return false
     }
     const records = Array.isArray(matchingSales) ? matchingSales : []
@@ -1297,13 +1291,13 @@ function App() {
     try {
       savedMedicine = await apiRequest('/api/medicines', { method: 'POST', body: item })
     } catch (error) {
-      setNotice(`Could not add this medicine: ${error instanceof Error ? error.message : 'Unexpected error'}`)
+      setNotice(translateTemplate(t, 'Could not add this medicine: {message}', { message: error instanceof Error ? error.message : t('Unexpected error') }))
       return
     }
     setMedicines([savedMedicine, ...medicines])
     setModal(false)
     setForm({ name: '', brand: '', company: '', category: 'Pain relief', stock: '', price: '', publicListed: false, prescriptionRequired: false })
-    setNotice(`${item.name} added to inventory`)
+    setNotice(translateTemplate(t, '{medicine} added to inventory', { medicine: item.name }))
     window.setTimeout(() => setNotice(''), 2800)
   }
 
@@ -1330,9 +1324,9 @@ function App() {
       })
       setMedicines((current) => current.map((item) => item.id === medicine.id ? updated : item))
       setLabelInfoMedicine(null)
-      setNotice(`Manufacturer-label information saved for ${medicine.name}`)
+      setNotice(translateTemplate(t, 'Manufacturer-label information saved for {medicine}', { medicine: medicine.name }))
     } catch (error) {
-      setNotice(`Could not save medicine information: ${error instanceof Error ? error.message : 'Unexpected error'}`)
+      setNotice(translateTemplate(t, 'Could not save medicine information: {message}', { message: error instanceof Error ? error.message : t('Unexpected error') }))
     }
   }
 
@@ -1341,11 +1335,11 @@ function App() {
     try {
       await apiRequest(`/api/medicines/${id}`, { method: 'DELETE' })
     } catch (error) {
-      setNotice(`Could not remove this medicine: ${error instanceof Error ? error.message : 'Unexpected error'}`)
+      setNotice(translateTemplate(t, 'Could not remove this medicine: {message}', { message: error instanceof Error ? error.message : t('Unexpected error') }))
       return
     }
     setMedicines((current) => current.filter((medicine) => medicine.id !== id))
-    setNotice(`${item?.name || 'Medicine'} removed from inventory`)
+    setNotice(translateTemplate(t, '{medicine} removed from inventory', { medicine: item?.name || t('Medicine') }))
     window.setTimeout(() => setNotice(''), 2800)
   }
 
@@ -1373,9 +1367,9 @@ function App() {
       })
       setMedicines((current) => current.map((item) => item.id === id ? updated : item))
       setNotice(updated.image_cleanup_warning
-        || (publicListed ? `${medicine.name} is listed in the public store.` : `${medicine.name} was removed from the public store.`))
+        || translateTemplate(t, publicListed ? '{medicine} is listed in the public store.' : '{medicine} was removed from the public store.', { medicine: medicine.name }))
     } catch (error) {
-      setNotice(`Could not update public listing: ${error instanceof Error ? error.message : 'Unexpected error'}`)
+      setNotice(translateTemplate(t, 'Could not update public listing: {message}', { message: error instanceof Error ? error.message : t('Unexpected error') }))
     }
   }
 
@@ -1383,9 +1377,9 @@ function App() {
     try {
       const updated = await apiRequest(`/api/medicines/${id}/image`, { method: 'PUT', body: file })
       setMedicines((current) => current.map((item) => item.id === id ? updated : item))
-      setNotice(updated.image_cleanup_warning || `Product photo saved for ${updated.name}.`)
+      setNotice(updated.image_cleanup_warning || translateTemplate(t, 'Product photo saved for {medicine}.', { medicine: updated.name }))
     } catch (error) {
-      setNotice(`Could not upload this product photo: ${error instanceof Error ? error.message : 'Unexpected error'}`)
+      setNotice(translateTemplate(t, 'Could not upload this product photo: {message}', { message: error instanceof Error ? error.message : t('Unexpected error') }))
     }
   }
 
@@ -1393,9 +1387,9 @@ function App() {
     try {
       const updated = await apiRequest(`/api/medicines/${id}/image`, { method: 'DELETE' })
       setMedicines((current) => current.map((item) => item.id === id ? updated : item))
-      setNotice(updated.image_cleanup_warning || `Product photo removed for ${updated.name}.`)
+      setNotice(updated.image_cleanup_warning || translateTemplate(t, 'Product photo removed for {medicine}.', { medicine: updated.name }))
     } catch (error) {
-      setNotice(`Could not remove this product photo: ${error instanceof Error ? error.message : 'Unexpected error'}`)
+      setNotice(translateTemplate(t, 'Could not remove this product photo: {message}', { message: error instanceof Error ? error.message : t('Unexpected error') }))
     }
   }
 
@@ -1404,7 +1398,7 @@ function App() {
     const data = new FormData(event.currentTarget)
     const name = data.get('medicine')?.toString().trim()
     if (!name) return
-    const next = [{ name, company: data.get('company')?.toString() || 'Not specified', date: new Date().toLocaleDateString('en-IN'), status: 'To review' }, ...savedNotes]
+    const next = [{ name, company: data.get('company')?.toString() || 'Not specified', date: formatLocalizedDate(new Date(), language), status: 'To review' }, ...savedNotes]
     if (!await saveCollection('notes', next)) return
     setSavedNotes(next)
     event.currentTarget.reset()
@@ -1412,7 +1406,7 @@ function App() {
 
   function openTransaction(type, supplier = '', medicineId = null) {
     if (authRole === 'staff' && type === 'sale' && !staffPermissions.includes('sales')) {
-      setNotice('The store owner has not granted sales access.')
+      setNotice(t('The store owner has not granted sales access.'))
       return
     }
     setSelectedSupplier(supplier)
@@ -1421,37 +1415,37 @@ function App() {
 
   async function saveTransaction(transaction) {
     if (authRole === 'staff' && transaction.type === 'sale' && !staffPermissions.includes('sales')) {
-      setNotice('The store owner has not granted sales access.')
+      setNotice(t('The store owner has not granted sales access.'))
       return false
     }
     if (authRole === 'staff' && transaction.type !== 'sale') {
-      setNotice('Sales staff can record sales only. Ask the store owner to record purchases.')
+      setNotice(t('Sales staff can record sales only. Ask the store owner to record purchases.'))
       return false
     }
     const medicine = medicines.find((item) => item.id === Number(transaction.medicineId))
     if (!medicine) return false
     if (transaction.type === 'sale' && medicine.prescription_required && (authRole !== 'owner' || !transaction.pharmacistReviewCompleted)) {
-      setNotice('A responsible pharmacist must review prescription requirements and eligibility before this sale.')
+      setNotice(t('A responsible pharmacist must review prescription requirements and eligibility before this sale.'))
       return false
     }
     const quantity = Number(transaction.quantity)
     if (!Number.isSafeInteger(quantity) || quantity <= 0) {
-      setNotice('Enter a whole quantity greater than zero.')
+      setNotice(t('Enter a whole quantity greater than zero.'))
       return false
     }
     if (transaction.type === 'sale' && quantity > medicine.stock) {
-      setNotice(`Only ${medicine.stock} units of ${medicine.name} are currently in stock`)
+      setNotice(translateTemplate(t, 'Only {count} units of {medicine} are currently in stock', { count: medicine.stock, medicine: medicine.name }))
       window.setTimeout(() => setNotice(''), 3500)
       return false
     }
     const customer = String(transaction.customer || '').trim().slice(0, 100)
     const phone = String(transaction.phone || '').trim().slice(0, 32)
     if (transaction.type === 'sale' && (customer || phone) && !privacySettings.privacy_contact_email) {
-      setNotice('Configure a monitored privacy contact email before saving customer details.')
+      setNotice(t('Configure a monitored privacy contact email before saving customer details.'))
       return false
     }
     if (transaction.type === 'sale' && (customer || phone) && !transaction.customerConsent) {
-      setNotice('Confirm the customer agreed before saving their contact details.')
+      setNotice(t('Confirm the customer agreed before saving their contact details.'))
       return false
     }
 
@@ -1471,7 +1465,7 @@ function App() {
         },
       })
     } catch (requestError) {
-      setNotice(`Could not record this transaction: ${requestError instanceof Error ? requestError.message : 'Network error'}`)
+      setNotice(translateTemplate(t, 'Could not record this transaction: {message}', { message: requestError instanceof Error ? requestError.message : t('Network error') }))
       return false
     }
     const record = result.transaction
@@ -1512,73 +1506,88 @@ function App() {
     }
     setTransactionModal(null)
     setNotice(notificationFailures
-      ? `${transaction.type === 'purchase' ? 'Purchase' : 'Sale'} saved, but a notification could not be saved.`
-      : `${transaction.type === 'purchase' ? 'Purchase' : 'Sale'} recorded for ${medicine.name}`)
+      ? t(transaction.type === 'purchase' ? 'Purchase saved, but a notification could not be saved.' : 'Sale saved, but a notification could not be saved.')
+      : translateTemplate(t, transaction.type === 'purchase' ? 'Purchase recorded for {medicine}' : 'Sale recorded for {medicine}', { medicine: medicine.name }))
     window.setTimeout(() => setNotice(''), 2800)
     return true
   }
 
-  if (!authReady) return <main className="auth-page auth-loading"><p>Checking your secure session…</p></main>
+  if (!authReady) return <main className="auth-page auth-loading"><p>{t('Checking your secure session…')}</p></main>
 
-  if (signedIn && workspaceLoading) return <main className="auth-page auth-loading"><p>Loading your private store workspace…</p></main>
+  if (signedIn && workspaceLoading) return <main className="auth-page auth-loading"><p>{t('Loading your private store workspace…')}</p></main>
 
-  if (signedIn && workspaceError) return <main className="auth-page auth-loading"><section className="auth-form-wrap"><h2>Store data unavailable</h2><p className="auth-alert auth-alert-error">{workspaceError}</p><button className="primary-button auth-submit" onClick={() => window.location.reload()}>Retry</button>{import.meta.env.DEV && devAuthEnabled && import.meta.env.VITE_LOCAL_DEMO_DATA === 'true' && <button className="text-button" onClick={() => continueAsDevelopmentRole('owner')}>{isLocalDemoBuild() ? 'Continue with local mock data' : 'Continue with local development demo'}</button>}<button className="text-button" onClick={signOut}>Sign out</button></section></main>
+  if (signedIn && workspaceError) return <main className="auth-page auth-loading"><section className="auth-form-wrap"><h2>{t('Store data unavailable')}</h2><p className="auth-alert auth-alert-error">{workspaceError}</p><button className="primary-button auth-submit" onClick={() => window.location.reload()}>{t('Retry')}</button>{import.meta.env.DEV && devAuthEnabled && import.meta.env.VITE_LOCAL_DEMO_DATA === 'true' && <button className="text-button" onClick={() => continueAsDevelopmentRole('owner')}>{t(isLocalDemoBuild() ? 'Continue with local mock data' : 'Continue with local development demo')}</button>}<button className="text-button" onClick={signOut}>{t('Sign out')}</button></section></main>
 
   if (!signedIn) return <main className={`auth-page ${theme === 'dark' ? 'dark-theme' : ''} palette-${palette}`}>
     <section className="auth-story">
-      <div className="auth-top"><Brand /><div className="auth-top-actions"><span className="secure-label"><span className="secure-dot" /> {t('YOUR STORE, IN GOOD HEALTH')}</span><LanguageSelector compact /><button className="icon-button theme-toggle" aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} onClick={toggleTheme}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} /></button></div></div>
+      <div className="auth-top"><Brand /><div className="auth-top-actions"><span className="secure-label"><span className="secure-dot" /> {t('YOUR STORE, IN GOOD HEALTH')}</span><LanguageSelector compact /><button className="icon-button theme-toggle" aria-label={t(theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode')} title={t(theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode')} onClick={toggleTheme}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} /></button></div></div>
       <div className="auth-message">
         <div className="eyebrow"><span className="eyebrow-line" /> {t('A BETTER WAY TO CARE')}</div>
         <h1>{t('Good health')}<br /><em>{t('starts here.')}</em></h1>
-        <p>One thoughtful workspace for your inventory, customers, and every little detail that keeps your pharmacy moving.</p>
+        <p>{t('One thoughtful workspace for your inventory, customers, and every little detail that keeps your pharmacy moving.')}</p>
         <div className="auth-highlights">
-          <div className="highlight-item"><span className="highlight-icon"><Icon name="box" size={17} /></span><span>Know your stock, at a glance</span></div>
-          <div className="highlight-item"><span className="highlight-icon"><Icon name="trend" size={17} /></span><span>Make every sale count</span></div>
+          <div className="highlight-item"><span className="highlight-icon"><Icon name="box" size={17} /></span><span>{t('Know your stock, at a glance')}</span></div>
+          <div className="highlight-item"><span className="highlight-icon"><Icon name="trend" size={17} /></span><span>{t('Make every sale count')}</span></div>
         </div>
       </div>
       <div className="auth-illustration" aria-hidden="true">
         <div className="orbit orbit-one"></div><div className="orbit orbit-two"></div>
-        <div className="med-box med-box-back"><span>DAILY CARE</span><b>VITAMIN C</b><i>500 mg</i></div>
+        <div className="med-box med-box-back"><span>{t('DAILY CARE')}</span><b>VITAMIN C</b><i>500 mg</i></div>
         <div className="med-bottle"><div className="bottle-cap"></div><div className="bottle-label"><b>V<span>+</span></b><small>WELLNESS<br />FORMULA</small></div></div>
-        <div className="med-box med-box-front"><span>EVERYDAY ESSENTIALS</span><b>CARE,</b><b>MADE SIMPLE.</b><i>VENKATESWARA</i></div>
+        <div className="med-box med-box-front"><span>{t('EVERYDAY ESSENTIALS')}</span><b>CARE,</b><b>MADE SIMPLE.</b><i>VENKATESWARA</i></div>
         <div className="floating-pill"><span></span></div><div className="floating-cross">+</div>
       </div>
-      <div className="auth-bottom"><span>CAREFULLY RUN. THOUGHTFULLY STOCKED.</span><span>EST. WITH CARE · HYDERABAD</span></div>
+      <div className="auth-bottom"><span>{t('CAREFULLY RUN. THOUGHTFULLY STOCKED.')}</span><span>{t('EST. WITH CARE · HYDERABAD')}</span></div>
     </section>
     <section className="auth-panel">
       <div className="auth-form-wrap">
         <div className="mobile-brand"><Brand /></div>
+        <QuickLanguageStrip className="auth-quick-language" />
+        {!verificationPending && <div className="customer-entry-banner">
+          <div className="customer-entry-banner-head">
+            <div>
+              <span className="form-kicker">{t('FOR CUSTOMERS & PATIENTS')}</span>
+              <strong>{t('Looking for medicines near you?')}</strong>
+            </div>
+            <ReadAloudButton compact text={`${t('Looking for medicines near you?')} ${t('Browse nearby pharmacies, check listed medicines, and message a store in your language.')}`} />
+          </div>
+          <p>{t('Browse nearby pharmacies, check listed medicines, and message a store in your language.')}</p>
+          <a className="primary-button customer-entry-cta" href="/shop"><Icon name="store" size={16} /> <span>{t('Find medicines & pharmacies')}</span> <Icon name="arrow" size={15} /></a>
+        </div>}
         <span className="form-kicker">{t('WELCOME TO YOUR WORKSPACE')}</span>
-        <h2>{t(authMode === 'sign-up' ? 'Create your store account' : authMode === 'recovery' ? 'Reset your password' : authMode === 'update-password' ? 'Choose a new password' : 'Store owner and staff sign in')}</h2>
+        <div className="auth-heading-row">
+          <h2>{t(authMode === 'sign-up' ? 'Create your store account' : authMode === 'recovery' ? 'Reset your password' : authMode === 'update-password' ? 'Choose a new password' : 'Store owner and staff sign in')}</h2>
+          <ReadAloudButton compact text={t(authMode === 'sign-up' ? 'Create a private workspace for your store.' : 'Sign in with your assigned account. Your verified role determines which store pages and records you can access.')} />
+        </div>
         <p className="form-description">{t(authMode === 'sign-up' ? 'Create a private workspace for your store.' : 'Sign in with your assigned account. Your verified role determines which store pages and records you can access.')}</p>
         <div className="auth-palette-picker" aria-label={t('Choose your color theme')}>
           <span>{t('Choose your color theme')}</span>
-          <div>{paletteOptions.map(([value, label, color]) => <button key={value} type="button" className={palette === value ? 'selected' : ''} aria-label={`${label} color theme`} aria-pressed={palette === value} onClick={() => choosePalette(value)}><i style={{ background: color }} />{label}{palette === value && <Icon name="check" size={13} />}</button>)}</div>
+          <div>{paletteOptions.map(([value, label, color]) => <button key={value} type="button" className={palette === value ? 'selected' : ''} aria-label={translateTemplate(t, '{label} color theme', { label: t(label) })} aria-pressed={palette === value} onClick={() => choosePalette(value)}><i style={{ background: color }} />{t(label)}{palette === value && <Icon name="check" size={13} />}</button>)}</div>
         </div>
-        {!isIdentityPlatformConfigured && !devAuthEnabled && <p className="auth-alert auth-alert-error">Secure sign-in is unavailable until the Google Identity Platform web API key, auth domain, project ID, and app ID are configured. Copy <code>.env.example</code> to <code>.env.local</code> and set all four values.</p>}
-        {devAuthEnabled && <p className="auth-alert" role="note">{isLocalDemoBuild() ? 'Mock demo mode is enabled. These are synthetic roles and local-only records; do not enter real information.' : 'Local development sign-in is enabled. It is not a real account and must only be used with a local development API and test data.'}</p>}
+        {!isIdentityPlatformConfigured && !devAuthEnabled && <p className="auth-alert auth-alert-error">{t('Secure sign-in is unavailable until the Google Identity Platform web API key, auth domain, project ID, and app ID are configured. Copy .env.example to .env.local and set all four values.')}</p>}
+        {devAuthEnabled && <p className="auth-alert" role="note">{t(isLocalDemoBuild() ? 'Mock demo mode is enabled. These are synthetic roles and local-only records; do not enter real information.' : 'Local development sign-in is enabled. It is not a real account and must only be used with a local development API and test data.')}</p>}
         {authError && <p className="auth-alert auth-alert-error" role="alert">{authError}</p>}
         {accountAlreadyExists && <div className="auth-existing-account-actions">
-          <button type="button" onClick={() => { setAuthMode('sign-in'); setAuthError(''); setAccountAlreadyExists(false); setAuthMessage('Sign in with the email already registered to your account.') }}>Go to sign in</button>
-          <button type="button" onClick={() => { setAuthMode('recovery'); setAuthError(''); setAccountAlreadyExists(false); setAuthMessage('Enter the account email and we will send a password reset link if it exists.') }}>Reset password</button>
+          <button type="button" onClick={() => { setAuthMode('sign-in'); setAuthError(''); setAccountAlreadyExists(false); setAuthMessage(t('Sign in with the email already registered to your account.')) }}>{t('Go to sign in')}</button>
+          <button type="button" onClick={() => { setAuthMode('recovery'); setAuthError(''); setAccountAlreadyExists(false); setAuthMessage(t('Enter the account email and we will send a password reset link if it exists.')) }}>{t('Reset password')}</button>
         </div>}
         {authMessage && <p className="auth-alert" role="status">{authMessage}</p>}
         {verificationPending ? <div className="auth-form">
-          <button className="primary-button auth-submit" type="button" onClick={resendVerificationEmail} disabled={authBusy || !isIdentityPlatformConfigured}>{authBusy ? 'Please wait…' : 'Send verification email'} <Icon name="arrow" size={17} /></button>
-          <button className="text-button" type="button" onClick={cancelPendingVerification} disabled={authBusy}>Sign out</button>
+          <button className="primary-button auth-submit" type="button" onClick={resendVerificationEmail} disabled={authBusy || !isIdentityPlatformConfigured}>{t(authBusy ? 'Please wait…' : 'Send verification email')} <Icon name="arrow" size={17} /></button>
+          <button className="text-button" type="button" onClick={cancelPendingVerification} disabled={authBusy}>{t('Sign out')}</button>
         </div> : <form className="auth-form" onSubmit={handleAuthSubmit}>
-          {authMode === 'sign-up' && <><label htmlFor="store-name">Store name</label><input id="store-name" name="store_name" type="text" maxLength="120" autoComplete="organization" required /></>}
+          {authMode === 'sign-up' && <><label htmlFor="store-name">{t('Store name')}</label><input id="store-name" name="store_name" type="text" maxLength="120" autoComplete="organization" required /></>}
           {authMode !== 'update-password' && <><label htmlFor="email">{t('Email address')}</label><input id="email" name="email" type="email" autoComplete="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} required /></>}
-          {authMode !== 'recovery' && <><div className="password-label"><label htmlFor="password">{authMode === 'update-password' ? 'New password' : t('Password')}</label>{authMode === 'sign-in' && <button type="button" onClick={() => { setAuthMode('recovery'); setAuthError(''); setAuthMessage('') }}>{t('Forgot password?')}</button>}</div><input id="password" name="password" type="password" autoComplete={authMode === 'sign-in' ? 'current-password' : 'new-password'} minLength="12" required />{(authMode === 'sign-up' || authMode === 'update-password') && <small className="auth-password-hint">Use at least 12 characters. Choose a unique password.</small>}</>}
-          <button className="primary-button auth-submit" type="submit" disabled={authBusy || !isIdentityPlatformConfigured || (authMode === 'update-password' && !passwordResetCode)}>{authBusy ? 'Please wait…' : authMode === 'sign-up' ? t('Create account') : authMode === 'recovery' ? 'Send reset link' : authMode === 'update-password' ? 'Update password' : t('Sign in')} <Icon name="arrow" size={17} /></button>
+          {authMode !== 'recovery' && <><div className="password-label"><label htmlFor="password">{t(authMode === 'update-password' ? 'New password' : 'Password')}</label>{authMode === 'sign-in' && <button type="button" onClick={() => { setAuthMode('recovery'); setAuthError(''); setAuthMessage('') }}>{t('Forgot password?')}</button>}</div><input id="password" name="password" type="password" autoComplete={authMode === 'sign-in' ? 'current-password' : 'new-password'} minLength="12" required />{(authMode === 'sign-up' || authMode === 'update-password') && <small className="auth-password-hint">{t('Use at least 12 characters. Choose a unique password.')}</small>}</>}
+          <button className="primary-button auth-submit" type="submit" disabled={authBusy || !isIdentityPlatformConfigured || (authMode === 'update-password' && !passwordResetCode)}>{t(authBusy ? 'Please wait…' : authMode === 'sign-up' ? 'Create account' : authMode === 'recovery' ? 'Send reset link' : authMode === 'update-password' ? 'Update password' : 'Sign in')} <Icon name="arrow" size={17} /></button>
         </form>}
         {!verificationPending && authMode === 'sign-in' && <button className="phone-otp-signin-link" type="button" onClick={() => setPhoneOtpOpen(true)} disabled={!isIdentityPlatformConfigured}>{t('Sign in with phone OTP')}</button>}
-        {!verificationPending && <div className="signup-prompt">{authMode === 'sign-in' ? <>{t('New to Venkateswara?')} <button type="button" onClick={() => { setAuthMode('sign-up'); setAuthError(''); setAuthMessage('') }}>{t('Create account')}</button></> : <button type="button" onClick={() => { setAuthMode('sign-in'); setAuthError(''); setAuthMessage('') }}>Back to sign in</button>}</div>}
-        {devAuthEnabled && !verificationPending && <div className="dev-auth-actions"><button className="text-button" type="button" onClick={() => continueAsDevelopmentRole('owner')}>{isLocalDemoBuild() ? 'Continue as mock store owner' : 'Continue as local development store owner'}</button><button className="text-button" type="button" onClick={() => continueAsDevelopmentRole('staff')}>{isLocalDemoBuild() ? 'Continue as mock sales staff' : 'Continue as local development sales staff'}</button><button className="text-button" type="button" onClick={() => continueAsDevelopmentRole('platform_admin')}>{isLocalDemoBuild() ? 'Continue as mock platform admin' : 'Continue as local development platform admin'}</button></div>}
-        {!verificationPending &&         <a className="customer-store-link" href="/shop">{t('Customer store: browse pharmacies and medicines')}</a>}
+        {!verificationPending && <div className="signup-prompt">{authMode === 'sign-in' ? <>{t('New to Venkateswara?')} <button type="button" onClick={() => { setAuthMode('sign-up'); setAuthError(''); setAuthMessage('') }}>{t('Create account')}</button></> : <button type="button" onClick={() => { setAuthMode('sign-in'); setAuthError(''); setAuthMessage('') }}>{t('Back to sign in')}</button>}</div>}
+        {devAuthEnabled && !verificationPending && <div className="dev-auth-actions"><button className="text-button" type="button" onClick={() => continueAsDevelopmentRole('owner')}>{t(isLocalDemoBuild() ? 'Continue as mock store owner' : 'Continue as local development store owner')}</button><button className="text-button" type="button" onClick={() => continueAsDevelopmentRole('staff')}>{t(isLocalDemoBuild() ? 'Continue as mock sales staff' : 'Continue as local development sales staff')}</button><button className="text-button" type="button" onClick={() => continueAsDevelopmentRole('platform_admin')}>{t(isLocalDemoBuild() ? 'Continue as mock platform admin' : 'Continue as local development platform admin')}</button></div>}
+        {!verificationPending && <a className="customer-store-link" href="/shop">{t('Customer store: browse pharmacies and medicines')}</a>}
         <div className="auth-trust"><Icon name="check" size={15} /> {t('A calmer way to run your medical store.')}</div>
       </div>
-      <footer className="auth-footer"><span>© 2026 Venkateswara Medical Store</span><a href="mailto:support@venkateswaramedical.com">{t('Need a hand?')}</a></footer>
+      <footer className="auth-footer"><span>{t('© 2026 Venkateswara Medical Store')}</span><a href="mailto:support@venkateswaramedical.com">{t('Need a hand?')}</a></footer>
     </section>
     {phoneOtpOpen && <PhoneOtpSignIn
       onAuthAttempt={(pending) => { allowUnverifiedSession.current = pending }}
@@ -1608,44 +1617,44 @@ function App() {
         </div>)}
       </div>
       <div className="sidebar-bottom">
-        <div className="help-card"><button type="button" aria-label="Get help" aria-expanded={pageGuideOpen} onClick={() => setPageGuideOpen(true)}><Icon name="spark" size={15} /> Get help <Icon name="arrow" size={13} /></button></div>
-        <div className="sidebar-copyright">VENKATESWARA · MADE WITH CARE</div>
+        <div className="help-card"><button type="button" aria-label={t('Get help')} aria-expanded={pageGuideOpen} onClick={() => setPageGuideOpen(true)}><Icon name="spark" size={15} /> {t('Get help')} <Icon name="arrow" size={13} /></button></div>
+        <div className="sidebar-copyright">{t('VENKATESWARA · MADE WITH CARE')}</div>
       </div>
     </aside>
 
     <main className="main-panel">
-      {syntheticEnvironmentState === 'synthetic' && <div className="synthetic-test-banner" role="status">SYNTHETIC TEST ENVIRONMENT — use dummy customer, order, and medical data only. Review and completion actions are simulations; they do not authorize dispensing.</div>}
-      {syntheticEnvironmentState === 'unavailable' && <div className="synthetic-test-banner is-error" role="alert">Cannot verify this environment’s test-data status. Do not enter real or sensitive customer/medical data until the API status is available.</div>}
+      {syntheticEnvironmentState === 'synthetic' && <div className="synthetic-test-banner" role="status">{t('SYNTHETIC TEST ENVIRONMENT — use dummy customer, order, and medical data only. Review and completion actions are simulations; they do not authorize dispensing.')}</div>}
+      {syntheticEnvironmentState === 'unavailable' && <div className="synthetic-test-banner is-error" role="alert">{t('Cannot verify this environment’s test-data status. Do not enter real or sensitive customer/medical data until the API status is available.')}</div>}
       <header className="topbar">
         <div className="breadcrumb"><span>{t('Workspace')}</span><span className="crumb-slash">/</span><strong>{t(active)}</strong></div>
         <div className="topbar-actions">
           <LanguageSelector compact />
-          <span className="today-label">{new Date().toLocaleDateString(language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
+          <span className="today-label">{formatLocalizedDate(new Date(), language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
           {authRole !== 'platform_admin' && <button className="icon-button" aria-label={t('Refresh workspace data')} title={t('Refresh workspace data')} onClick={() => void workspaceRefreshRef.current?.()}><Icon name="refresh" size={18} /></button>}
           {authRole !== 'platform_admin' && <button className="tour-button" onClick={startTour} aria-label={`${t('Tour section')}: ${t(active)}`} aria-expanded={tourOpen}><span className="tour-button-icon"><Icon name="compass" size={16} /><i><Icon name="spark" size={9} /></i></span><span className="tour-button-copy"><strong>{t('Tour section')}</strong></span><Icon name="arrow" size={14} /></button>}
-          {isDevAuthUser(authUser) && isLocalDemoMode() && <button className="text-button" type="button" onClick={() => void resetMockData()}>Reset mock data</button>}
-          <button className="icon-button theme-toggle" aria-label="Toggle color theme" title="Toggle color theme" onClick={toggleTheme}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} /></button>
+          {isDevAuthUser(authUser) && isLocalDemoMode() && <button className="text-button" type="button" onClick={() => void resetMockData()}>{t('Reset mock data')}</button>}
+          <button className="icon-button theme-toggle" aria-label={t('Toggle color theme')} title={t('Toggle color theme')} onClick={toggleTheme}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} /></button>
           <div className="palette-wrap" ref={paletteRef}>
-            <button className="icon-button" aria-label="Choose color palette" aria-expanded={paletteOpen} title="Choose color palette" onClick={() => setPaletteOpen(!paletteOpen)}><Icon name="palette" size={18} /></button>
-            {paletteOpen && <div className="palette-menu"><strong>Workspace colors</strong><span>Choose an accent palette</span>{paletteOptions.map(([value, label, color]) => <button key={value} className={palette === value ? 'selected' : ''} onClick={() => choosePalette(value)}><i style={{ background: color }}></i>{label}{palette === value && <Icon name="check" size={14} />}</button>)}</div>}
+            <button className="icon-button" aria-label={t('Choose color palette')} aria-expanded={paletteOpen} title={t('Choose color palette')} onClick={() => setPaletteOpen(!paletteOpen)}><Icon name="palette" size={18} /></button>
+            {paletteOpen && <div className="palette-menu"><strong>{t('Workspace colors')}</strong><span>{t('Choose an accent palette')}</span>{paletteOptions.map(([value, label, color]) => <button key={value} className={palette === value ? 'selected' : ''} onClick={() => choosePalette(value)}><i style={{ background: color }}></i>{t(label)}{palette === value && <Icon name="check" size={14} />}</button>)}</div>}
           </div>
           {authRole === 'owner' && <div className="notification-wrap" ref={notificationRef}>
-            <button className="icon-button notification-button" aria-label={`Notifications${unreadNotifications ? `, ${unreadNotifications} unread` : ''}`} aria-expanded={notificationOpen} title="Notifications" onClick={() => setNotificationOpen(!notificationOpen)}><Icon name="bell" size={18} />{unreadNotifications > 0 && <span className="notification-count">{unreadNotifications > 9 ? '9+' : unreadNotifications}</span>}</button>
+            <button className="icon-button notification-button" aria-label={unreadNotifications ? translateTemplate(t, 'Notifications, {count} unread', { count: unreadNotifications }) : t('Notifications')} aria-expanded={notificationOpen} title={t('Notifications')} onClick={() => setNotificationOpen(!notificationOpen)}><Icon name="bell" size={18} />{unreadNotifications > 0 && <span className="notification-count">{unreadNotifications > 9 ? '9+' : unreadNotifications}</span>}</button>
             {notificationOpen && <NotificationPopover notifications={notifications} onOpen={openNotification} onViewAll={() => { setNotificationOpen(false); setActive('Notifications') }} onMarkAllRead={markAllNotificationsRead} />}
           </div>}
           <div className="profile-wrap" ref={profileRef}>
-            <button className="profile-button" aria-expanded={profileOpen} onClick={() => setProfileOpen(!profileOpen)} aria-label="Open profile menu"><span className="profile-avatar">{(authUser?.email || 'S').slice(0, 1).toUpperCase()}</span><span className="profile-copy"><strong>{storeName}</strong><small>{authRole === 'staff' ? 'Sales staff' : authRole === 'platform_admin' ? 'Platform admin' : 'Store owner'}</small></span></button>
-            {profileOpen && <div className="profile-menu"><strong>{storeName}</strong><span>{authUser?.email}</span>{authRole !== 'platform_admin' && <button onClick={() => { setProfileOpen(false); setPhoneVerificationOpen(true) }}>Phone verification</button>}{authRole === 'owner' && <button onClick={() => { setProfileOpen(false); navigateToSection('Privacy & data') }}><Icon name="users" size={15} /> Privacy & data</button>}<button onClick={() => { setProfileOpen(false); void signOut() }}><Icon name="logout" size={15} /> Sign out</button></div>}
+            <button className="profile-button" aria-expanded={profileOpen} onClick={() => setProfileOpen(!profileOpen)} aria-label={t('Open profile menu')}><span className="profile-avatar">{(authUser?.email || 'S').slice(0, 1).toUpperCase()}</span><span className="profile-copy"><strong>{storeName}</strong><small>{t(authRole === 'staff' ? 'Sales staff' : authRole === 'platform_admin' ? 'Platform admin' : 'Store owner')}</small></span></button>
+            {profileOpen && <div className="profile-menu"><strong>{storeName}</strong><span>{authUser?.email}</span>{authRole !== 'platform_admin' && <button onClick={() => { setProfileOpen(false); setPhoneVerificationOpen(true) }}>{t('Phone verification')}</button>}{authRole === 'owner' && <button onClick={() => { setProfileOpen(false); navigateToSection('Privacy & data') }}><Icon name="users" size={15} /> {t('Privacy & data')}</button>}<button onClick={() => { setProfileOpen(false); void signOut() }}><Icon name="logout" size={15} /> {t('Sign out')}</button></div>}
           </div>
         </div>
       </header>
 
       <div className="page-content">
         {isDevAuthUser(authUser) && <div className="demo-data-banner" role="note">
-          <strong>{isLocalDemoMode() ? 'MOCK DEMO ONLY' : 'LOCAL TEST DATA'}</strong>
-          <span>{isLocalDemoMode()
+          <strong>{t(isLocalDemoMode() ? 'MOCK DEMO ONLY' : 'LOCAL TEST DATA')}</strong>
+          <span>{t(isLocalDemoMode()
             ? 'Records and changes are synthetic and saved only on this device. No order, SMS, push, payment, or AI provider is contacted. Do not enter real information or fulfill demo requests.'
-            : 'Use synthetic records only. Do not enter real customer information or fulfill test requests.'}</span>
+            : 'Use synthetic records only. Do not enter real customer information or fulfill test requests.')}</span>
         </div>}
         {active === 'Overview' && <Overview medicines={medicines} sales={sales} stockCount={stockCount} lowStock={lowStock} outOfStock={outOfStock} orderCount={onlineOrders.length} setActive={navigateToSection} onNewSale={() => openTransaction('sale')} canRecordSale={authRole === 'owner' || staffPermissions.includes('sales')} isStaff={authRole === 'staff'} />}
         {(active === 'Inventory' || active === 'Out of stock') && <Inventory medicines={filteredMedicines} query={query} setQuery={setQuery} onSearch={() => setInventorySearchQuery(query)} category={category} setCategory={setCategory} sort={sort} setSort={setSort} isOut={active === 'Out of stock'} isDemoMode={isDevAuthUser(authUser)} onAdd={() => setModal(true)} onDelete={deleteMedicine} onTogglePublic={toggleMedicineListing} onUploadImage={uploadMedicinePhoto} onRemoveImage={removeMedicinePhoto} onEditLabelInformation={setLabelInfoMedicine} canManageInventory={authRole === 'owner'} canManagePublic={authRole === 'owner'} />}
@@ -1762,14 +1771,14 @@ function Overview({ medicines, sales, stockCount, lowStock, outOfStock, orderCou
     <PageHeading eyebrow={now.toLocaleDateString(language, { weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase()} title={<>{t('A good day to')} <em>{t('take care.')}</em></>} description={isStaff ? 'Check current stock and record a sale. Financial history and customer details are restricted to the store owner.' : 'A clear view of your store activity.'} action={canRecordSale && <button className="primary-button" onClick={onNewSale} disabled={!saleableCount}><Icon name="plus" size={16} /> {t('Record a sale')}</button>} />
     <div className="stats-grid" data-tour-target="Overview">
       {isStaff ? <>
-        <StatCard label="Medicines listed" value={medicines.length.toLocaleString('en-IN')} change="In this store" caption="select to search stock" icon="box" tone="mint" onClick={() => setActive('Inventory')} />
-        <StatCard label="Units in stock" value={stockCount.toLocaleString('en-IN')} change="Across listed medicines" caption="select to review inventory" icon="box" tone="blue" onClick={() => setActive('Inventory')} />
-        <StatCard label="Needs attention" value={String(lowStock.length + outOfStock.length).padStart(2, '0')} change={`${outOfStock.length} out of stock`} caption="select to review stock" icon="alert" tone="peach" onClick={() => setActive('Out of stock')} />
-        {canRecordSale && <StatCard label="Sale entry" value="Ready" change="Current sales only" caption="select to record a sale" icon="trend" tone="lavender" onClick={() => setActive('Sales')} />}
+        <StatCard label="Medicines listed" value={medicines.length.toLocaleString(language)} change="In this store" caption="select to search stock" icon="box" tone="mint" onClick={() => setActive('Inventory')} />
+        <StatCard label="Units in stock" value={stockCount.toLocaleString(language)} change="Across listed medicines" caption="select to review inventory" icon="box" tone="blue" onClick={() => setActive('Inventory')} />
+        <StatCard label="Needs attention" value={String(lowStock.length + outOfStock.length).padStart(2, '0')} change={translateTemplate(t, '{count} out of stock', { count: outOfStock.length })} caption="select to review stock" icon="alert" tone="peach" onClick={() => setActive('Out of stock')} />
+        {canRecordSale && <StatCard label="Sale entry" value={t('Ready')} change="Current sales only" caption="select to record a sale" icon="trend" tone="lavender" onClick={() => setActive('Sales')} />}
       </> : <>
-        <StatCard label="Today's sales" value={money(todaySales)} change="Recorded today" caption={`${sales.filter((sale) => getLocalDateKey(sale.createdAt || sale.date) === todayKey).length} sales`} icon="trend" tone="mint" onClick={() => setActive('Sales')} />
-        <StatCard label="Items in stock" value={stockCount.toLocaleString('en-IN')} change={`${medicines.length} medicines`} caption="across all categories" icon="box" tone="blue" onClick={() => setActive('Inventory')} />
-        <StatCard label="Needs attention" value={String(lowStock.length + outOfStock.length).padStart(2, '0')} change={`${outOfStock.length} out of stock`} caption="restock when you can" icon="alert" tone="peach" onClick={() => setActive('Out of stock')} />
+        <StatCard label="Today's sales" value={money(todaySales)} change="Recorded today" caption={translateTemplate(t, '{count} sales', { count: sales.filter((sale) => getLocalDateKey(sale.createdAt || sale.date) === todayKey).length })} icon="trend" tone="mint" onClick={() => setActive('Sales')} />
+        <StatCard label="Items in stock" value={stockCount.toLocaleString(language)} change={translateTemplate(t, '{count} medicines', { count: medicines.length })} caption="across all categories" icon="box" tone="blue" onClick={() => setActive('Inventory')} />
+        <StatCard label="Needs attention" value={String(lowStock.length + outOfStock.length).padStart(2, '0')} change={translateTemplate(t, '{count} out of stock', { count: outOfStock.length })} caption="restock when you can" icon="alert" tone="peach" onClick={() => setActive('Out of stock')} />
         <StatCard label="Online orders" value={String(orderCount).padStart(2, '0')} change="Connected provider data" caption="no channel connected" icon="globe" tone="lavender" onClick={() => setActive('Online orders')} />
       </>}
     </div>
@@ -1784,7 +1793,7 @@ function Overview({ medicines, sales, stockCount, lowStock, outOfStock, orderCou
       {!isStaff && <section className="panel sales-panel">
         <div className="panel-heading"><div><span className="panel-kicker">{t('A LITTLE PERSPECTIVE')}</span><h2>{t('Sales at a glance')}</h2></div><FilterSelect label={t('Filter dashboard sales by date range')} value={salesRange} options={rangeOptions.map((option) => ({ ...option, label: t(option.label), description: t(option.description) }))} onChange={setSalesRange} className="sales-range-filter" /></div>
         <div className="sales-total"><strong>{money(rangeTotal)}</strong><small>{t('recorded {range}').replace('{range}', t(rangeLabels[salesRange].toLowerCase()))}</small></div>
-        <div className="chart-area"><div className="chart-y-labels"><span>{money(chartMax)}</span><span>{money(Math.round(chartMax * .66))}</span><span>{money(Math.round(chartMax * .33))}</span><span>₹0</span></div><div className="chart-bars">{chartBuckets.map(({ date, amount }, index) => <div className="chart-column" key={index}><div className="chart-bar-wrap"><div className={`chart-bar ${salesRange === '7d' && getLocalDateKey(date) === todayKey ? 'chart-bar-highlight' : ''}`} style={{ height: `${amount ? amount / chartMax * 100 : 0}%` }}><span className="bar-tooltip">{money(amount)}</span></div></div><span className="chart-day">{salesRange === '7d' ? date.toLocaleDateString('en-IN', { weekday: 'short' }) : salesRange === '1m' ? `Week ${index + 1}` : date.toLocaleDateString('en-IN', { month: 'short' })}</span></div>)}</div></div>
+        <div className="chart-area"><div className="chart-y-labels"><span>{money(chartMax)}</span><span>{money(Math.round(chartMax * .66))}</span><span>{money(Math.round(chartMax * .33))}</span><span>₹0</span></div><div className="chart-bars">{chartBuckets.map(({ date, amount }, index) => <div className="chart-column" key={index}><div className="chart-bar-wrap"><div className={`chart-bar ${salesRange === '7d' && getLocalDateKey(date) === todayKey ? 'chart-bar-highlight' : ''}`} style={{ height: `${amount ? amount / chartMax * 100 : 0}%` }}><span className="bar-tooltip">{money(amount)}</span></div></div><span className="chart-day">{salesRange === '7d' ? formatLocalizedDate(date, language, { weekday: 'short' }) : salesRange === '1m' ? translateTemplate(t, 'Week {number}', { number: index + 1 }) : formatLocalizedDate(date, language, { month: 'short' })}</span></div>)}</div></div>
         <div className="chart-footer"><span><i className="legend-dot"></i> {t(rangeLabels[salesRange])}</span><button className="text-button" onClick={() => setActive('Reports')}>{t('View reports')} <Icon name="arrow" size={14} /></button></div>
       </section>}
       <section className="panel attention-panel">
@@ -1798,7 +1807,7 @@ function Overview({ medicines, sales, stockCount, lowStock, outOfStock, orderCou
       <section className="panel best-panel staff-lookup-card"><div className="panel-heading"><div><span className="panel-kicker">{t('STOCK LOOKUP')}</span><h2>{t('Find a medicine')}</h2></div><span className="stat-icon icon-mint"><Icon name="search" size={17} /></span></div><p>{t('Search the store inventory to check current stock and the listed customer price.')}</p><button className="secondary-button" onClick={() => setActive('Inventory')}>{t('Search medicine stock')} <Icon name="arrow" size={14} /></button></section>
     </div> : <div className="lower-grid">
       <section className="panel best-panel"><div className="panel-heading"><div><span className="panel-kicker">{t('YOUR INVENTORY')}</span><h2>{t('Top sellers')}</h2></div><button className="more-button" onClick={() => setActive('Inventory')}>{t('Inventory')} <Icon name="arrow" size={14} /></button></div>{medicines.slice().sort((a, b) => b.sales - a.sales).slice(0, 3).map((item, index) => <div className="best-row" key={item.id}><span className="rank-number">0{index + 1}</span><MedicineProductImage medicineId={item.id} name={item.name} imageUrl={item.image_url} imageAvailable={item.image_available} variant="compact" /><div className="best-name"><strong>{item.name}</strong><span>{item.brand} · {item.category}</span></div><div className="best-sales"><strong>{item.sales}</strong><span>{t('units sold')}</span></div><span className="mini-trend">↗</span></div>)}{!medicines.length && <div className="empty-state"><strong>{t('No inventory yet')}</strong><p>{t('Add medicines to start tracking stock.')}</p></div>}</section>
-      <section className="insight-card"><div className="insight-glow"></div><span className="insight-label"><Icon name="spark" size={14} /> STORE INSIGHTS</span><h2>{bestMedicine ? <>A small insight,<br /><em>from your data.</em></> : <>Start with<br /><em>your store data.</em></>}</h2><p>{bestMedicine ? `${bestMedicine.name} is currently your top seller with ${bestMedicine.sales} units sold.` : 'Add inventory and record sales to see useful operational summaries here.'}</p><button className="insight-link" onClick={() => setActive('AI insights')}>Explore your insights <Icon name="arrow" size={15} /></button><div className="insight-decoration">✳</div></section>
+      <section className="insight-card"><div className="insight-glow"></div><span className="insight-label"><Icon name="spark" size={14} /> {t('STORE INSIGHTS')}</span><h2>{bestMedicine ? <>{t('A small insight,')}<br /><em>{t('from your data.')}</em></> : <>{t('Start with')}<br /><em>{t('your store data.')}</em></>}</h2><p>{bestMedicine ? translateTemplate(t, '{medicine} is currently your top seller with {count} units sold.', { medicine: bestMedicine.name, count: bestMedicine.sales }) : t('Add inventory and record sales to see useful operational summaries here.')}</p><button className="insight-link" onClick={() => setActive('AI insights')}>{t('Explore your insights')} <Icon name="arrow" size={15} /></button><div className="insight-decoration">✳</div></section>
     </div>}
     <div className="overview-footnote"><span><i className="live-dot"></i> {t('Your workspace is up to date')}</span><span>{t('Figures are calculated from your saved records.')}</span></div>
   </>
@@ -1836,15 +1845,16 @@ function MedicinePhotoUpload({ medicine, onUpload, onRemove }) {
 }
 
 function StaffSales({ medicines, canViewInventory, onRecord, onSearchInventory, onViewOutOfStock }) {
+  const { language, t } = useLocalization()
   const availableCount = medicines.filter((medicine) => medicine.stock > 0 && !medicine.prescription_required).length
   const outOfStockCount = medicines.filter((medicine) => medicine.stock === 0).length
   return <>
-    <PageHeading eyebrow="SALES ENTRY" title="Record a sale." description="Search current stock and record the sale in progress. Past bills, purchase costs, and customer details are restricted to the store owner." action={<button className="primary-button" onClick={onRecord} disabled={!availableCount}><Icon name="plus" size={16} /> New sale</button>} />
+    <PageHeading eyebrow="SALES ENTRY" title="Record a sale." description="Search current stock and record the sale in progress. Past bills, purchase costs, and customer details are restricted to the store owner." action={<button className="primary-button" onClick={onRecord} disabled={!availableCount}><Icon name="plus" size={16} /> {t('New sale')}</button>} />
     <div className="stats-grid" data-tour-target="Sales">
-      <StatCard label={canViewInventory ? 'Available medicines' : 'Sellable medicines'} value={availableCount.toLocaleString('en-IN')} change="Currently in stock" caption={canViewInventory ? 'select to search inventory' : 'select to start a sale'} icon="box" tone="mint" onClick={canViewInventory ? onSearchInventory : onRecord} />
-      {canViewInventory && <StatCard label="Out of stock" value={outOfStockCount.toLocaleString('en-IN')} change="Not available to sell" caption="select to review stock" icon="alert" tone="peach" onClick={onViewOutOfStock} />}
+      <StatCard label={canViewInventory ? 'Available medicines' : 'Sellable medicines'} value={availableCount.toLocaleString(language)} change="Currently in stock" caption={canViewInventory ? 'select to search inventory' : 'select to start a sale'} icon="box" tone="mint" onClick={canViewInventory ? onSearchInventory : onRecord} />
+      {canViewInventory && <StatCard label="Out of stock" value={outOfStockCount.toLocaleString(language)} change="Not available to sell" caption="select to review stock" icon="alert" tone="peach" onClick={onViewOutOfStock} />}
     </div>
-    <section className="panel staff-sales-note"><strong>Transaction history is owner-only.</strong><p>After saving, this page will not show past bill amounts or customer information. The store owner can review historical records.</p></section>
+    <section className="panel staff-sales-note"><strong>{t('Transaction history is owner-only.')}</strong><p>{t('After saving, this page will not show past bill amounts or customer information. The store owner can review historical records.')}</p></section>
   </>
 }
 
@@ -1855,7 +1865,7 @@ function Inventory({ medicines, query, setQuery, onSearch, category, setCategory
     const count = value === 'All categories'
       ? medicines.length
       : medicines.filter((item) => item.category === value).length
-    return { value, label: t(value), description: `${count} ${count === 1 ? 'medicine' : 'medicines'} shown` }
+    return { value, label: t(value), description: translateTemplate(t, count === 1 ? '{count} medicine shown' : '{count} medicines shown', { count }) }
   })
   const mostAtRiskCategory = categories.slice(1)
     .map((value) => ({
@@ -1866,8 +1876,8 @@ function Inventory({ medicines, query, setQuery, onSearch, category, setCategory
     .sort((left, right) => right.count - left.count)[0]
   const categorySuggestion = mostAtRiskCategory && {
     value: mostAtRiskCategory.value,
-    label: `Review ${t(mostAtRiskCategory.value)}`,
-    description: `${mostAtRiskCategory.count} ${mostAtRiskCategory.count === 1 ? 'medicine' : 'medicines'} at 20 units or less`,
+    label: translateTemplate(t, 'Review {category}', { category: t(mostAtRiskCategory.value) }),
+    description: translateTemplate(t, mostAtRiskCategory.count === 1 ? '{count} medicine at 20 units or less' : '{count} medicines at 20 units or less', { count: mostAtRiskCategory.count }),
   }
   const sortOptions = [
     ...(canManageInventory ? [{ value: 'sales', label: t('Best selling'), description: t('Highest recorded sales first') }] : []),
@@ -1876,11 +1886,11 @@ function Inventory({ medicines, query, setQuery, onSearch, category, setCategory
   ]
   return <>
     <PageHeading eyebrow={isOut ? 'INVENTORY · RESTOCKING' : 'YOUR SHELVES, AT A GLANCE'} title={isOut ? 'Out of stock' : 'Medicine inventory'} description={isOut ? 'A list of essentials that could use a restock.' : canManageInventory ? 'Search and manage your medicine catalog, quantities, listed prices, and product photos.' : 'Search medicines and check current stock and listed customer prices.'} action={canManageInventory && <button className="primary-button" onClick={onAdd}><Icon name="plus" size={16} /> {t('Add medicine')}</button>} />
-    <div className="inventory-summary"><div><span className="inventory-summary-icon"><Icon name="box" size={18} /></span><strong>{medicines.length}</strong><span>{isOut ? 'medicines to restock' : 'medicines shown'}</span></div><span className="summary-separator"></span><div><span className="inventory-summary-icon summary-attention"><Icon name="alert" size={18} /></span><strong>{medicines.filter((item) => item.stock <= 20).length}</strong><span>{t('Needs attention')}</span></div><span className="inventory-updated"><i className="live-dot"></i> {t('Updated just now')}</span></div>
+    <div className="inventory-summary"><div><span className="inventory-summary-icon"><Icon name="box" size={18} /></span><strong>{medicines.length}</strong><span>{t(isOut ? 'medicines to restock' : 'medicines shown')}</span></div><span className="summary-separator"></span><div><span className="inventory-summary-icon summary-attention"><Icon name="alert" size={18} /></span><strong>{medicines.filter((item) => item.stock <= 20).length}</strong><span>{t('Needs attention')}</span></div><span className="inventory-updated"><i className="live-dot"></i> {t('Updated just now')}</span></div>
     <section className="panel inventory-panel">
       <div className="inventory-toolbar" data-tour-target={isOut ? 'Out of stock' : 'Inventory'}>
         <form className="search-field inventory-search" onSubmit={(event) => { event.preventDefault(); onSearch() }}>
-          <span className="inventory-search-input"><Icon name="search" size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t('Search store medicines')} /><VoiceInputButton lang={language} purpose="inventory medicine search" onTranscript={setQuery} /></span>
+          <span className="inventory-search-input"><Icon name="search" size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t('Search store medicines')} placeholder={t('Search store medicines')} /><VoiceInputButton lang={language} purpose="inventory medicine search" onTranscript={setQuery} /></span>
           <button type="submit" className="search-submit-button">{t('Search')}</button>
         </form>
         <div className="toolbar-filters">
@@ -1888,16 +1898,17 @@ function Inventory({ medicines, query, setQuery, onSearch, category, setCategory
           <div className="sort-control"><span>{t('Sort by')}</span><FilterSelect label={t('Sort medicines')} value={canManageInventory ? sort : sort === 'stock' ? 'stock' : 'name'} options={sortOptions} onChange={setSort} suggestion={{ value: 'stock', label: t('Review lowest stock'), description: t('Prioritize medicines with fewer units') }} /></div>
         </div>
       </div>
-      {canManagePublic && <p className="medicine-photo-policy-note">Only upload a clear photo of the exact product packaging that you own or are licensed to use. Photos on listed products are publicly visible; do not include customer details or prescription labels.</p>}
-      <div className="table-scroll"><table className="data-table"><thead><tr><th>{t('Medicine inventory')}</th><th>{t('Company / Brand')}</th><th>{t('Category')}</th><th>{t('In stock')}</th><th>{t('Unit price')}</th>{canManageInventory && <th>{t('Sales')}</th>}<th>{t('Expiry')}</th><th>{t('Medicine information')}</th>{canManagePublic && <th>{t('Public listing')}</th>}{canManageInventory && <th></th>}</tr></thead><tbody>{medicines.map((item) => <tr key={item.id}><td><div className="medicine-cell"><MedicineProductImage medicineId={item.id} name={item.name} imageUrl={item.image_url} imageAvailable={item.image_available} variant="compact" /><div className="medicine-cell-copy"><strong>{item.name}</strong><span>{item.generic}</span>{canManagePublic && (item.public_listed ? <MedicinePhotoUpload medicine={item} onUpload={onUploadImage} onRemove={onRemoveImage} /> : <small className="product-photo-hint">{t('List this medicine to add a public pack photo.')}</small>)}</div></div></td><td><div className="company-cell"><strong>{item.company}</strong><span>{item.brand}</span></div></td><td><span className="category-chip">{item.category}</span></td><td><span className={`stock-value ${item.stock === 0 ? 'stock-text-zero' : item.stock <= 20 ? 'stock-text-low' : ''}`}><i></i>{item.stock === 0 ? t('Out of stock') : `${item.stock} units`}</span></td><td className="price-cell">{money(item.price)}</td>{canManageInventory && <td><span className="sales-count">{item.sales} <small>units</small></span></td>}<td className="expiry-cell">{item.expiry}</td><td className="medicine-info-cell"><div className="medicine-info-actions"><MedicineLabelInformation information={item.label_information} medicineName={item.name} />{canManageInventory && <button className="text-button" type="button" onClick={() => onEditLabelInformation(item)}>{isDemoMode ? t('Preview info workflow') : item.label_information ? t('Review / edit') : t('Add verified info')}</button>}</div></td>{canManagePublic && <td><label className="public-listing-control"><input type="checkbox" checked={Boolean(item.public_listed)} onChange={(event) => onTogglePublic(item.id, event.target.checked)} aria-label={`${t('Public listing')}: ${item.public_listed ? t('Listed') : t('List')} — ${item.name}`} />{item.public_listed ? t('Listed') : t('List')}</label></td>}{canManageInventory && <td><button className="row-delete" title={t('Remove medicine')} aria-label={`${t('Remove medicine')}: ${item.name}`} onClick={() => onDelete(item.id)}><Icon name="close" size={16} /></button></td>}</tr>)}</tbody></table>
+      {canManagePublic && <p className="medicine-photo-policy-note">{t('Only upload a clear photo of the exact product packaging that you own or are licensed to use. Photos on listed products are publicly visible; do not include customer details or prescription labels.')}</p>}
+      <div className="table-scroll"><table className="data-table"><thead><tr><th>{t('Medicine inventory')}</th><th>{t('Company / Brand')}</th><th>{t('Category')}</th><th>{t('In stock')}</th><th>{t('Unit price')}</th>{canManageInventory && <th>{t('Sales')}</th>}<th>{t('Expiry')}</th><th>{t('Medicine information')}</th>{canManagePublic && <th>{t('Public listing')}</th>}{canManageInventory && <th></th>}</tr></thead><tbody>{medicines.map((item) => <tr key={item.id}><td><div className="medicine-cell"><MedicineProductImage medicineId={item.id} name={item.name} imageUrl={item.image_url} imageAvailable={item.image_available} variant="compact" /><div className="medicine-cell-copy"><strong>{item.name}</strong><span>{item.generic}</span>{canManagePublic && (item.public_listed ? <MedicinePhotoUpload medicine={item} onUpload={onUploadImage} onRemove={onRemoveImage} /> : <small className="product-photo-hint">{t('List this medicine to add a public pack photo.')}</small>)}</div></div></td><td><div className="company-cell"><strong>{item.company}</strong><span>{item.brand}</span></div></td><td><span className="category-chip">{t(item.category)}</span></td><td><span className={`stock-value ${item.stock === 0 ? 'stock-text-zero' : item.stock <= 20 ? 'stock-text-low' : ''}`}><i></i>{item.stock === 0 ? t('Out of stock') : translateTemplate(t, '{count} units', { count: item.stock })}</span></td><td className="price-cell">{money(item.price)}</td>{canManageInventory && <td><span className="sales-count">{item.sales} <small>{t('units')}</small></span></td>}<td className="expiry-cell">{item.expiry}</td><td className="medicine-info-cell"><div className="medicine-info-actions"><MedicineLabelInformation information={item.label_information} medicineName={item.name} />{canManageInventory && <button className="text-button" type="button" onClick={() => onEditLabelInformation(item)}>{isDemoMode ? t('Preview info workflow') : item.label_information ? t('Review / edit') : t('Add verified info')}</button>}</div></td>{canManagePublic && <td><label className="public-listing-control"><input type="checkbox" checked={Boolean(item.public_listed)} onChange={(event) => onTogglePublic(item.id, event.target.checked)} aria-label={`${t('Public listing')}: ${item.public_listed ? t('Listed') : t('List')} — ${item.name}`} />{item.public_listed ? t('Listed') : t('List')}</label></td>}{canManageInventory && <td><button className="row-delete" title={t('Remove medicine')} aria-label={`${t('Remove medicine')}: ${item.name}`} onClick={() => onDelete(item.id)}><Icon name="close" size={16} /></button></td>}</tr>)}</tbody></table>
       {medicines.length === 0 && <div className="empty-state"><span className="empty-icon"><Icon name="search" size={22} /></span><strong>{t('No medicines found')}</strong><p>{t('Try changing your search or category filter.')}</p></div>}</div>
       <div className="table-footer"><span>{t('Showing')} <strong>{medicines.length}</strong> {t('medicines')}</span><span>{canManageInventory ? t('Sales ranked by units sold') : t('Select a medicine to record its current sale')}</span></div>
     </section>
-    <div className="footnote-card"><span className="footnote-icon"><Icon name="spark" size={17} /></span><p><strong>A note on keeping things fresh</strong><br />Review stock and expiry dates regularly to help your customers find what they need.</p></div>
+    <div className="footnote-card"><span className="footnote-icon"><Icon name="spark" size={17} /></span><p><strong>{t('A note on keeping things fresh')}</strong><br />{t('Review stock and expiry dates regularly to help your customers find what they need.')}</p></div>
   </>
 }
 
 function MedicineLabelInformationDialog({ medicine, isDemoMode, onClose, onSave }) {
+  const { t } = useLocalization()
   const information = medicine.label_information || {}
   const searchQuery = `${medicine.name} ${medicine.brand || ''} ${medicine.company || ''} official manufacturer package insert`.trim()
   const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(searchQuery)}`
@@ -1919,40 +1930,42 @@ function MedicineLabelInformationDialog({ medicine, isDemoMode, onClose, onSave 
 
   return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
     <form className="medicine-modal label-information-editor" onSubmit={submit}>
-      <div className="modal-heading"><div><span className="section-eyebrow">MANUFACTURER LABEL</span><h2>{medicine.name}</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
-      <p className="detail-note">Find the official manufacturer package insert, verify the exact product and source, then summarize only its uses, precautions, and possible side effects. Do not enter dose, duration, or treatment instructions; this form does not fetch or generate medical content.</p>
+      <div className="modal-heading"><div><span className="section-eyebrow">{t('MANUFACTURER LABEL')}</span><h2>{medicine.name}</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label={t('Close')}><Icon name="close" /></button></div>
+      <p className="detail-note">{t('Find the official manufacturer package insert, verify the exact product and source, then summarize only its uses, precautions, and possible side effects. Do not enter dose, duration, or treatment instructions; this form does not fetch or generate medical content.')}</p>
       {isDemoMode
-        ? <p className="demo-label-info-warning" role="note">This workspace contains synthetic medicines. Do not add or publish medical information for demo records.</p>
-        : <a className="secondary-button label-search-link" href={searchUrl} target="_blank" rel="noopener noreferrer">Search web for package insert <Icon name="arrow" size={14} /></a>}
-      <label>Uses stated in the label<textarea name="uses" required maxLength="3000" defaultValue={information.uses || ''} /></label>
-      <label>Precautions<textarea name="precautions" required maxLength="3000" defaultValue={information.precautions || ''} /></label>
-      <label>Possible side effects<textarea name="side_effects" required maxLength="3000" defaultValue={information.side_effects || ''} /></label>
-      <label>Manufacturer insert title<input name="source_title" required maxLength="200" defaultValue={information.source_title || ''} /></label>
-      <label>Official manufacturer insert URL<input name="source_url" type="url" pattern="https://.*" required maxLength="2048" placeholder="https://manufacturer.example/leaflet.pdf" defaultValue={information.source_url || ''} /></label>
-      <label>Responsible pharmacist name<input name="reviewer_name" required maxLength="120" defaultValue={information.reviewer_name || ''} /></label>
-      <label className="privacy-consent"><input name="pharmacist_review_confirmed" type="checkbox" required /><span>I am the responsible pharmacist and have verified this summary against the official manufacturer insert for this exact product. The app does not verify my credentials.</span></label>
-      <div className="modal-actions"><button type="button" className="secondary-button" onClick={onClose}>Cancel</button><button type="submit" className="primary-button" disabled={isDemoMode}>Save reviewed information</button></div>
+        ? <p className="demo-label-info-warning" role="note">{t('This workspace contains synthetic medicines. Do not add or publish medical information for demo records.')}</p>
+        : <a className="secondary-button label-search-link" href={searchUrl} target="_blank" rel="noopener noreferrer">{t('Search web for package insert')} <Icon name="arrow" size={14} /></a>}
+      <label>{t('Uses stated in the label')}<textarea name="uses" required maxLength="3000" defaultValue={information.uses || ''} /></label>
+      <label>{t('Precautions')}<textarea name="precautions" required maxLength="3000" defaultValue={information.precautions || ''} /></label>
+      <label>{t('Possible side effects')}<textarea name="side_effects" required maxLength="3000" defaultValue={information.side_effects || ''} /></label>
+      <label>{t('Manufacturer insert title')}<input name="source_title" required maxLength="200" defaultValue={information.source_title || ''} /></label>
+      <label>{t('Official manufacturer insert URL')}<input name="source_url" type="url" pattern="https://.*" required maxLength="2048" placeholder="https://manufacturer.example/leaflet.pdf" defaultValue={information.source_url || ''} /></label>
+      <label>{t('Responsible pharmacist name')}<input name="reviewer_name" required maxLength="120" defaultValue={information.reviewer_name || ''} /></label>
+      <label className="privacy-consent"><input name="pharmacist_review_confirmed" type="checkbox" required /><span>{t('I am the responsible pharmacist and have verified this summary against the official manufacturer insert for this exact product. The app does not verify my credentials.')}</span></label>
+      <div className="modal-actions"><button type="button" className="secondary-button" onClick={onClose}>{t('Cancel')}</button><button type="submit" className="primary-button" disabled={isDemoMode}>{t('Save reviewed information')}</button></div>
     </form>
   </div>
 }
 
 function Transactions({ kind, records = [], onRecord }) {
+  const { language, t } = useLocalization()
   const isSales = kind === 'Sales'
   const recordsPanelRef = useRef(null)
   const focusRecords = () => recordsPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const recordedAmount = records.reduce((sum, record) => sum + Number(record.amount || 0), 0)
   const recordedUnits = records.reduce((sum, record) => sum + Number(record.quantity || 0), 0)
   return <>
-    <PageHeading eyebrow={isSales ? 'THE MOMENTS THAT MATTER' : 'KEEPING YOUR SHELVES READY'} title={isSales ? 'Sales, thoughtfully tracked.' : 'Purchases & suppliers.'} description={isSales ? 'A clear picture of what your customers are taking home.' : 'Stay on top of incoming stock and supplier orders.'} action={<button className="primary-button" onClick={onRecord}><Icon name="plus" size={16} /> {isSales ? 'Record a sale' : 'Record a received purchase'}</button>} />
-    <div className="stats-grid transaction-stats"><StatCard label={isSales ? 'Recorded sales' : 'Recorded purchases'} value={money(recordedAmount)} change={`${records.length} saved records`} caption={`${recordedUnits} units · select to review`} icon={isSales ? 'trend' : 'cart'} tone="mint" onClick={focusRecords} /><StatCard label={isSales ? 'Recorded bills' : 'Purchase records'} value={String(records.length).padStart(2, '0')} change="Saved to your store" caption={`${isSales ? 'customer sales' : 'received purchases'} · select to review`} icon="bookmark" tone="blue" onClick={focusRecords} /><StatCard label={isSales ? 'Average recorded bill' : 'Units purchased'} value={isSales ? money(records.length ? Math.round(recordedAmount / records.length) : 0) : recordedUnits.toLocaleString('en-IN')} change={isSales ? 'Per recorded sale' : 'Across saved records'} caption={`${isSales ? 'based on saved sales' : 'items received'} · select to review`} icon="box" tone="lavender" onClick={focusRecords} /><StatCard label="Saved records" value={records.length.toLocaleString('en-IN')} change="Private store data" caption="select to review this account" icon="users" tone="peach" onClick={focusRecords} /></div>
-    <section ref={recordsPanelRef} className="panel transaction-panel"><div className="panel-heading" data-tour-target={kind}><div><span className="panel-kicker">A LITTLE HISTORY</span><h2>{isSales ? 'Recent sales' : 'Recent purchases'}</h2></div><span className="channel-tag">{records.length} saved</span></div>
-      {records.length ? <table className="data-table"><thead><tr><th>{isSales ? 'BILL / CUSTOMER' : 'ORDER / SUPPLIER'}</th><th>ITEMS</th><th>DATE & TIME</th><th>PAYMENT</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody>{records.map((record) => <tr key={record.id}><td><div className="company-cell"><strong>{record.reference}</strong><span>{isSales ? record.customer || 'Walk-in customer' : record.company}</span></div></td><td>{record.quantity} × {record.medicine}</td><td className="expiry-cell">{record.date}</td><td><span className="category-chip">{record.payment}</span></td><td className="price-cell">{money(record.amount)}</td><td><span className="status-pill status-done">{record.status}</span></td></tr>)}</tbody></table> : <div className="empty-state"><span className="empty-icon"><Icon name={isSales ? 'receipt' : 'cart'} size={22} /></span><strong>No saved records yet</strong><p>Records you enter for this store will appear here.</p></div>}
+    <PageHeading eyebrow={isSales ? 'THE MOMENTS THAT MATTER' : 'KEEPING YOUR SHELVES READY'} title={isSales ? 'Sales, thoughtfully tracked.' : 'Purchases & suppliers.'} description={isSales ? 'A clear picture of what your customers are taking home.' : 'Stay on top of incoming stock and supplier orders.'} action={<button className="primary-button" onClick={onRecord}><Icon name="plus" size={16} /> {t(isSales ? 'Record a sale' : 'Record a received purchase')}</button>} />
+    <div className="stats-grid transaction-stats"><StatCard label={isSales ? 'Recorded sales' : 'Recorded purchases'} value={money(recordedAmount)} change={translateTemplate(t, '{count} saved records', { count: records.length })} caption={translateTemplate(t, '{count} units · select to review', { count: recordedUnits })} icon={isSales ? 'trend' : 'cart'} tone="mint" onClick={focusRecords} /><StatCard label={isSales ? 'Recorded bills' : 'Purchase records'} value={String(records.length).padStart(2, '0')} change="Saved to your store" caption={translateTemplate(t, '{kind} · select to review', { kind: t(isSales ? 'customer sales' : 'received purchases') })} icon="bookmark" tone="blue" onClick={focusRecords} /><StatCard label={isSales ? 'Average recorded bill' : 'Units purchased'} value={isSales ? money(records.length ? Math.round(recordedAmount / records.length) : 0) : recordedUnits.toLocaleString(language)} change={isSales ? 'Per recorded sale' : 'Across saved records'} caption={translateTemplate(t, '{kind} · select to review', { kind: t(isSales ? 'based on saved sales' : 'items received') })} icon="box" tone="lavender" onClick={focusRecords} /><StatCard label="Saved records" value={records.length.toLocaleString(language)} change="Private store data" caption="select to review this account" icon="users" tone="peach" onClick={focusRecords} /></div>
+    <section ref={recordsPanelRef} className="panel transaction-panel"><div className="panel-heading" data-tour-target={kind}><div><span className="panel-kicker">{t('A LITTLE HISTORY')}</span><h2>{t(isSales ? 'Recent sales' : 'Recent purchases')}</h2></div><span className="channel-tag">{translateTemplate(t, '{count} saved', { count: records.length })}</span></div>
+      {records.length ? <table className="data-table"><thead><tr><th>{t(isSales ? 'BILL / CUSTOMER' : 'ORDER / SUPPLIER')}</th><th>{t('ITEMS')}</th><th>{t('DATE & TIME')}</th><th>{t('PAYMENT')}</th><th>{t('AMOUNT')}</th><th>{t('STATUS')}</th></tr></thead><tbody>{records.map((record) => <tr key={record.id}><td><div className="company-cell"><strong>{record.reference}</strong><span>{isSales ? (record.customer || t('Walk-in customer')) : record.company}</span></div></td><td>{record.quantity} × {record.medicine}</td><td className="expiry-cell">{record.date}</td><td><span className="category-chip">{t(record.payment)}</span></td><td className="price-cell">{money(record.amount)}</td><td><span className="status-pill status-done">{t(record.status)}</span></td></tr>)}</tbody></table> : <div className="empty-state"><span className="empty-icon"><Icon name={isSales ? 'receipt' : 'cart'} size={22} /></span><strong>{t('No saved records yet')}</strong><p>{t('Records you enter for this store will appear here.')}</p></div>}
     </section>
-    <div className="footnote-card"><span className="footnote-icon"><Icon name="spark" size={17} /></span><p><strong>{isSales ? 'Every visit is a relationship.' : 'A little planning goes a long way.'}</strong><br />{isSales ? 'Saved sales update stock and units sold. Only enter customer details that are necessary for your store.' : 'Received purchases update on-hand stock and are saved to your store account.'}</p></div>
+    <div className="footnote-card"><span className="footnote-icon"><Icon name="spark" size={17} /></span><p><strong>{t(isSales ? 'Every visit is a relationship.' : 'A little planning goes a long way.')}</strong><br />{t(isSales ? 'Saved sales update stock and units sold. Only enter customer details that are necessary for your store.' : 'Received purchases update on-hand stock and are saved to your store account.')}</p></div>
   </>
 }
 
 function Bills({ sales, purchases, onPrintBill, onRecordSale, onRecordPurchase }) {
+  const { language, t } = useLocalization()
   const [view, setView] = useState('sales')
   const isSales = view === 'sales'
   const records = (isSales ? sales : purchases).slice().sort((a, b) => Date.parse(b.createdAt || b.date) - Date.parse(a.createdAt || a.date))
@@ -1961,26 +1974,26 @@ function Bills({ sales, purchases, onPrintBill, onRecordSale, onRecordPurchase }
   const recordAction = isSales ? onRecordSale : onRecordPurchase
 
   return <>
-    <PageHeading eyebrow="YOUR STORE'S FINANCIAL RECORDS" title="Bills & transaction history." description="Print a customer-ready receipt or review sales and received purchases saved to your store account." action={<button className="primary-button" onClick={recordAction}><Icon name="plus" size={16} /> {isSales ? 'Record a sale' : 'Record a purchase'}</button>} />
+    <PageHeading eyebrow="YOUR STORE’S FINANCIAL RECORDS" title="Bills & transaction history." description="Print a customer-ready receipt or review sales and received purchases saved to your store account." action={<button className="primary-button" onClick={recordAction}><Icon name="plus" size={16} /> {t(isSales ? 'Record a sale' : 'Record a purchase')}</button>} />
     <div className="stats-grid bills-stats">
-      <StatCard label="Sales bills" value={sales.length.toLocaleString('en-IN')} change="Saved customer sales" caption={`${money(salesTotal)} · select to view`} icon="receipt" tone="mint" onClick={() => setView('sales')} />
-      <StatCard label="Purchase records" value={purchases.length.toLocaleString('en-IN')} change="Received stock entries" caption={`${money(purchasesTotal)} · select to view`} icon="cart" tone="blue" onClick={() => setView('purchases')} />
-      <StatCard label="Sales total" value={money(salesTotal)} change="Across saved bills" caption={`${sales.reduce((sum, record) => sum + Number(record.quantity || 0), 0).toLocaleString('en-IN')} units sold · select to view`} icon="trend" tone="lavender" onClick={() => setView('sales')} />
-      <StatCard label="Purchases total" value={money(purchasesTotal)} change="Across saved purchases" caption={`${purchases.reduce((sum, record) => sum + Number(record.quantity || 0), 0).toLocaleString('en-IN')} units received · select to view`} icon="box" tone="peach" onClick={() => setView('purchases')} />
+      <StatCard label="Sales bills" value={sales.length.toLocaleString(language)} change="Saved customer sales" caption={translateTemplate(t, '{amount} · select to view', { amount: money(salesTotal) })} icon="receipt" tone="mint" onClick={() => setView('sales')} />
+      <StatCard label="Purchase records" value={purchases.length.toLocaleString(language)} change="Received stock entries" caption={translateTemplate(t, '{amount} · select to view', { amount: money(purchasesTotal) })} icon="cart" tone="blue" onClick={() => setView('purchases')} />
+      <StatCard label="Sales total" value={money(salesTotal)} change="Across saved bills" caption={translateTemplate(t, '{count} units sold · select to view', { count: sales.reduce((sum, record) => sum + Number(record.quantity || 0), 0).toLocaleString(language) })} icon="trend" tone="lavender" onClick={() => setView('sales')} />
+      <StatCard label="Purchases total" value={money(purchasesTotal)} change="Across saved purchases" caption={translateTemplate(t, '{count} units received · select to view', { count: purchases.reduce((sum, record) => sum + Number(record.quantity || 0), 0).toLocaleString(language) })} icon="box" tone="peach" onClick={() => setView('purchases')} />
     </div>
     <section className="panel transaction-panel bills-panel">
       <div className="panel-heading bills-heading" data-tour-target="Bills">
-        <div><span className="panel-kicker">SAVED ON THIS DEVICE</span><h2>{isSales ? 'Customer sales bills' : 'Purchase history'}</h2></div>
-        <div className="bill-tabs" role="tablist" aria-label="Bill history type">
-          <button type="button" role="tab" aria-selected={isSales} className={isSales ? 'active' : ''} onClick={() => setView('sales')}>Sales bills <span>{sales.length}</span></button>
-          <button type="button" role="tab" aria-selected={!isSales} className={!isSales ? 'active' : ''} onClick={() => setView('purchases')}>Purchases <span>{purchases.length}</span></button>
+        <div><span className="panel-kicker">{t('SAVED ON THIS DEVICE')}</span><h2>{t(isSales ? 'Customer sales bills' : 'Purchase history')}</h2></div>
+        <div className="bill-tabs" role="tablist" aria-label={t('Bill history type')}>
+          <button type="button" role="tab" aria-selected={isSales} className={isSales ? 'active' : ''} onClick={() => setView('sales')}>{t('Sales bills')} <span>{sales.length}</span></button>
+          <button type="button" role="tab" aria-selected={!isSales} className={!isSales ? 'active' : ''} onClick={() => setView('purchases')}>{t('Purchases')} <span>{purchases.length}</span></button>
         </div>
       </div>
-      {records.length ? <div className="bill-table-wrap"><table className="data-table bill-table"><thead><tr><th>{isSales ? 'BILL / CUSTOMER' : 'PURCHASE / SUPPLIER'}</th><th>MEDICINE</th><th>QTY</th><th>{isSales ? 'UNIT PRICE' : 'UNIT COST'}</th><th>DATE & TIME</th><th>AMOUNT</th>{isSales && <th></th>}</tr></thead><tbody>
-        {records.map((record) => <tr key={record.id}><td><div className="company-cell"><strong>{record.reference}</strong><span>{isSales ? (record.customer || 'Walk-in customer') : record.company}</span></div></td><td>{record.medicine}</td><td>{record.quantity}</td><td>{money(record.unitPrice)}</td><td className="expiry-cell">{record.date}</td><td className="price-cell">{money(record.amount)}</td>{isSales && <td><button type="button" className="text-button print-button" onClick={() => onPrintBill(record)}><Icon name="print" size={14} /> Print</button></td>}</tr>)}
-      </tbody></table></div> : <div className="empty-state bills-empty"><span className="empty-state-icon"><Icon name={isSales ? 'receipt' : 'cart'} size={21} /></span><strong>No {isSales ? 'sales bills' : 'purchase records'} yet</strong><p>{isSales ? 'Record a sale to create a customer bill you can print or save as PDF.' : 'Record a received purchase to start building your purchase history.'}</p><button className="secondary-button" onClick={recordAction}><Icon name="plus" size={14} /> {isSales ? 'Record a sale' : 'Record a purchase'}</button></div>}
+      {records.length ? <div className="bill-table-wrap"><table className="data-table bill-table"><thead><tr><th>{t(isSales ? 'BILL / CUSTOMER' : 'PURCHASE / SUPPLIER')}</th><th>{t('MEDICINE')}</th><th>{t('QTY')}</th><th>{t(isSales ? 'UNIT PRICE' : 'UNIT COST')}</th><th>{t('DATE & TIME')}</th><th>{t('AMOUNT')}</th>{isSales && <th></th>}</tr></thead><tbody>
+        {records.map((record) => <tr key={record.id}><td><div className="company-cell"><strong>{record.reference}</strong><span>{isSales ? (record.customer || t('Walk-in customer')) : record.company}</span></div></td><td>{record.medicine}</td><td>{record.quantity}</td><td>{money(record.unitPrice)}</td><td className="expiry-cell">{record.date}</td><td className="price-cell">{money(record.amount)}</td>{isSales && <td><button type="button" className="text-button print-button" onClick={() => onPrintBill(record)}><Icon name="print" size={14} /> {t('Print')}</button></td>}</tr>)}
+      </tbody></table></div> : <div className="empty-state bills-empty"><span className="empty-state-icon"><Icon name={isSales ? 'receipt' : 'cart'} size={21} /></span><strong>{t(isSales ? 'No sales bills yet' : 'No purchase records yet')}</strong><p>{t(isSales ? 'Record a sale to create a customer bill you can print or save as PDF.' : 'Record a received purchase to start building your purchase history.')}</p><button className="secondary-button" onClick={recordAction}><Icon name="plus" size={14} /> {t(isSales ? 'Record a sale' : 'Record a purchase')}</button></div>}
     </section>
-    <div className="footnote-card"><span className="footnote-icon"><Icon name="receipt" size={17} /></span><p><strong>Clear records, ready when you need them.</strong><br />Sales bills and purchase history are saved to your account. Use Print on a sales bill to print it or choose Save as PDF in your browser's print dialog.</p></div>
+    <div className="footnote-card"><span className="footnote-icon"><Icon name="receipt" size={17} /></span><p><strong>{t('Clear records, ready when you need them.')}</strong><br />{t("Sales bills and purchase history are saved to your account. Use Print on a sales bill to print it or choose Save as PDF in your browser's print dialog.")}</p></div>
   </>
 }
 
@@ -2006,7 +2019,7 @@ function Orders({ orders, onConnect, onSelectOrder }) {
   return <>
     <PageHeading eyebrow="FROM YOUR ONLINE CHANNELS" title="Online orders." description="Review order data only after an authorized provider integration is connected." action={<button className="secondary-button" onClick={onConnect}><Icon name="link" size={16} /> {t('Connections')}</button>} />
     <div className="stats-grid"><StatCard label="Orders received" value={String(orders.length).padStart(2, '0')} change="Provider feed only" caption={orders.length ? 'select to review orders' : 'select to connect a provider'} icon="globe" tone="mint" onClick={openOrders} /><StatCard label="Ready to pack" value={String(orders.filter((order) => order.status.toLowerCase().includes('pack')).length).padStart(2, '0')} change="From connected channels" caption={orders.length ? 'select to review orders' : 'select to connect a provider'} icon="box" tone="blue" onClick={openOrders} /><StatCard label="In progress" value={String(orders.filter((order) => !order.status.toLowerCase().includes('pack')).length).padStart(2, '0')} change="From connected channels" caption={orders.length ? 'select to review orders' : 'select to connect a provider'} icon="trend" tone="lavender" onClick={openOrders} /><StatCard label="Order value" value={money(orders.reduce((sum, order) => sum + Number(order.amountValue || 0), 0))} change="Received orders" caption={orders.length ? 'select to review orders' : 'select to connect a provider'} icon="cart" tone="peach" onClick={openOrders} /></div>
-    <section ref={ordersPanelRef} className="panel transaction-panel"><div className="panel-heading" data-tour-target="Online orders"><div><span className="panel-kicker">{t('CONNECTED PROVIDER DATA')}</span><h2>{t('Recent online orders')}</h2></div><span className="channel-tag">{t('No channel connected')}</span></div>{orders.length ? <table className="data-table"><thead><tr><th>{t('ORDER')}</th><th>{t('CUSTOMER')}</th><th>{t('ITEMS')}</th><th>{t('PLACED')}</th><th>{t('AMOUNT')}</th><th>{t('STATUS')}</th><th></th></tr></thead><tbody>{orders.map((order) => <tr key={order.id}><td><strong>{order.id}</strong></td><td>{order.customer}</td><td>{order.items}</td><td className="expiry-cell">{order.time}</td><td className="price-cell">{order.amount}</td><td><span className="status-pill status-pending">{order.status}</span></td><td><button className="text-button" onClick={() => onSelectOrder(order)}>{t('View')} <Icon name="arrow" size={13} /></button></td></tr>)}</tbody></table> : <div className="empty-state"><span className="empty-icon"><Icon name="globe" size={22} /></span><strong>{t('No online orders')}</strong><p>{t('Orders will appear here only after a secure provider integration is configured.')}</p></div>}</section>
+    <section ref={ordersPanelRef} className="panel transaction-panel"><div className="panel-heading" data-tour-target="Online orders"><div><span className="panel-kicker">{t('CONNECTED PROVIDER DATA')}</span><h2>{t('Recent online orders')}</h2></div><span className="channel-tag">{t('No channel connected')}</span></div>{orders.length ? <table className="data-table"><thead><tr><th>{t('ORDER')}</th><th>{t('CUSTOMER')}</th><th>{t('ITEMS')}</th><th>{t('PLACED')}</th><th>{t('AMOUNT')}</th><th>{t('STATUS')}</th><th></th></tr></thead><tbody>{orders.map((order) => <tr key={order.id}><td><strong>{order.id}</strong></td><td>{order.customer}</td><td>{order.items}</td><td className="expiry-cell">{order.time}</td><td className="price-cell">{order.amount}</td><td><span className="status-pill status-pending">{t(order.status)}</span></td><td><button className="text-button" onClick={() => onSelectOrder(order)}>{t('View')} <Icon name="arrow" size={13} /></button></td></tr>)}</tbody></table> : <div className="empty-state"><span className="empty-icon"><Icon name="globe" size={22} /></span><strong>{t('No online orders')}</strong><p>{t('Orders will appear here only after a secure provider integration is configured.')}</p></div>}</section>
     <div className="integration-note"><Icon name="alert" size={18} /><div><strong>{t('External orders are not connected.')}</strong><p>{t('This workspace does not yet receive online orders. Do not rely on this page as a live provider feed.')}</p></div></div>
   </>
 }
@@ -2018,7 +2031,7 @@ function getLocalDateKey(value) {
 }
 
 function CalendarPage({ offset, setOffset, orders, sales, purchases, onOpenPage }) {
-  const { t } = useLocalization()
+  const { language, t } = useLocalization()
   const [selectedDate, setSelectedDate] = useState(getLocalDateKey(new Date()))
   const now = new Date()
   const monthDate = new Date(now.getFullYear(), now.getMonth() + offset, 1)
@@ -2031,9 +2044,9 @@ function CalendarPage({ offset, setOffset, orders, sales, purchases, onOpenPage 
     return date
   })
   const events = [
-    ...orders.map((order) => ({ id: order.id, kind: 'order', title: `Order ${order.id}`, detail: `${order.customer} · ${order.amount}`, page: 'Online orders', at: order.createdAt })),
-    ...sales.map((sale) => ({ id: `sale-${sale.id}`, kind: 'sale', title: `Sale · ${sale.medicine}`, detail: `${sale.quantity} units · ${money(sale.amount)}`, page: 'Sales', at: sale.createdAt || sale.date })),
-    ...purchases.map((purchase) => ({ id: `purchase-${purchase.id}`, kind: 'purchase', title: `Purchase · ${purchase.medicine}`, detail: `${purchase.quantity} units from ${purchase.company}`, page: 'Purchases', at: purchase.createdAt || purchase.date })),
+    ...orders.map((order) => ({ id: order.id, kind: 'order', title: translateTemplate(t, 'Order {id}', { id: order.id }), detail: `${order.customer} · ${order.amount}`, page: 'Online orders', at: order.createdAt })),
+    ...sales.map((sale) => ({ id: `sale-${sale.id}`, kind: 'sale', title: translateTemplate(t, 'Sale · {medicine}', { medicine: sale.medicine }), detail: translateTemplate(t, '{count} units · {amount}', { count: sale.quantity, amount: money(sale.amount) }), page: 'Sales', at: sale.createdAt || sale.date })),
+    ...purchases.map((purchase) => ({ id: `purchase-${purchase.id}`, kind: 'purchase', title: translateTemplate(t, 'Purchase · {medicine}', { medicine: purchase.medicine }), detail: translateTemplate(t, '{count} units from {company}', { count: purchase.quantity, company: purchase.company }), page: 'Purchases', at: purchase.createdAt || purchase.date })),
   ]
   const eventDates = new Set(events.map((event) => getLocalDateKey(event.at)).filter(Boolean))
   const selectedEvents = events.filter((event) => getLocalDateKey(event.at) === selectedDate)
@@ -2041,7 +2054,7 @@ function CalendarPage({ offset, setOffset, orders, sales, purchases, onOpenPage 
   return <>
     <PageHeading eyebrow="YOUR STORE, DAY BY DAY" title="The calendar." description="Browse saved transactions and orders received from connected providers." action={<button className="secondary-button" onClick={() => onOpenPage('Notifications')}><Icon name="inbox" size={15} /> {t('View notifications')}</button>} />
     <section className="panel calendar-panel">
-      <div className="calendar-toolbar" data-tour-target="Calendar"><button className="icon-button" aria-label={t('Previous month')} onClick={() => setOffset(offset - 1)}>‹</button><div><span className="panel-kicker">{t('MONTH VIEW')}</span><h2>{monthDate.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</h2></div><div className="calendar-toolbar-actions"><button className="secondary-button calendar-today" onClick={() => setOffset(0)}>{t('Today')}</button><button className="icon-button" aria-label={t('Next month')} onClick={() => setOffset(offset + 1)}>›</button></div></div>
+      <div className="calendar-toolbar" data-tour-target="Calendar"><button className="icon-button" aria-label={t('Previous month')} onClick={() => setOffset(offset - 1)}>‹</button><div><span className="panel-kicker">{t('MONTH VIEW')}</span><h2>{formatLocalizedDate(monthDate, language, { month: 'long', year: 'numeric' })}</h2></div><div className="calendar-toolbar-actions"><button className="secondary-button calendar-today" onClick={() => setOffset(0)}>{t('Today')}</button><button className="icon-button" aria-label={t('Next month')} onClick={() => setOffset(offset + 1)}>›</button></div></div>
       <div className="calendar-grid">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div className="calendar-weekday" key={day}>{t(day)}</div>)}{dates.map((date) => {
         const key = getLocalDateKey(date)
         const currentMonth = date.getMonth() === monthDate.getMonth()
@@ -2049,7 +2062,7 @@ function CalendarPage({ offset, setOffset, orders, sales, purchases, onOpenPage 
       })}</div>
       <div className="calendar-legend"><span><i className="event-dot event-order"></i> {t('Orders')}</span><span><i className="event-dot event-sale"></i> {t('Sales')}</span><span><i className="event-dot event-purchase"></i> {t('Purchases')}</span></div>
     </section>
-    <section className="panel calendar-events"><div className="panel-heading"><div><span className="panel-kicker">{t('SELECTED DAY')}</span><h2>{Number.isNaN(selected.getTime()) ? selectedDate : selected.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</h2></div><span className="channel-tag">{selectedEvents.length} {t(selectedEvents.length === 1 ? 'event' : 'events')}</span></div>
+    <section className="panel calendar-events"><div className="panel-heading"><div><span className="panel-kicker">{t('SELECTED DAY')}</span><h2>{Number.isNaN(selected.getTime()) ? selectedDate : formatLocalizedDate(selected, language, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</h2></div><span className="channel-tag">{selectedEvents.length} {t(selectedEvents.length === 1 ? 'event' : 'events')}</span></div>
       {selectedEvents.length ? selectedEvents.map((event) => <button className="calendar-event-row" key={event.id} onClick={() => onOpenPage(event.page)}><span className={`calendar-event-icon event-${event.kind}`}><Icon name={event.kind === 'order' ? 'globe' : event.kind === 'purchase' ? 'cart' : 'trend'} size={16} /></span><span className="calendar-event-copy"><strong>{event.title}</strong><span>{event.detail}</span></span><Icon name="arrow" size={15} /></button>) : <div className="calendar-empty"><span className="empty-icon"><Icon name="calendar" size={20} /></span><strong>{t('A clear day.')}</strong><p>{t('Recorded sales, purchases, and connected provider orders appear here by date.')}</p></div>}
     </section>
   </>
@@ -2063,18 +2076,18 @@ function notificationIcon(kind) {
 }
 
 function NotificationPopover({ notifications, onOpen, onViewAll, onMarkAllRead }) {
-  const { t } = useLocalization()
+  const { language, t } = useLocalization()
   const unreadCount = notifications.filter((item) => !item.read).length
-  return <section className="notification-popover"><div className="notification-popover-heading"><div><strong>{t('Notifications')}</strong><span>{unreadCount ? `${unreadCount} ${t('unread')}` : t('All caught up')}</span></div><button onClick={onMarkAllRead} disabled={!unreadCount}>{t('Mark all read')}</button></div>{notifications.slice(0, 5).map((notification) => <button key={notification.id} className={`notification-item ${notification.read ? '' : 'unread'}`} onClick={() => onOpen(notification)}><span className={`notification-icon notification-${notification.kind}`}><Icon name={notificationIcon(notification.kind)} size={16} /></span><span className="notification-copy"><strong>{notification.title}</strong><span>{notification.detail}</span><small>{notification.time || (notification.createdAt ? new Date(notification.createdAt).toLocaleString('en-IN') : t('Recent'))}</small></span>{!notification.read && <i className="unread-dot"></i>}</button>)}{notifications.length === 0 && <div className="notification-empty">{t('No notifications just yet.')}</div>}<button className="notification-view-all" onClick={onViewAll}>{t('View all notifications')} <Icon name="arrow" size={14} /></button></section>
+  return <section className="notification-popover"><div className="notification-popover-heading"><div><strong>{t('Notifications')}</strong><span>{unreadCount ? `${unreadCount} ${t('unread')}` : t('All caught up')}</span></div><button onClick={onMarkAllRead} disabled={!unreadCount}>{t('Mark all read')}</button></div>{notifications.slice(0, 5).map((notification) => <button key={notification.id} className={`notification-item ${notification.read ? '' : 'unread'}`} onClick={() => onOpen(notification)}><span className={`notification-icon notification-${notification.kind}`}><Icon name={notificationIcon(notification.kind)} size={16} /></span><span className="notification-copy"><strong>{notification.title}</strong><span>{notification.detail}</span><small>{notification.time || (notification.createdAt ? formatLocalizedDateTime(notification.createdAt, language) : t('Recent'))}</small></span>{!notification.read && <i className="unread-dot"></i>}</button>)}{notifications.length === 0 && <div className="notification-empty">{t('No notifications just yet.')}</div>}<button className="notification-view-all" onClick={onViewAll}>{t('View all notifications')} <Icon name="arrow" size={14} /></button></section>
 }
 
 function NotificationsPage({ notifications, onOpen, onMarkAllRead }) {
-  const { t } = useLocalization()
+  const { language, t } = useLocalization()
   const unreadCount = notifications.filter((item) => !item.read).length
   return <>
     <PageHeading eyebrow="A LITTLE HEADS-UP" title="Notifications." description="A single place for order, stock, sale, and purchase updates recorded in this workspace." action={<button className="secondary-button" onClick={onMarkAllRead} disabled={!unreadCount}><Icon name="check" size={15} /> {t('Mark all read')}</button>} />
     <div className="notification-summary" data-tour-target="Notifications"><span className="notification-summary-icon"><Icon name="inbox" size={18} /></span><strong>{unreadCount}</strong><span>{t('unread updates')}</span><span className="notification-summary-note">{t('Saved to your store')}</span></div>
-    <section className="panel notifications-list"><div className="panel-heading"><div><span className="panel-kicker">{t('LATEST UPDATES')}</span><h2>{t('Store activity')}</h2></div><span className="channel-tag">{t('Store notifications')}</span></div>{notifications.length ? notifications.map((notification) => <button className={`notification-row ${notification.read ? '' : 'unread'}`} key={notification.id} onClick={() => onOpen(notification)}><span className={`notification-icon notification-${notification.kind}`}><Icon name={notificationIcon(notification.kind)} size={17} /></span><span className="notification-copy"><strong>{notification.title}</strong><span>{notification.detail}</span><small>{notification.time || (notification.createdAt ? new Date(notification.createdAt).toLocaleString('en-IN') : t('Recent'))}</small></span>{!notification.read && <span className="notification-new">{t('New')}</span>}<Icon name="arrow" size={15} /></button>) : <div className="calendar-empty"><span className="empty-icon"><Icon name="inbox" size={20} /></span><strong>{t('All caught up.')}</strong><p>{t('New recorded sales, purchases, stock alerts, or connected provider orders appear here.')}</p></div>}</section>
+    <section className="panel notifications-list"><div className="panel-heading"><div><span className="panel-kicker">{t('LATEST UPDATES')}</span><h2>{t('Store activity')}</h2></div><span className="channel-tag">{t('Store notifications')}</span></div>{notifications.length ? notifications.map((notification) => <button className={`notification-row ${notification.read ? '' : 'unread'}`} key={notification.id} onClick={() => onOpen(notification)}><span className={`notification-icon notification-${notification.kind}`}><Icon name={notificationIcon(notification.kind)} size={17} /></span><span className="notification-copy"><strong>{notification.title}</strong><span>{notification.detail}</span><small>{notification.time || (notification.createdAt ? formatLocalizedDateTime(notification.createdAt, language) : t('Recent'))}</small></span>{!notification.read && <span className="notification-new">{t('New')}</span>}<Icon name="arrow" size={15} /></button>) : <div className="calendar-empty"><span className="empty-icon"><Icon name="inbox" size={20} /></span><strong>{t('All caught up.')}</strong><p>{t('New recorded sales, purchases, stock alerts, or connected provider orders appear here.')}</p></div>}</section>
   </>
 }
 
@@ -2137,11 +2150,11 @@ function TourDialog({ step, steps, onMove, onClose }) {
     }
   }, [current.page, step])
 
-  return <div className="tour-backdrop"><section className="tour-dialog" style={position ? { top: position.top, left: position.left, transform: 'none' } : undefined} role="dialog" aria-modal="false" aria-labelledby="tour-title" aria-describedby="tour-description"><div className="tour-feature-icon"><Icon name={current.icon} size={22} /></div><h2 id="tour-title">{t(current.page)}</h2><p id="tour-description">{t(current.description)}</p><div className="tour-actions"><button className="secondary-button" onClick={() => onMove(-1)} disabled={step === 0}><Icon name="arrowLeft" size={13} /> {t('Back')}</button><button className="tour-skip" onClick={onClose}>{t('Exit tour')}</button><button className="primary-button" onClick={() => onMove(1)} disabled={step === steps.length - 1}>{t('Next section')} <Icon name="arrow" size={14} /></button></div></section></div>
+  return <div className="tour-backdrop"><section className="tour-dialog" style={position ? { top: position.top, left: position.left, transform: 'none' } : undefined} role="dialog" aria-modal="false" aria-labelledby="tour-title" aria-describedby="tour-description"><div className="tour-dialog-top"><div className="tour-feature-icon"><Icon name={current.icon} size={22} /></div><ReadAloudButton compact text={`${t(current.page)}. ${t(current.description)}`} /></div><h2 id="tour-title">{t(current.page)}</h2><p id="tour-description">{t(current.description)}</p><div className="tour-actions"><button className="secondary-button" onClick={() => onMove(-1)} disabled={step === 0}><Icon name="arrowLeft" size={13} /> {t('Back')}</button><button className="tour-skip" onClick={onClose}>{t('Exit tour')}</button><button className="primary-button" onClick={() => onMove(1)} disabled={step === steps.length - 1}>{t('Next section')} <Icon name="arrow" size={14} /></button></div></section></div>
 }
 
 function Customers({ sales, onStartNewSale }) {
-  const { t } = useLocalization()
+  const { language, t } = useLocalization()
   const [search, setSearch] = useState('')
   const [expandedCustomerKey, setExpandedCustomerKey] = useState('')
   const historyPanelRef = useRef(null)
@@ -2173,15 +2186,15 @@ function Customers({ sales, onStartNewSale }) {
   return <>
     <PageHeading eyebrow="CONSENTED CUSTOMER RECORDS" title="Customer purchase history." description="Search prior sale records for reference. History never recommends or automatically adds a medicine to a new sale." />
     <div className="stats-grid">
-      <StatCard label="Saved customers" value={groupedCustomers.length.toLocaleString('en-IN')} change="From recorded sales" caption="with consented contact details" icon="users" tone="mint" onClick={focusCustomerHistory} />
-      <StatCard label="Recorded visits" value={groupedCustomers.reduce((sum, customer) => sum + customer.visits, 0).toLocaleString('en-IN')} change="Saved sales" caption="with customer details" icon="trend" tone="blue" onClick={focusCustomerHistory} />
+      <StatCard label="Saved customers" value={groupedCustomers.length.toLocaleString(language)} change="From recorded sales" caption="with consented contact details" icon="users" tone="mint" onClick={focusCustomerHistory} />
+      <StatCard label="Recorded visits" value={groupedCustomers.reduce((sum, customer) => sum + customer.visits, 0).toLocaleString(language)} change="Saved sales" caption="with customer details" icon="trend" tone="blue" onClick={focusCustomerHistory} />
       <StatCard label="Customer sales total" value={money(groupedCustomers.reduce((sum, customer) => sum + customer.total, 0))} change="From saved transactions" caption="not a clinical record" icon="receipt" tone="peach" onClick={focusCustomerHistory} />
-      <StatCard label="Data minimization" value="Recommended" change="Store only what is needed" caption="avoid health details" icon="alert" tone="lavender" onClick={focusCustomerHistory} />
+      <StatCard label="Data minimization" value={t('Recommended')} change="Store only what is needed" caption="avoid health details" icon="alert" tone="lavender" onClick={focusCustomerHistory} />
     </div>
     <section ref={historyPanelRef} className="panel transaction-panel customer-history-panel">
       <div className="panel-heading" data-tour-target="Customer history">
         <div><span className="panel-kicker">{t('OWNER-ONLY CUSTOMER DETAILS')}</span><h2>{t('Search customers')}</h2></div>
-        <label className="customer-search"><Icon name="search" size={15} /><input ref={customerSearchRef} type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('Name or phone number')} aria-label={t('Search customer name or phone')} /></label>
+        <label className="customer-search"><Icon name="search" size={15} /><input ref={customerSearchRef} type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('Name or phone number')} aria-label={t('Search customer name or phone')} /><VoiceInputButton lang={language} purpose="search" onTranscript={setSearch} /></label>
       </div>
       {groupedCustomers.length ? matchingCustomers.length
         ? <table className="data-table">
@@ -2190,14 +2203,14 @@ function Customers({ sales, onStartNewSale }) {
             <tr className="customer-history-record" onClick={() => toggleCustomerHistory(person.key)}>
               <td><button type="button" className="customer-history-toggle" aria-expanded={expandedCustomerKey === person.key}><span className={`customer-avatar avatar-${['mint', 'lavender', 'peach', 'blue'][index % 4]}`}>{person.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span><span><strong>{person.name}</strong><small>{t(expandedCustomerKey === person.key ? 'Hide purchase history' : 'View purchase history')}</small></span></button></td>
               <td>{person.phone || t('Not provided')}</td>
-              <td className="expiry-cell">{new Date(person.lastVisit).toLocaleDateString('en-IN')}</td>
+              <td className="expiry-cell">{formatLocalizedDate(person.lastVisit, language)}</td>
               <td>{person.visits}</td>
               <td className="price-cell">{money(person.total)}</td>
             </tr>
             {expandedCustomerKey === person.key && <tr className="customer-history-row"><td colSpan="5"><div className="customer-history-detail">
               <strong>{translateTemplate(t, 'Previous sale items · {count} records', { count: person.purchases.length })}</strong>
               <p>{t('Reference only. Confirm the exact medicine, strength, quantity, current need, and prescription eligibility with the customer and responsible pharmacist before every sale. Nothing is auto-selected or dispensed from this history.')}</p>
-              <ul>{person.purchases.slice().sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).map((purchase, purchaseIndex) => <li key={`${purchase.reference || purchase.date}-${purchaseIndex}`}><span>{new Date(purchase.date).toLocaleDateString('en-IN')}</span><strong>{purchase.quantity} × {purchase.medicine}</strong><small>{purchase.reference}</small></li>)}</ul>
+              <ul>{person.purchases.slice().sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).map((purchase, purchaseIndex) => <li key={`${purchase.reference || purchase.date}-${purchaseIndex}`}><span>{formatLocalizedDate(purchase.date, language)}</span><strong>{purchase.quantity} × {purchase.medicine}</strong><small>{purchase.reference}</small></li>)}</ul>
               <button type="button" className="secondary-button" onClick={onStartNewSale}>{t('Start a new sale · recheck each item')}</button>
             </div></td></tr>}
           </Fragment>)}</tbody>
@@ -2210,7 +2223,7 @@ function Customers({ sales, onStartNewSale }) {
 }
 
 function PrivacyPage({ storeName, privacySettings, auditEvents, privacyRequests, onSaveSettings, onEraseCustomer, onExportStore, onExportCustomer }) {
-  const { t } = useLocalization()
+  const { language, t } = useLocalization()
   const [requestBusy, setRequestBusy] = useState(false)
 
   async function submitCustomerAction(event, action) {
@@ -2284,13 +2297,13 @@ function PrivacyPage({ storeName, privacySettings, auditEvents, privacyRequests,
 
     <section className="panel privacy-history-panel">
       <div className="panel-heading"><div><span className="panel-kicker">{t('ACCESS & CHANGE HISTORY')}</span><h2>{t('Recent audit events')}</h2></div><span className="channel-tag">{translateTemplate(t, 'Latest {count}', { count: auditEvents.length })}</span></div>
-      {auditEvents.length ? <div className="privacy-audit-list">{auditEvents.map((event) => <div className="privacy-audit-row" key={event.id}><strong>{event.event_type.replaceAll('_', ' ')}</strong><span>{event.collection || t('Store data')}{event.record_count !== null ? ` · ${event.record_count} records` : ''}</span><time>{new Date(event.created_at).toLocaleString('en-IN')}</time></div>)}</div> : <div className="calendar-empty"><strong>{t('No audit events yet.')}</strong><p>{t('Changes and privacy requests appear here after the migration is applied.')}</p></div>}
+      {auditEvents.length ? <div className="privacy-audit-list">{auditEvents.map((event) => <div className="privacy-audit-row" key={event.id}><strong>{event.event_type.replaceAll('_', ' ')}</strong><span>{event.collection || t('Store data')}{event.record_count !== null ? ` · ${translateTemplate(t, '{count} records', { count: event.record_count })}` : ''}</span><time>{formatLocalizedDateTime(event.created_at, language)}</time></div>)}</div> : <div className="calendar-empty"><strong>{t('No audit events yet.')}</strong><p>{t('Changes and privacy requests appear here after the migration is applied.')}</p></div>}
       <p className="detail-note">{t('Audit entries record operation, collection, time, and actor metadata—not the changed customer content. They are tenant-scoped and disappear if the store account is deleted.')}</p>
     </section>
 
     <section className="panel privacy-history-panel">
       <div className="panel-heading"><div><span className="panel-kicker">{t('VERIFIED REQUEST LOG')}</span><h2>{t('Completed customer erasure requests')}</h2></div><span className="channel-tag">{privacyRequests.length}</span></div>
-      {privacyRequests.length ? <div className="privacy-audit-list">{privacyRequests.map((request) => <div className="privacy-audit-row" key={request.id}><strong>{t('Customer erasure completed')}</strong><span>{request.verification_method.replaceAll('_', ' ')} · {request.records_anonymized} {t('records anonymized')}</span><time>{new Date(request.completed_at).toLocaleString('en-IN')}</time></div>)}</div> : <div className="calendar-empty"><strong>{t('No completed requests.')}</strong><p>{t("Request logs intentionally do not retain the customer's name or phone.")}</p></div>}
+      {privacyRequests.length ? <div className="privacy-audit-list">{privacyRequests.map((request) => <div className="privacy-audit-row" key={request.id}><strong>{t('Customer erasure completed')}</strong><span>{request.verification_method.replaceAll('_', ' ')} · {request.records_anonymized} {t('records anonymized')}</span><time>{formatLocalizedDateTime(request.completed_at, language)}</time></div>)}</div> : <div className="calendar-empty"><strong>{t('No completed requests.')}</strong><p>{t("Request logs intentionally do not retain the customer's name or phone.")}</p></div>}
     </section>
     <section className="panel privacy-action-panel">
       <div className="panel-heading"><div><span className="panel-kicker">{t('STORE ACCOUNT CLOSURE')}</span><h2>{t('Account deletion requires an operations process')}</h2></div></div>
@@ -2302,15 +2315,16 @@ function PrivacyPage({ storeName, privacySettings, auditEvents, privacyRequests,
 }
 
 function NewMedicines({ onSave, notes }) {
-  const { t } = useLocalization()
+  const { language, t } = useLocalization()
+  const [medicineDraft, setMedicineDraft] = useState('')
   return <>
     <PageHeading eyebrow="A NOTE FOR LATER" title="Something new on the shelf?" description="Keep a simple list of medicines you'd like to look into or bring in." />
-    <div className="new-medicine-grid"><section className="panel note-form-panel"><div className="panel-heading" data-tour-target="New medicines"><div><span className="panel-kicker">{t('YOUR LITTLE WISHLIST')}</span><h2>{t('Note a new medicine')}</h2></div><span className="note-form-icon"><Icon name="bookmark" size={18} /></span></div><form className="note-form" onSubmit={onSave}><label>{t('Medicine name')}<input required name="medicine" placeholder={t('e.g. New brand or formulation')} /></label><label>{t('Company / manufacturer')}<input name="company" placeholder={t('If you know it')} /></label><button type="submit" className="primary-button"><Icon name="plus" size={16} /> {t('Add to my list')}</button><p className="detail-note">{t('Keep notes about products only; do not enter customer or health information.')}</p></form></section><section className="panel notes-panel"><div className="panel-heading"><div><span className="panel-kicker">{t('WHEN YOU HAVE A MOMENT')}</span><h2>{t('On your list')}</h2></div><span className="notes-count">{notes.length}</span></div>{notes.length ? notes.map((note, index) => <div className="note-item" key={`${note.name}-${index}`}><MedicineThumb tone={index % 2 ? 'lavender' : 'mint'} /><div className="note-item-copy"><strong>{note.name}</strong><span>{note.company} · {t('Noted')} {note.date}</span></div><span className="status-pill status-pending">{note.status}</span></div>) : <div className="notes-empty"><span className="empty-icon"><Icon name="bookmark" size={20} /></span><strong>{t('A fresh page')}</strong><p>{t('Your notes will find a home here.')}</p></div>}</section></div>
+    <div className="new-medicine-grid"><section className="panel note-form-panel"><div className="panel-heading" data-tour-target="New medicines"><div><span className="panel-kicker">{t('YOUR LITTLE WISHLIST')}</span><h2>{t('Note a new medicine')}</h2></div><span className="note-form-icon"><Icon name="bookmark" size={18} /></span></div><form className="note-form" onSubmit={(event) => { void onSave(event); setMedicineDraft('') }}><label>{t('Medicine name')}<div className="medicine-name-voice-control"><input required name="medicine" value={medicineDraft} onChange={(event) => setMedicineDraft(event.target.value)} placeholder={t('e.g. New brand or formulation')} /><VoiceInputButton lang={language} purpose="medicine name" onTranscript={setMedicineDraft} /></div></label><label>{t('Company / manufacturer')}<input name="company" placeholder={t('If you know it')} /></label><button type="submit" className="primary-button"><Icon name="plus" size={16} /> {t('Add to my list')}</button><p className="detail-note">{t('Keep notes about products only; do not enter customer or health information.')}</p></form></section><section className="panel notes-panel"><div className="panel-heading"><div><span className="panel-kicker">{t('WHEN YOU HAVE A MOMENT')}</span><h2>{t('On your list')}</h2></div><span className="notes-count">{notes.length}</span></div>{notes.length ? notes.map((note, index) => <div className="note-item" key={`${note.name}-${index}`}><MedicineThumb tone={index % 2 ? 'lavender' : 'mint'} /><div className="note-item-copy"><strong>{note.name}</strong><span>{note.company === 'Not specified' ? t('Not specified') : note.company} · {t('Noted')} {note.date}</span></div><span className="status-pill status-pending">{t(note.status)}</span></div>) : <div className="notes-empty"><span className="empty-icon"><Icon name="bookmark" size={20} /></span><strong>{t('A fresh page')}</strong><p>{t('Your notes will find a home here.')}</p></div>}</section></div>
   </>
 }
 
 function Reports({ stockCount, sales, purchases, onOpenInventory }) {
-  const { t } = useLocalization()
+  const { language, t } = useLocalization()
   const [range, setRange] = useState('12m')
   const [series, setSeries] = useState('all')
   const [today] = useState(() => {
@@ -2349,13 +2363,13 @@ function Reports({ stockCount, sales, purchases, onOpenInventory }) {
     if (range === '12m') {
       start = new Date(today.getFullYear(), today.getMonth() - 11 + index, 1)
       end = new Date(start.getFullYear(), start.getMonth() + 1, 1)
-      label = start.toLocaleDateString('en-IN', { month: 'short' })
+      label = formatLocalizedDate(start, language, { month: 'short' })
     } else {
       start = new Date(rangeStart)
       start.setDate(start.getDate() + index * (range === '1m' ? 7 : 1))
       end = new Date(start)
       end.setDate(end.getDate() + (range === '1m' ? 7 : 1))
-      label = range === '1m' ? translateTemplate(t, 'Week {number}', { number: index + 1 }) : start.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' })
+      label = range === '1m' ? translateTemplate(t, 'Week {number}', { number: index + 1 }) : formatLocalizedDate(start, language, { weekday: 'short', day: 'numeric' })
     }
     const amountInBucket = (records) => records.filter((record) => {
       const date = dateFor(record)
@@ -2374,7 +2388,7 @@ function Reports({ stockCount, sales, purchases, onOpenInventory }) {
   const visibleRecordCount = (showSales ? rangeSales.length : 0) + (showPurchases ? rangePurchases.length : 0)
   return <>
     <PageHeading eyebrow="THE BIGGER PICTURE" title="Your store, in perspective." description="A clear look at how your sales, purchases, and shelves are doing." />
-    <div className="stats-grid"><StatCard label="Total sales" value={money(salesTotal)} change={`${rangeSales.length} recorded bills · ${rangeLabels[range]}`} caption="select to show sales" icon="trend" tone="mint" selected={series === 'sales'} onClick={() => setSeries('sales')} /><StatCard label="Total purchases" value={money(purchasesTotal)} change={`${rangePurchases.length} received purchases · ${rangeLabels[range]}`} caption="select to show purchases" icon="cart" tone="peach" selected={series === 'purchases'} onClick={() => setSeries('purchases')} /><StatCard label="Available units" value={stockCount.toLocaleString('en-IN')} change="Across all medicines" caption="select to review inventory" icon="box" tone="blue" onClick={onOpenInventory} /><StatCard label="Saved transactions" value={(rangeSales.length + rangePurchases.length).toLocaleString('en-IN')} change={`Sales and purchases · ${rangeLabels[range]}`} caption="select to show both series" icon="chart" tone="lavender" selected={series === 'all'} onClick={() => setSeries('all')} /></div>
+    <div className="stats-grid"><StatCard label="Total sales" value={money(salesTotal)} change={translateTemplate(t, '{count} recorded bills · {range}', { count: rangeSales.length, range: t(rangeLabels[range]) })} caption="select to show sales" icon="trend" tone="mint" selected={series === 'sales'} onClick={() => setSeries('sales')} /><StatCard label="Total purchases" value={money(purchasesTotal)} change={translateTemplate(t, '{count} received purchases · {range}', { count: rangePurchases.length, range: t(rangeLabels[range]) })} caption="select to show purchases" icon="cart" tone="peach" selected={series === 'purchases'} onClick={() => setSeries('purchases')} /><StatCard label="Available units" value={stockCount.toLocaleString(language)} change="Across all medicines" caption="select to review inventory" icon="box" tone="blue" onClick={onOpenInventory} /><StatCard label="Saved transactions" value={(rangeSales.length + rangePurchases.length).toLocaleString(language)} change={translateTemplate(t, 'Sales and purchases · {range}', { range: t(rangeLabels[range]) })} caption="select to show both series" icon="chart" tone="lavender" selected={series === 'all'} onClick={() => setSeries('all')} /></div>
     <section className="panel report-panel"><div className="panel-heading" data-tour-target="Reports"><div><span className="panel-kicker">{t('RECORDED TRANSACTIONS')}</span><h2>{t('Sales & purchases')}</h2></div><div className="report-period"><FilterSelect label={t('Filter reports by date range')} value={range} options={[{ value: '7d', label: 'Last 7 days', description: 'Focus on the most recent activity' }, { value: '1m', label: 'Last 1 month', description: 'Review recent monthly activity' }, { value: '12m', label: 'Last 12 months', description: 'See the longer-term pattern' }]} onChange={setRange} /></div></div>{visibleRecordCount ? <div className="report-chart">{buckets.map((bucket) => <div className="report-chart-group" key={bucket.key}><div className="report-bars">{showSales && <span title={translateTemplate(t, 'Sales: {amount}', { amount: money(bucket.sales) })} style={{ height: `${bucket.sales ? bucket.sales / maxAmount * 100 : 0}%` }}></span>}{showPurchases && <i title={translateTemplate(t, 'Purchases: {amount}', { amount: money(bucket.purchases) })} style={{ height: `${bucket.purchases ? bucket.purchases / maxAmount * 100 : 0}%` }}></i>}</div><small>{bucket.label}</small></div>)}</div> : <div className="report-empty">{translateTemplate(t, 'No saved {series} in {range}.', { series: t(series === 'all' ? 'sales or purchases' : series), range: t(rangeLabels[range].toLowerCase()) })}</div>}<div className="report-legend"><button type="button" aria-pressed={series === 'sales'} onClick={() => setSeries(series === 'sales' ? 'all' : 'sales')}><i className="legend-dot"></i> {t('Sales')}</button><button type="button" aria-pressed={series === 'purchases'} onClick={() => setSeries(series === 'purchases' ? 'all' : 'purchases')}><i className="legend-dot legend-purchase"></i> {t('Purchases')}</button></div></section>
     <div className="footnote-card"><span className="footnote-icon"><Icon name="chart" size={17} /></span><p><strong>{t('Reports use saved records.')}</strong><br />{t('No projected, sample, or illustrative totals are shown. Confirm reports against your original accounting records.')}</p></div>
   </>
@@ -2387,7 +2401,7 @@ function Insights({ medicines, lowStock, outOfStock, onSelectInsight }) {
   return <>
     <PageHeading eyebrow="A FRESH PERSPECTIVE" title={<>{t('Little patterns.')} <em>{t('Better days.')}</em></>} description="Practical observations to help you stay a step ahead. This preview uses simple stock and sales rules." action={<span className="ai-ready"><i></i> {t('Insights are up to date')}</span>} />
     <div className="ai-hero" data-tour-target="AI insights"><div className="ai-hero-icon"><Icon name="spark" size={22} /></div><div><span>{t('YOUR STORE DATA')}</span><h2>{t('A few things worth noticing.')}</h2><p>{t('These are operational summaries calculated from the inventory you have recorded.')}</p></div><div className="ai-hero-orb">✳</div></div>
-    <div className="insights-grid"><InsightCard icon="trend" tone="mint" tag="MOVING WELL" title={best ? `${best.name} is a favourite.` : t('Top sellers will appear here.')} description={best ? `${best.sales} units sold according to your saved inventory. Consider checking availability before reordering.` : t('Add medicines and record sales to calculate best sellers from your store data.')} onSelect={() => onSelectInsight({ icon: 'trend', tone: 'mint', tag: 'MOVING WELL', title: best ? `${best.name} is a favourite.` : t('Top sellers will appear here.'), description: best ? `${best.sales} units sold according to your saved inventory.` : t('No inventory or sales data is available yet.'), recommendation: t('Review stock on hand and confirm demand with your supplier before reordering.') })} /><InsightCard icon="alert" tone="peach" tag="A GENTLE NUDGE" title={translateTemplate(t, '{count} items could use a look.', { count: lowStock.length + outOfStock.length })} description={translateTemplate(t, '{outOfStock} medicines are out of stock and {lowStock} are running low, based on your saved inventory.', { outOfStock: outOfStock.length, lowStock: lowStock.length })} onSelect={() => onSelectInsight({ icon: 'alert', tone: 'peach', tag: 'A GENTLE NUDGE', title: t('Stock may need a look.'), description: translateTemplate(t, '{outOfStock} medicines are out of stock and {lowStock} are running low.', { outOfStock: outOfStock.length, lowStock: lowStock.length }), recommendation: t('Review the out-of-stock list, then confirm requirements and supplier availability.') })} /><InsightCard icon="box" tone="lavender" tag="A MOMENT TO REVIEW" title={slow ? `${slow.name} is moving more slowly.` : t('Inventory trends need saved sales.')} description={slow ? `${slow.sales} units sold as recorded in your inventory. Review expiry dates and demand before your next purchase.` : t('Record sales to compare medicine movement.')} onSelect={() => onSelectInsight({ icon: 'box', tone: 'lavender', tag: 'A MOMENT TO REVIEW', title: slow ? `${slow.name} sales.` : t('Inventory trends need saved sales.'), description: slow ? `${slow.sales} units sold according to your saved inventory.` : t('No sales data is available yet.'), recommendation: t('Review the product expiry date and compare actual sales before adjusting purchases.') })} /><InsightCard icon="spark" tone="blue" tag="A USEFUL REMINDER" title={t('Protect customer privacy.')} description={t('Only save customer contact details when needed. Do not use this app to store diagnoses or clinical notes.')} onSelect={() => onSelectInsight({ icon: 'spark', tone: 'blue', tag: 'A USEFUL REMINDER', title: t('Protect customer privacy.'), description: t('Collect only information needed for store operations.'), recommendation: t('Do not store clinical notes or sensitive health information here; consult your privacy obligations before collecting personal data.') })} /></div>
+    <div className="insights-grid"><InsightCard icon="trend" tone="mint" tag="MOVING WELL" title={best ? translateTemplate(t, '{medicine} is a favourite.', { medicine: best.name }) : t('Top sellers will appear here.')} description={best ? translateTemplate(t, '{count} units sold according to your saved inventory. Consider checking availability before reordering.', { count: best.sales }) : t('Add medicines and record sales to calculate best sellers from your store data.')} onSelect={() => onSelectInsight({ icon: 'trend', tone: 'mint', tag: 'MOVING WELL', title: best ? translateTemplate(t, '{medicine} is a favourite.', { medicine: best.name }) : t('Top sellers will appear here.'), description: best ? translateTemplate(t, '{count} units sold according to your saved inventory.', { count: best.sales }) : t('No inventory or sales data is available yet.'), recommendation: t('Review stock on hand and confirm demand with your supplier before reordering.') })} /><InsightCard icon="alert" tone="peach" tag="A GENTLE NUDGE" title={translateTemplate(t, '{count} items could use a look.', { count: lowStock.length + outOfStock.length })} description={translateTemplate(t, '{outOfStock} medicines are out of stock and {lowStock} are running low, based on your saved inventory.', { outOfStock: outOfStock.length, lowStock: lowStock.length })} onSelect={() => onSelectInsight({ icon: 'alert', tone: 'peach', tag: 'A GENTLE NUDGE', title: t('Stock may need a look.'), description: translateTemplate(t, '{outOfStock} medicines are out of stock and {lowStock} are running low.', { outOfStock: outOfStock.length, lowStock: lowStock.length }), recommendation: t('Review the out-of-stock list, then confirm requirements and supplier availability.') })} /><InsightCard icon="box" tone="lavender" tag="A MOMENT TO REVIEW" title={slow ? translateTemplate(t, '{medicine} is moving more slowly.', { medicine: slow.name }) : t('Inventory trends need saved sales.')} description={slow ? translateTemplate(t, '{count} units sold as recorded in your inventory. Review expiry dates and demand before your next purchase.', { count: slow.sales }) : t('Record sales to compare medicine movement.')} onSelect={() => onSelectInsight({ icon: 'box', tone: 'lavender', tag: 'A MOMENT TO REVIEW', title: slow ? translateTemplate(t, '{medicine} sales.', { medicine: slow.name }) : t('Inventory trends need saved sales.'), description: slow ? translateTemplate(t, '{count} units sold according to your saved inventory.', { count: slow.sales }) : t('No sales data is available yet.'), recommendation: t('Review the product expiry date and compare actual sales before adjusting purchases.') })} /><InsightCard icon="spark" tone="blue" tag="A USEFUL REMINDER" title={t('Protect customer privacy.')} description={t('Only save customer contact details when needed. Do not use this app to store diagnoses or clinical notes.')} onSelect={() => onSelectInsight({ icon: 'spark', tone: 'blue', tag: 'A USEFUL REMINDER', title: t('Protect customer privacy.'), description: t('Collect only information needed for store operations.'), recommendation: t('Do not store clinical notes or sensitive health information here; consult your privacy obligations before collecting personal data.') })} /></div>
     <div className="ai-disclaimer"><Icon name="check" size={15} /><span>{t('Operational summaries only; these are not medical advice and do not determine treatment suitability.')}</span></div>
   </>
 }
@@ -2441,7 +2455,7 @@ function TransactionDialog({ type, medicines, initialCompany, initialMedicineId,
 }
 
 function DetailDialog({ detail, onClose, onNavigate }) {
-  const { t } = useLocalization()
+  const { language, t } = useLocalization()
   const isOrder = detail.type === 'order'
   const isNotification = detail.type === 'notification'
   const order = detail.data
@@ -2450,7 +2464,7 @@ function DetailDialog({ detail, onClose, onNavigate }) {
   return <div className="modal-backdrop detail-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }} onKeyDown={(event) => { if (event.key === 'Escape') onClose() }}>
     <section className="detail-dialog" role="dialog" aria-modal="true" aria-labelledby="detail-title">
       <div className="modal-heading"><div><span className="section-eyebrow">{t(isOrder ? 'ONLINE ORDER · PROVIDER DATA' : isNotification ? 'STORE NOTIFICATION' : insight.tag)}</span><h2 id="detail-title">{isOrder ? translateTemplate(t, 'Order {id}', { id: order.id }) : isNotification ? notification.title : insight.title}</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label={t('Close details')}><Icon name="close" /></button></div>
-      {isOrder ? <><div className="detail-order-summary"><span className="customer-avatar avatar-mint">{order.customer.split(' ').map((part) => part[0]).join('').slice(0, 2)}</span><div><strong>{order.customer}</strong><span>{order.time} · {order.items}</span></div><span className="status-pill status-pending">{order.status}</span></div><div className="detail-info-grid"><div><span>{t('ORDER TOTAL')}</span><strong>{order.amount}</strong></div><div><span>{t('ORDER SOURCE')}</span><strong>{order.source || t('Connected provider')}</strong></div></div><p className="detail-note">{t('Order details were received from a configured provider connection.')}</p></> : isNotification ? <><div className={`detail-feature-icon icon-${notification.tone || 'mint'}`}><Icon name={notificationIcon(notification.kind)} size={21} /></div><p className="detail-description">{notification.detail}</p><div className="detail-notification-meta"><span>{t('Received')}</span><strong>{notification.time || (notification.createdAt ? new Date(notification.createdAt).toLocaleString('en-IN') : t('Recent'))}</strong></div>{notification.page && <p className="detail-note">{t('Related section:')} {t(notification.page)}</p>}</> : <><div className={`detail-feature-icon icon-${insight.tone}`}><Icon name={insight.icon} size={21} /></div><p className="detail-description">{insight.description}</p><div className="detail-recommendation"><strong>{t('Consider')}</strong><p>{insight.recommendation}</p></div><p className="detail-note">{t('Operational observation based on saved inventory. This is not medical advice.')}</p></>}
+      {isOrder ? <><div className="detail-order-summary"><span className="customer-avatar avatar-mint">{order.customer.split(' ').map((part) => part[0]).join('').slice(0, 2)}</span><div><strong>{order.customer}</strong><span>{order.time} · {order.items}</span></div><span className="status-pill status-pending">{t(order.status)}</span></div><div className="detail-info-grid"><div><span>{t('ORDER TOTAL')}</span><strong>{order.amount}</strong></div><div><span>{t('ORDER SOURCE')}</span><strong>{order.source || t('Connected provider')}</strong></div></div><p className="detail-note">{t('Order details were received from a configured provider connection.')}</p></> : isNotification ? <><div className={`detail-feature-icon icon-${notification.tone || 'mint'}`}><Icon name={notificationIcon(notification.kind)} size={21} /></div><p className="detail-description">{notification.detail}</p><div className="detail-notification-meta"><span>{t('Received')}</span><strong>{notification.time || (notification.createdAt ? formatLocalizedDateTime(notification.createdAt, language) : t('Recent'))}</strong></div>{notification.page && <p className="detail-note">{t('Related section:')} {t(notification.page)}</p>}</> : <><div className={`detail-feature-icon icon-${insight.tone}`}><Icon name={insight.icon} size={21} /></div><p className="detail-description">{insight.description}</p><div className="detail-recommendation"><strong>{t('Consider')}</strong><p>{insight.recommendation}</p></div><p className="detail-note">{t('Operational observation based on saved inventory. This is not medical advice.')}</p></>}
       <div className="modal-actions"><button type="button" className="secondary-button" onClick={onClose}>{t('Close')}</button>{isNotification && notification.page ? <button type="button" className="primary-button" onClick={() => { onClose(); onNavigate(notification.page) }}>{t('Open related section')} <Icon name="arrow" size={15} /></button> : !isOrder && !isNotification && <button type="button" className="primary-button" onClick={onClose}>{t('Got it')} <Icon name="check" size={15} /></button>}</div>
     </section>
   </div>
@@ -2484,7 +2498,7 @@ function Connections({ medicines, onPurchase }) {
       {supplier.items.length > 4 && <span className="supplier-extra">{translateTemplate(t, 'and {count} more low-stock medicines', { count: supplier.items.length - 4 })}</span>}
       <div className="supplier-actions">{supplier.site ? <a className="secondary-button" href={supplierSearchUrl(supplier.site, supplier.items[0].name)} target="_blank" rel="noreferrer"><Icon name="search" size={15} /> {translateTemplate(t, 'Search on {company} site', { company: supplier.site.name })} <Icon name="arrow" size={13} /></a> : <a className="secondary-button" href={`https://www.google.com/search?q=${encodeURIComponent(`${supplier.company} ${supplier.items[0].name} official website`)}`} target="_blank" rel="noreferrer"><Icon name="search" size={15} /> {t('Search supplier online')} <Icon name="arrow" size={13} /></a>}<button className="primary-button" onClick={() => onPurchase(supplier.company, supplier.items[0].id)}><Icon name="plus" size={15} /> {t('Record purchase')}</button></div>
       <span className="supplier-site-note">{supplier.site ? translateTemplate(t, 'Search is limited to {domain}; availability is not verified.', { domain: supplier.site.domain }) : t('No official company domain configured; opening a general web search.')}</span>
-    </article>)}</div> : <section className="panel supplier-empty" data-tour-target="Connections"><span className="empty-icon"><Icon name="check" size={20} /></span><strong>All stocked up for now.</strong><p>Supplier suggestions will appear when medicines have 20 units or fewer.</p><button className="secondary-button" onClick={() => onPurchase('', medicines[0]?.id)}><Icon name="plus" size={15} /> Record a purchase</button></section>}
+    </article>)}</div> : <section className="panel supplier-empty" data-tour-target="Connections"><span className="empty-icon"><Icon name="check" size={20} /></span><strong>{t('All stocked up for now.')}</strong><p>{t('Supplier suggestions will appear when medicines have 20 units or fewer.')}</p><button className="secondary-button" onClick={() => onPurchase('', medicines[0]?.id)}><Icon name="plus" size={15} /> {t('Record a purchase')}</button></section>}
     <div className="footnote-card"><span className="footnote-icon"><Icon name="alert" size={17} /></span><p><strong>{t('Purchase tracking stays with your store.')}</strong><br />{t('Recording a received purchase here adds units to inventory and saves the supplier, medicine, quantity, unit cost, and date in Purchases. Supplier links open public search results only; live supplier stock and ordering require an approved provider API.')}</p></div>
   </>
 }

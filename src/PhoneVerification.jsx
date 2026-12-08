@@ -37,7 +37,7 @@ function phoneErrorMessage(error, t) {
   if (code === 'auth/invalid-phone-number') {
     return t('Enter a valid phone number in international format, for example +919876543210.')
   }
-  return getIdentityPlatformErrorMessage(error)
+  return getIdentityPlatformErrorMessage(error, t)
 }
 
 export default function PhoneVerification({ user, onClose }) {

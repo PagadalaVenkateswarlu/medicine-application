@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { apiRequest } from './lib/api'
 import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
 import { localDemoProviderNames } from './lib/localDemoData'
-import { useLocalization } from './lib/localization'
+import { formatLocalizedDateTime, useLocalization } from './lib/localization'
 import './ProviderMockWorkspace.css'
 
 const workflows = {
@@ -117,7 +117,7 @@ function nextStatus(item) {
 }
 
 export default function ProviderMockWorkspace({ audience, signedIn = true, onNavigate }) {
-  const { t } = useLocalization()
+  const { language, t } = useLocalization()
   const [activeTab, setActiveTab] = useState(audience === 'store' ? 'pharmacy_os' : 'teleconsultation')
   const [records, setRecords] = useState([])
   const [auditEvents, setAuditEvents] = useState([])
@@ -346,7 +346,7 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
           {visibleRecords.map((record) => {
             const stageIndex = workflows[record.kind].sequence.indexOf(record.status)
             return <article className="provider-mock-record" key={record.id}>
-              <div><strong>{record.reference || `${record.kind} · ${record.id}`}</strong><span>{record.payload?.plan || record.payload?.service || record.payload?.mode || record.payload?.record_type || record.payload?.order_reference || record.payload?.checklist || record.payload?.amount_inr && `₹${record.payload.amount_inr}` || 'Synthetic sample'}</span><small>{record.provider || workflow.provider} · {new Date(record.created_at).toLocaleString('en-IN')}</small></div>
+              <div><strong>{record.reference || `${record.kind} · ${record.id}`}</strong><span>{record.payload?.plan || record.payload?.service || record.payload?.mode || record.payload?.record_type || record.payload?.order_reference || record.payload?.checklist || (record.payload?.amount_inr && `₹${record.payload.amount_inr}`) || t('Synthetic sample')}</span><small>{record.provider || workflow.provider} · {formatLocalizedDateTime(record.created_at, language)}</small></div>
               <div className="provider-mock-record-status"><span>{workflow.steps[Math.max(0, stageIndex)] ? t(workflow.steps[Math.max(0, stageIndex)]) : record.status.replaceAll('_', ' ')}</span><small>{record.status}</small></div>
               {isStore && localDemo && stageIndex >= 0 && stageIndex < workflow.sequence.length - 1 && <button type="button" className="storefront-button secondary" disabled={busy} onClick={() => void advanceRecord(record)}>{t('Advance mock status')}</button>}
               <small className="provider-mock-muted">{t('Mock only · no external action')}</small>
@@ -358,8 +358,8 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
           <h3 id="provider-mock-audit-title">{t('Local workflow audit')}</h3>
           {auditEvents.length ? auditEvents.slice(0, 12).map((event) => <article key={event.id}>
             <strong>{event.action.replaceAll('_', ' ')}</strong>
-            <span>{event.kind} · {event.status || 'created'}</span>
-            <time>{new Date(event.created_at).toLocaleString('en-IN')}</time>
+            <span>{event.kind} · {event.status || t('created')}</span>
+            <time>{formatLocalizedDateTime(event.created_at, language)}</time>
           </article>) : <p className="provider-mock-muted">{t('No mock workflow changes recorded yet.')}</p>}
         </section>}
       </>}
