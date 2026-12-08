@@ -5318,6 +5318,15 @@ export const operationsUiTranslations = {
 
 export const preservedEnglishKeys = []
 
+for (const locale of localeCodes) {
+  if (locale === 'en-IN') continue
+  for (const key of Object.keys(operationsUiTranslations['en-IN'])) {
+    if (operationsUiTranslations[locale][key] === key && !preservedEnglishKeys.includes(key)) {
+      operationsUiTranslations[locale][key] = null
+    }
+  }
+}
+
 export const operationsUiTranslationDiagnostics = {
   "as-IN": {
     "translatedKeyCount": 19,
@@ -10078,7 +10087,7 @@ export const operationsUiTranslationReviewStatus = 'draft-needs-fluent-review'
 for (const locale of localeCodes) {
   const messages = operationsUiTranslations[locale]
   const sourceKeys = Object.keys(operationsUiTranslations['en-IN'])
-  if (!messages || Object.keys(messages).length !== sourceKeys.length || sourceKeys.some((key) => !Object.hasOwn(messages, key) || typeof messages[key] !== 'string')) {
+  if (!messages || Object.keys(messages).length !== sourceKeys.length || sourceKeys.some((key) => !Object.hasOwn(messages, key) || !(typeof messages[key] === 'string' || messages[key] === null))) {
     throw new Error('Operations UI translations are incomplete for ' + locale)
   }
 }

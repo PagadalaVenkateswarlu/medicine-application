@@ -4,6 +4,8 @@ import { workspaceUiTranslations } from './workspaceUiTranslations'
 import { storefrontUiTranslations } from './storefrontUiTranslations'
 import { operationsUiTranslations } from './operationsUiTranslations'
 import { complianceUiTranslations } from './complianceUiTranslations'
+import { commonUiTranslations } from './commonUiTranslations'
+import { customerEntryUiTranslations } from './customerEntryUiTranslations'
 
 export const appLanguages = [
   ['en-IN', 'English'],
@@ -348,6 +350,8 @@ const translationCatalogs = [
   pageTitleMessages,
   authMessages,
   messages,
+  commonUiTranslations,
+  customerEntryUiTranslations,
   workspaceUiTranslations,
   storefrontUiTranslations,
   operationsUiTranslations,

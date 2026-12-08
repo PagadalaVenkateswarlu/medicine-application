@@ -169,7 +169,7 @@ function getPharmacyMapUrl(store) {
 
 function CustomerThemeControls({ theme, palette, paletteOpen, paletteRef, onToggleTheme, onTogglePalette, onChoosePalette }) {
   const { t } = useLocalization()
-  const themeAction = t('Switch to {mode} mode').replace('{mode}', t(theme === 'light' ? 'dark' : 'light'))
+  const themeAction = t(theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode')
   return <>
     <button
       type="button"

@@ -138,7 +138,7 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
     return () => {
       lifecycle.cancelled = true
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     const googleMap = mapInstance
@@ -184,7 +184,7 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
       if (selectedLocation) bounds.extend(locationPosition(selectedLocation))
       googleMap.fitBounds(bounds, 48)
     }
-  }, [infoWindow, mapInstance, mapsLibraries, selectedLocation, stores])
+  }, [infoWindow, mapInstance, mapsLibraries, selectedLocation, stores, t])
 
   useEffect(() => {
     return () => disposeMap?.()

@@ -702,6 +702,8 @@ const localeCodes = [
   'pa-IN', 'sa-IN', 'sat-IN', 'sd-IN', 'ta-IN', 'te-IN', 'ur-IN',
 ]
 
+export const preservedEnglishKeys = []
+
 export const complianceUiTranslations = {
   'en-IN': { ...englishSourceMessages },
   'as-IN': { ...englishSourceMessages, ...draftOverrides['as-IN'] },
@@ -728,8 +730,26 @@ export const complianceUiTranslations = {
   'ur-IN': { ...englishSourceMessages, ...draftOverrides['ur-IN'] },
 }
 
+for (const locale of localeCodes) {
+  if (locale === 'en-IN') continue
+  for (const key of Object.keys(englishSourceMessages)) {
+    if (complianceUiTranslations[locale][key] === key && !preservedEnglishKeys.includes(key)) {
+      complianceUiTranslations[locale][key] = null
+    }
+  }
+}
+
 export const complianceUiTranslationReviewStatus = 'draft-needs-fluent-review'
-export const preservedEnglishKeys = []
+
+export const complianceUiUntranslatedKeyCounts = Object.fromEntries(localeCodes
+  .filter((locale) => locale !== 'en-IN')
+  .map((locale) => [
+    locale,
+    Object.keys(englishSourceMessages).filter((key) => (
+      typeof complianceUiTranslations[locale][key] !== 'string'
+      || (complianceUiTranslations[locale][key] === key && !preservedEnglishKeys.includes(key))
+    )).length,
+  ]))
 
 for (const locale of localeCodes) {
   const messages = complianceUiTranslations[locale]
@@ -737,7 +757,7 @@ for (const locale of localeCodes) {
     throw new Error(`Compliance UI translation draft for ${locale} does not match the source key count.`)
   }
   for (const key of Object.keys(englishSourceMessages)) {
-    if (typeof messages[key] !== 'string') {
+    if (!(typeof messages[key] === 'string' || messages[key] === null)) {
       throw new Error(`Compliance UI translation draft for ${locale} is missing the source key: ${key}`)
     }
   }

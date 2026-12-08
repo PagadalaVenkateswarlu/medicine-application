@@ -86,7 +86,7 @@ export default function MedicineCabinet() {
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [])
+  }, [t])
 
   async function updateConsent(granted) {
     if (!granted && !window.confirm(t('Revoke cabinet consent and permanently delete all medicines saved here?'))) return

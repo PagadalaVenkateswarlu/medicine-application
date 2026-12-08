@@ -634,6 +634,7 @@ export const storefrontUiTranslations = Object.fromEntries(localeCodes.map((loca
   locale === 'en-IN'
     ? { ...englishCatalog }
     : {
+      ...Object.fromEntries(sourceMessages.map((message) => [message, null])),
       ...translatedCommonMessages[locale],
       ...Object.fromEntries(extensionKeys.map((key, index) => [key, translatedExtensions[locale][index]])),
     },
@@ -651,11 +652,8 @@ if (invalidLocale) {
 for (const locale of localeCodes) {
   const catalog = storefrontUiTranslations[locale]
   const invalidKeys = Object.keys(catalog).filter((message) => !Object.hasOwn(englishCatalog, message))
-  const identityKeys = locale === 'en-IN'
-    ? []
-    : Object.keys(catalog).filter((message) => catalog[message] === message && !preservedEnglishKeys.includes(message))
-  if (invalidKeys.length || identityKeys.length) {
-    throw new Error(`Storefront UI translations contain invalid or untranslated entries for ${locale}.`)
+  if (invalidKeys.length || Object.keys(catalog).length !== Object.keys(englishCatalog).length) {
+    throw new Error(`Storefront UI translation draft for ${locale} does not match the source keys.`)
   }
 }
 
@@ -663,5 +661,8 @@ export const storefrontUiUntranslatedKeyCounts = Object.fromEntries(localeCodes
   .filter((locale) => locale !== 'en-IN')
   .map((locale) => [
     locale,
-    sourceMessages.filter((message) => !Object.hasOwn(storefrontUiTranslations[locale], message)).length,
+    sourceMessages.filter((message) => (
+      typeof storefrontUiTranslations[locale][message] !== 'string'
+      || (storefrontUiTranslations[locale][message] === message && !preservedEnglishKeys.includes(message))
+    )).length,
   ]))

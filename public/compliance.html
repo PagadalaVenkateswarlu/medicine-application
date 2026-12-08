@@ -204,6 +204,11 @@
           code,
           Object.fromEntries(keys.map((key, index) => [key, values[index]])),
         ]))
+        const languageStorageKey = 'vm-language'
+        const savedLanguage = () => {
+          const code = localStorage.getItem(languageStorageKey)
+          return messages[code] ? code : 'en-IN'
+        }
         const render = (code) => {
           const locale = messages[code] ? code : 'en-IN'
           document.documentElement.lang = locale
@@ -216,8 +221,15 @@
           select.setAttribute('aria-label', messages[locale].language)
           select.value = locale
         }
-        select.addEventListener('change', () => render(select.value))
-        render('en-IN')
+        select.addEventListener('change', () => {
+          const locale = messages[select.value] ? select.value : 'en-IN'
+          localStorage.setItem(languageStorageKey, locale)
+          render(locale)
+        })
+        window.addEventListener('storage', (event) => {
+          if (event.key === languageStorageKey) render(savedLanguage())
+        })
+        render(savedLanguage())
       })()
     </script>
   </body>
