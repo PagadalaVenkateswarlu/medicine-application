@@ -36,6 +36,16 @@ FEATURE_ENV_VARS = {
     "advanced_security": "FEATURE_ADVANCED_SECURITY",
     "medicine_recall_admin": "FEATURE_MEDICINE_RECALL_ADMIN",
     "clinic_verification_mock": "FEATURE_CLINIC_VERIFICATION_MOCK",
+    "mobile_apps": "FEATURE_MOBILE_APPS",
+    "teleconsultation": "FEATURE_TELECONSULTATION",
+    "lab_requests": "FEATURE_LAB_REQUESTS",
+    "health_records": "FEATURE_HEALTH_RECORDS",
+    "payments": "FEATURE_PAYMENTS",
+    "subscriptions": "FEATURE_SUBSCRIPTIONS",
+    "delivery_tracking": "FEATURE_DELIVERY_TRACKING",
+    "pharmacy_os": "FEATURE_PHARMACY_OS",
+    "compliance_workflows": "FEATURE_COMPLIANCE_WORKFLOWS",
+    "ai_expansion": "FEATURE_AI_EXPANSION",
 }
 
 _TRUE_VALUES = frozenset({"1", "true", "yes", "on"})

@@ -34,12 +34,20 @@ function createInitialState() {
       { purpose: 'prescription_scan', granted: false, notice_version: 'demo-v1' },
       { purpose: 'medical_reports', granted: false, notice_version: 'demo-v1' },
       { purpose: 'interaction_checker', granted: false, notice_version: 'demo-v1' },
+      { purpose: 'teleconsultation', granted: false, notice_version: 'demo-v1' },
+      { purpose: 'lab_requests', granted: false, notice_version: 'demo-v1' },
+      { purpose: 'health_records', granted: false, notice_version: 'demo-v1' },
+      { purpose: 'payments', granted: false, notice_version: 'demo-v1' },
+      { purpose: 'subscriptions', granted: false, notice_version: 'demo-v1' },
+      { purpose: 'delivery_tracking', granted: false, notice_version: 'demo-v1' },
+      { purpose: 'compliance_workflows', granted: false, notice_version: 'demo-v1' },
     ],
     orders: [],
     reminders: [],
     refills: [],
     reports: clone(localDemoMedicalReports),
     consultations: [],
+    providerWorkflows: [],
     prescriptionScans: clone(localDemoPrescriptionScans),
     chats: [],
     verification: null,
@@ -486,6 +494,38 @@ async function responseFor(method, url, body, state, role) {
       created_at: new Date().toISOString(),
     }
     state.consultations.unshift(request)
+    return clone(request)
+  }
+  if (path === '/api/customer/provider-workflows' && method === 'GET' && role === 'customer') {
+    const allowedKinds = new Set(['teleconsultation', 'lab_request', 'health_record', 'payment_request', 'subscription', 'delivery_tracking', 'compliance'])
+    const kind = url.searchParams.get('kind')
+    if (kind && !allowedKinds.has(kind)) throw new Error('Unsupported provider workflow.')
+    return clone(kind
+      ? state.providerWorkflows.filter((item) => item.kind === kind)
+      : state.providerWorkflows)
+  }
+  if (path === '/api/customer/provider-workflows' && method === 'POST' && role === 'customer') {
+    const allowedKinds = new Set(['teleconsultation', 'lab_request', 'health_record', 'payment_request', 'subscription', 'delivery_tracking', 'compliance'])
+    if (!allowedKinds.has(body?.kind)) throw new Error('Choose a supported provider workflow.')
+    const forbiddenKeys = Object.keys(body?.payload || {}).filter((key) => [
+      'upi_pin', 'otp', 'card_number', 'cvv', 'password', 'secret', 'client_secret', 'private_key',
+    ].includes(key.toLocaleLowerCase()))
+    if (forbiddenKeys.length) throw new Error('Payment credentials and secrets must not be submitted to this demo.')
+    const provider = String(body?.provider || '').trim()
+    if (provider.toLocaleLowerCase().startsWith('__required_') || provider.toLocaleLowerCase().startsWith('placeholder')) {
+      throw new Error('The provider integration is not configured.')
+    }
+    const request = {
+      id: nextId(state),
+      kind: body.kind,
+      provider,
+      reference: String(body?.reference || '').trim(),
+      status: 'pending_provider',
+      payload: clone(body?.payload || {}),
+      mock_only: true,
+      created_at: new Date().toISOString(),
+    }
+    state.providerWorkflows.unshift(request)
     return clone(request)
   }
   if (path === '/api/customer/consents' && method === 'GET' && role === 'customer') return clone(state.consents)

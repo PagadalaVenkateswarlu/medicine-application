@@ -274,6 +274,36 @@ test('requires synthetic care consent before saving a consultation preference', 
   })).length, 1)
 })
 
+test('captures provider workflows without accepting payment credentials', async () => {
+  await assert.rejects(
+    handleLocalDemoRequest('/api/customer/provider-workflows', {
+      method: 'POST',
+      role: 'customer',
+      body: { kind: 'payment_request', payload: { upi_pin: 'secret' } },
+    }),
+    /Payment credentials and secrets/,
+  )
+
+  const request = await handleLocalDemoRequest('/api/customer/provider-workflows', {
+    method: 'POST',
+    role: 'customer',
+    body: {
+      kind: 'lab_request',
+      provider: '',
+      reference: 'DEMO-LAB-001',
+      payload: { test: 'Synthetic lab request' },
+    },
+  })
+
+  assert.equal(request.kind, 'lab_request')
+  assert.equal(request.status, 'pending_provider')
+  assert.equal(request.mock_only, true)
+  assert.equal((await handleLocalDemoRequest('/api/customer/provider-workflows?kind=lab_request', {
+    method: 'GET',
+    role: 'customer',
+  })).length, 1)
+})
+
 test('allows bodyless local deletes but rejects unsupported mock routes', async () => {
   const response = await handleLocalDemoRequest('/api/customer/prescription-scans/DEMO-SCAN-1', {
     method: 'DELETE',

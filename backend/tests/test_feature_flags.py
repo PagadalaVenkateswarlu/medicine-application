@@ -40,6 +40,22 @@ class FeatureFlagTests(unittest.TestCase):
         with patch.dict(os.environ, {}, clear=True):
             self.assertFalse(feature_enabled("advanced_security"))
 
+    def test_provider_dependent_flags_are_disabled_by_default(self):
+        with patch.dict(os.environ, {}, clear=True):
+            for name in (
+                "mobile_apps",
+                "teleconsultation",
+                "lab_requests",
+                "health_records",
+                "payments",
+                "subscriptions",
+                "delivery_tracking",
+                "pharmacy_os",
+                "compliance_workflows",
+                "ai_expansion",
+            ):
+                self.assertFalse(feature_enabled(name))
+
     def test_mock_clinic_verification_cannot_be_enabled_outside_development(self):
         with patch.dict(
             os.environ,

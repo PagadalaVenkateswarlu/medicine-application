@@ -809,6 +809,22 @@ class OptionalExtraInput(BaseModel):
     payload: dict[str, Any] = Field(max_length=100)
 
 
+class ProviderWorkflowInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    kind: Literal[
+        "teleconsultation",
+        "lab_request",
+        "health_record",
+        "payment_request",
+        "subscription",
+        "delivery_tracking",
+        "compliance",
+    ]
+    provider: str = Field(default="", max_length=64)
+    reference: str = Field(default="", max_length=128)
+    payload: dict[str, Any] = Field(default_factory=dict, max_length=100)
+
+
 class AgentRunInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     session_id: str = Field(min_length=1, max_length=64)
@@ -868,6 +884,13 @@ class CustomerConsentInput(BaseModel):
         "claude_catalog_match",
         "medicine_cabinet",
         "medicine_cabinet_photo",
+        "teleconsultation",
+        "lab_requests",
+        "health_records",
+        "payments",
+        "subscriptions",
+        "delivery_tracking",
+        "compliance_workflows",
     ]
     granted: bool
     notice_version: str = Field(min_length=1, max_length=40)
@@ -4932,6 +4955,105 @@ def create_optional_extra(
     db.add(row)
     db.commit()
     return {"id": row.id, "extra_type": row.extra_type, "payload": row.payload}
+
+
+_PROVIDER_WORKFLOW_FLAGS = {
+    "teleconsultation": "teleconsultation",
+    "lab_request": "lab_requests",
+    "health_record": "health_records",
+    "payment_request": "payments",
+    "subscription": "subscriptions",
+    "delivery_tracking": "delivery_tracking",
+    "compliance": "compliance_workflows",
+}
+
+
+@app.get("/api/customer/provider-workflows")
+def list_provider_workflows(
+    kind: Literal[
+        "teleconsultation",
+        "lab_request",
+        "health_record",
+        "payment_request",
+        "subscription",
+        "delivery_tracking",
+        "compliance",
+    ] | None = None,
+    user: Annotated[AuthenticatedUser, Depends(require_customer)] = None,
+    db: Session = Depends(get_customer_db),
+) -> list[dict[str, Any]]:
+    if kind:
+        require_feature(_PROVIDER_WORKFLOW_FLAGS[kind])
+    rows = db.scalars(
+        select(OptionalExtraRequest)
+        .where(OptionalExtraRequest.subject_uid == (user.actor_uid or user.uid))
+        .order_by(OptionalExtraRequest.created_at.desc())
+    ).all()
+    if kind:
+        rows = [row for row in rows if row.extra_type == kind]
+    return [
+        {
+            "id": row.id,
+            "kind": row.extra_type,
+            "provider": row.payload.get("provider", ""),
+            "reference": row.payload.get("reference", ""),
+            "status": row.payload.get("status", "pending_provider"),
+            "payload": row.payload,
+            "created_at": row.created_at.isoformat(),
+        }
+        for row in rows
+    ]
+
+
+@app.post("/api/customer/provider-workflows", status_code=status.HTTP_201_CREATED)
+def create_provider_workflow(
+    body: ProviderWorkflowInput,
+    user: Annotated[AuthenticatedUser, Depends(require_customer)],
+    db: Session = Depends(get_customer_db),
+) -> dict[str, Any]:
+    require_feature(_PROVIDER_WORKFLOW_FLAGS[body.kind])
+    provider = body.provider.strip()
+    if provider and provider.casefold().startswith(("__required_", "placeholder")):
+        raise HTTPException(
+            status_code=503,
+            detail="The provider integration is not configured.",
+        )
+    forbidden_keys = {
+        key.casefold()
+        for key in body.payload
+        if key.casefold() in {
+            "upi_pin", "otp", "card_number", "cvv", "password",
+            "secret", "client_secret", "private_key",
+        }
+    }
+    if forbidden_keys:
+        raise HTTPException(
+            status_code=422,
+            detail="Payment credentials and secrets must not be submitted to this API.",
+        )
+    payload = dict(body.payload)
+    payload.update({
+        "provider": provider,
+        "reference": body.reference.strip(),
+        "status": "pending_provider",
+    })
+    row = OptionalExtraRequest(
+        subject_uid=user.actor_uid or user.uid,
+        extra_type=body.kind,
+        payload=payload,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {
+        "id": row.id,
+        "kind": row.extra_type,
+        "provider": provider,
+        "reference": body.reference.strip(),
+        "status": "pending_provider",
+        "payload": payload,
+        "created_at": row.created_at.isoformat(),
+    }
 
 
 @app.get("/api/customer/reminders")
