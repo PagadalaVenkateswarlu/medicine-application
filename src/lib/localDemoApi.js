@@ -39,6 +39,7 @@ function createInitialState() {
     reminders: [],
     refills: [],
     reports: clone(localDemoMedicalReports),
+    consultations: [],
     prescriptionScans: clone(localDemoPrescriptionScans),
     chats: [],
     verification: null,
@@ -465,6 +466,27 @@ async function responseFor(method, url, body, state, role) {
   if (path === '/api/storefront/settings' && method === 'PUT' && role === 'owner') {
     state.settings = { ...state.settings, ...clone(body) }
     return clone(state.settings)
+  }
+  if (path === '/api/customer/consultations' && method === 'GET' && role === 'customer') {
+    return clone(state.consultations)
+  }
+  if (path === '/api/customer/consultations' && method === 'POST' && role === 'customer') {
+    if (!String(body?.mode || '').trim()) throw new Error('Choose a consultation mode.')
+    if (!String(body?.reason || '').trim()) throw new Error('Add a short reason for the request.')
+    if (!String(body?.preferred_time || '').trim()) throw new Error('Choose a preferred consultation time.')
+    const consent = state.consents.find((item) => item.purpose === 'care_access')
+    if (!consent?.granted) throw new Error('Accept synthetic care-access consent before creating a mock request.')
+    const request = {
+      id: `DEMO-CONSULT-${nextId(state)}`,
+      mode: body.mode,
+      reason: body.reason.trim().slice(0, 300),
+      preferred_time: body.preferred_time,
+      status: 'awaiting_provider',
+      mock_only: true,
+      created_at: new Date().toISOString(),
+    }
+    state.consultations.unshift(request)
+    return clone(request)
   }
   if (path === '/api/customer/consents' && method === 'GET' && role === 'customer') return clone(state.consents)
   if (path === '/api/customer/consents' && method === 'PUT' && role === 'customer') {

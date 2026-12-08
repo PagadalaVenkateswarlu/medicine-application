@@ -280,6 +280,7 @@ export function CustomerStorefront() {
   const [reportCapture, setReportCapture] = useState(null)
   const [reportBusy, setReportBusy] = useState(false)
   const [medicalReports, setMedicalReports] = useState([])
+  const [recordFilter, setRecordFilter] = useState('all')
   const [interactionConsent, setInteractionConsent] = useState(false)
   const [interactionConsentSubject, setInteractionConsentSubject] = useState('')
   const [interactionConsentBusy, setInteractionConsentBusy] = useState(false)
@@ -290,6 +291,9 @@ export function CustomerStorefront() {
   const [symptomStep, setSymptomStep] = useState(0)
   const [symptomAnswers, setSymptomAnswers] = useState({})
   const [symptomResult, setSymptomResult] = useState(null)
+  const [consultationConsent, setConsultationConsent] = useState(false)
+  const [consultationRequests, setConsultationRequests] = useState([])
+  const [consultationBusy, setConsultationBusy] = useState(false)
   const [agentMessage, setAgentMessage] = useState('')
   const [agentResult, setAgentResult] = useState(null)
   const [agentWorkflow, setAgentWorkflow] = useState(null)
@@ -331,6 +335,7 @@ export function CustomerStorefront() {
           setReminderConsent(records.some((record) => record.purpose === 'medication_reminders' && record.granted))
           setReportConsent(records.some((record) => record.purpose === 'medical_reports' && record.granted))
           setInteractionConsent(records.some((record) => record.purpose === 'interaction_checker' && record.granted))
+          setConsultationConsent(records.some((record) => record.purpose === 'care_access' && record.granted))
           setAiChatConsentSubject(account.uid)
           setPrescriptionConsentSubject(account.uid)
           setReminderConsentSubject(account.uid)
@@ -391,6 +396,8 @@ export function CustomerStorefront() {
     setMedicalReports([])
     setInteractionConsent(false)
     setInteractionConsentSubject('')
+    setConsultationConsent(false)
+    setConsultationRequests([])
   }, [account])
 
   useEffect(() => {
@@ -418,6 +425,15 @@ export function CustomerStorefront() {
       .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'Reports could not be loaded.') })
     return () => { active = false }
   }, [account, reportConsent, reportConsentSubject, featureFlags])
+
+  useEffect(() => {
+    if (!account || !consultationConsent || !featureFlags?.care_access) return
+    let active = true
+    apiRequest('/api/customer/consultations')
+      .then((requests) => { if (active) setConsultationRequests(requests) })
+      .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'Consultation requests could not be loaded.') })
+    return () => { active = false }
+  }, [account, consultationConsent, featureFlags])
 
   useEffect(() => {
     if (!featureFlags?.symptom_check) return
@@ -1182,6 +1198,55 @@ export function CustomerStorefront() {
     }
   }
 
+  async function saveConsultationConsent(granted) {
+    if (!account) {
+      setError('Sign in before setting consultation preferences.')
+      document.getElementById('customer-account')?.scrollIntoView({ behavior: 'smooth' })
+      return
+    }
+    setConsultationBusy(true)
+    setError('')
+    try {
+      await apiRequest('/api/customer/consents', {
+        method: 'PUT',
+        body: { purpose: 'care_access', granted, notice_version: '2026-12-09-v1' },
+      })
+      setConsultationConsent(granted)
+      if (!granted) setConsultationRequests([])
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Consultation consent could not be updated.')
+    } finally {
+      setConsultationBusy(false)
+    }
+  }
+
+  async function createConsultationRequest(event) {
+    event.preventDefault()
+    if (!account || !consultationConsent) return
+    const form = new FormData(event.currentTarget)
+    setConsultationBusy(true)
+    setError('')
+    try {
+      const request = await apiRequest('/api/customer/consultations', {
+        method: 'POST',
+        body: {
+          mode: form.get('mode'),
+          reason: form.get('reason'),
+          preferred_time: form.get('preferred_time'),
+        },
+      })
+      setConsultationRequests((current) => [request, ...current])
+      setMessage(offlineDemo
+        ? 'Synthetic consultation request saved locally. No doctor was contacted.'
+        : 'Consultation request was recorded. A provider has not been contacted until a later integration is configured.')
+      event.currentTarget.reset()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The consultation request could not be saved.')
+    } finally {
+      setConsultationBusy(false)
+    }
+  }
+
   async function saveReportConsent(granted) {
     if (!account) {
       setError('Sign in before uploading a medical report.')
@@ -1570,6 +1635,35 @@ export function CustomerStorefront() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  async function browseCategory(category) {
+    setQuery(category)
+    setMessage(`Browsing listed ${category.toLocaleLowerCase()} products in ${locationLabel}. Confirm exact products and prices with the pharmacy.`)
+    setBusy(true)
+    setError('')
+    try {
+      const stores = nearbyMode
+        ? await loadNearbyCatalog('', nearbyLocation, false)
+        : await loadCatalog('', region.trim(), false)
+      const normalizedCategory = category.toLocaleLowerCase()
+      const filteredStores = stores.map((store) => ({
+        ...store,
+        medicines: (store.medicines || []).filter((medicine) =>
+          medicine.category?.toLocaleLowerCase() === normalizedCategory
+        ),
+      })).filter((store) => store.medicines.length > 0)
+      setCatalog(filteredStores)
+      setCatalogNearby(nearbyMode)
+      setCatalogQuery(category)
+      setCatalogRegion(nearbyMode ? '' : region.trim())
+      if (!filteredStores.length) setMessage(`No listed ${category.toLocaleLowerCase()} products were found in ${locationLabel}.`)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The category could not be loaded.')
+    } finally {
+      setBusy(false)
+    }
+    document.getElementById('store-results')?.scrollIntoView({ behavior: 'smooth' })
+  }
+
   async function customerSignOut() {
     try {
       if (isDevAuthUser(account)) clearDevAuthSession()
@@ -1644,11 +1738,39 @@ export function CustomerStorefront() {
   const interactionConsentActive = Boolean(account && interactionConsent && interactionConsentSubject === account.uid)
   const interactionEnabled = Boolean(featureFlags?.interaction_checker)
   const symptomEnabled = Boolean(featureFlags?.symptom_check)
+  const careAccessEnabled = Boolean(featureFlags?.care_access)
   const selectedAIChatStore = catalog.some((store) => store.id === aiChatStore)
     ? aiChatStore
     : catalog[0]?.id || ''
   const latestOrder = orders[0]
   const latestOrderItem = latestOrder?.sourcing_medicine_name || latestOrder?.items?.[0]?.name || ''
+  const catalogCategories = [...new Set(catalog.flatMap((store) =>
+    (store.medicines || []).map((medicine) => medicine.category).filter(Boolean)
+  ))].slice(0, 6)
+  const healthTimeline = [
+    ...medicalReports.map((report) => ({
+      id: `report-${report.id}`,
+      category: 'reports',
+      title: report.report_type || 'Medical report',
+      detail: `${report.lab_name || 'Lab not identified'} · ${report.report_date || 'Date unclear'}`,
+      date: report.created_at || report.report_date || '',
+      status: report.status || 'reviewed',
+    })),
+    ...orders.map((order) => ({
+      id: `request-${order.id}`,
+      category: 'requests',
+      title: order.sourcing_medicine_name || order.items?.[0]?.name || 'Medicine request',
+      detail: `${order.store_name} · ${order.region}`,
+      date: order.created_at || '',
+      status: order.status || 'requested',
+    })),
+  ].filter((record) => recordFilter === 'all' || record.category === recordFilter)
+    .sort((left, right) => {
+      const leftTime = Date.parse(left.date)
+      const rightTime = Date.parse(right.date)
+      if (Number.isFinite(leftTime) && Number.isFinite(rightTime)) return rightTime - leftTime
+      return 0
+    })
   const greeting = account ? 'Welcome back' : 'Welcome'
   const storefrontClassName = `storefront-page palette-${palette} ${theme === 'dark' ? 'storefront-theme-dark' : ''}`
   const switchTheme = () => setTheme((current) => current === 'light' ? 'dark' : 'light')
@@ -1797,6 +1919,52 @@ export function CustomerStorefront() {
       </article>)}
       {!catalogQuery && !catalog.length && !busy && !error && <div className="storefront-empty"><h2>{catalogNearby ? 'No pharmacies found within 25 km' : `No pharmacies found in ${catalogRegion}`}</h2><p>Try a different location or select a nearby area.</p></div>}
     </section>
+    {catalogCategories.length > 0 && <section className="storefront-category-browser" aria-labelledby="storefront-category-title">
+      <div className="storefront-category-heading">
+        <div>
+          <p className="storefront-eyebrow">SHOP LISTED CATEGORIES</p>
+          <h2 id="storefront-category-title">Browse by product type</h2>
+        </div>
+        <p>Categories come from participating pharmacies. Listings do not diagnose or recommend treatment.</p>
+      </div>
+      <div className="storefront-category-grid">
+        {catalogCategories.map((category, index) => <button type="button" key={category} onClick={() => browseCategory(category)}>
+          <span aria-hidden="true">{['P', 'V', 'A', 'D', 'O', 'M'][index] || '•'}</span>
+          <strong>{category}</strong>
+          <small>Search listed {category.toLocaleLowerCase()} products</small>
+        </button>)}
+      </div>
+    </section>}
+    {account && <section className="storefront-health-timeline" aria-labelledby="storefront-health-timeline-title">
+      <div className="storefront-health-timeline-heading">
+        <div>
+          <p className="storefront-eyebrow">MY HEALTH RECORDS</p>
+          <h2 id="storefront-health-timeline-title">Health timeline</h2>
+        </div>
+        <div className="storefront-record-filters" aria-label="Filter health timeline">
+          {[['all', 'All records'], ['reports', 'Reports'], ['requests', 'Requests']].map(([value, label]) =>
+            <button type="button" key={value} className={recordFilter === value ? 'active' : ''} aria-pressed={recordFilter === value} onClick={() => setRecordFilter(value)}>{label}</button>
+          )}
+        </div>
+      </div>
+      {healthTimeline.length > 0 ? <ol className="storefront-health-timeline-list">
+        {healthTimeline.map((record) => <li key={record.id}>
+          <span className={`storefront-timeline-mark mark-${record.category}`} aria-hidden="true" />
+          <article>
+            <div>
+              <strong>{record.title}</strong>
+              <span>{record.category === 'reports' ? 'Medical report' : 'Medicine request'}</span>
+            </div>
+            <p>{record.detail}</p>
+            <div className="storefront-timeline-meta">
+              <time>{record.date ? new Date(record.date).toLocaleString('en-IN') : 'Date not provided'}</time>
+              <span className="storefront-feature-status status-in-range">{record.status.replaceAll('_', ' ')}</span>
+            </div>
+          </article>
+        </li>)}
+      </ol> : <p className="storefront-chat-widget-note">No {recordFilter === 'all' ? 'saved records' : recordFilter === 'reports' ? 'reports' : 'request history'} to show yet.</p>}
+      <p className="storefront-health-timeline-note">This timeline only displays records you confirmed or submitted in this account. It is for organization and does not provide diagnosis or interpretation.</p>
+    </section>}
     <section className="storefront-home-grid" aria-label="Customer shortcuts">
       <article className="storefront-home-card storefront-reorder-card">
         <p className="storefront-eyebrow">REORDER SOON</p>
@@ -1934,6 +2102,41 @@ export function CustomerStorefront() {
         <div className="storefront-symptom-options">{symptomQuestions[symptomStep]?.options.map((option) => <button type="button" key={option} onClick={() => void chooseSymptomOption(symptomQuestions[symptomStep].id, option)}>{option}</button>)}</div>
       </div> : <p className="storefront-chat-widget-note">Loading the configured questions…</p>}
       <div className="storefront-ai-chat-safety"><MedicalDisclaimer /><TalkToPharmacist onClick={() => { setChatStore(catalog[0]?.id || ''); setChatOpen(true) }} disabled={!catalog.length} /></div>
+    </section>}
+    {careAccessEnabled && <section className="storefront-care-access" id="care-access" aria-labelledby="care-access-title">
+      <div>
+        <p className="storefront-eyebrow">CONSULTATION REQUEST · PROVIDER NOT CONNECTED</p>
+        <h2 id="care-access-title">Care access</h2>
+        <p>Create a preference request for a future doctor, clinic, or pharmacy-care consultation. This does not book, verify, or start a consultation.</p>
+      </div>
+      {account ? <label className="storefront-ai-chat-consent">
+        <input type="checkbox" checked={consultationConsent} onChange={(event) => void saveConsultationConsent(event.target.checked)} disabled={consultationBusy} />
+        <span><strong>Consent for care-access requests</strong> — {offlineDemo ? 'Synthetic requests stay in this browser and are not sent to a provider.' : 'A provider integration is not active; no clinical request is sent.'}</span>
+      </label> : <p className="storefront-chat-widget-note">Sign in before recording a care-access preference.</p>}
+      {account && consultationConsent && <form className="storefront-consultation-form" onSubmit={createConsultationRequest}>
+        <label>Consultation mode
+          <select name="mode" required defaultValue="">
+            <option value="" disabled>Choose a mode</option>
+            <option value="video">Video preference</option>
+            <option value="audio">Audio preference</option>
+            <option value="chat">Chat preference</option>
+            <option value="in_person">In-person clinic preference</option>
+          </select>
+        </label>
+        <label>Preferred time<input name="preferred_time" type="datetime-local" required /></label>
+        <label>Short reason<textarea name="reason" required minLength="3" maxLength="300" placeholder="Describe a general preference, not a diagnosis" /></label>
+        <p className="storefront-consultation-warning">Do not enter emergency symptoms or confidential clinical details. For chest pain, trouble breathing, severe bleeding, or sudden weakness, call emergency services.</p>
+        <button className="storefront-button" disabled={consultationBusy}>{consultationBusy ? 'Saving…' : 'Save consultation request'}</button>
+      </form>}
+      {account && consultationConsent && <div className="storefront-consultation-list">
+        {consultationRequests.map((request) => <article key={request.id}>
+          <div><strong>{request.mode.replaceAll('_', ' ')}</strong><span>{new Date(request.preferred_time).toLocaleString('en-IN')}</span></div>
+          <p>{request.reason}</p>
+          <span className="storefront-feature-status status-in-range">{request.status.replaceAll('_', ' ')}</span>
+          {request.mock_only && <small>Synthetic only · no provider or doctor was contacted.</small>}
+        </article>)}
+        {!consultationRequests.length && <p className="storefront-chat-widget-note">No care-access requests saved yet.</p>}
+      </div>}
     </section>}
     {reportEnabled && <section className="storefront-medical-reports" id="medical-reports" aria-labelledby="medical-reports-title">
       <div><p className="storefront-eyebrow">MEDICAL REPORTS · CHECK THEN CONFIRM</p><h2 id="medical-reports-title">My reports</h2><p>Capture a printed report, review transcription, and confirm it before anything is saved or explained.</p></div>
@@ -2107,6 +2310,17 @@ export function CustomerStorefront() {
               : selectedOrder.status === 'completed'
                 ? 'The pharmacy marked this request completed. Contact the pharmacy if you need more information.'
                 : 'The pharmacy could not fulfil this request. Contact the pharmacy directly if you need clarification.'}</p></div>
+        <ol className="storefront-order-timeline" aria-label="Request progress">
+          {[['requested', 'Request sent'], ['reviewing', 'Pharmacist review'], ['confirmed', 'Pharmacy confirmed'], ['completed', 'Marked completed']].map(([status, label], index) => {
+                const statusIndex = ['requested', 'reviewing', 'confirmed', 'completed'].indexOf(selectedOrder.status)
+                const isCurrent = status === selectedOrder.status
+                const isComplete = selectedOrder.status !== 'cancelled' && statusIndex >= index
+                return <li key={status} className={`${isComplete ? 'is-complete' : ''} ${isCurrent ? 'is-current' : ''}`}>
+                  <span aria-hidden="true">{isComplete ? '✓' : index + 1}</span>
+                  <strong>{label}</strong>
+                </li>
+          })}
+        </ol>
         <dl className="storefront-order-details">
           <div><dt>Requested items</dt><dd>{selectedOrder.sourcing_medicine_name
             ? `${selectedOrder.sourcing_quantity} × ${selectedOrder.sourcing_medicine_name}`
@@ -2120,7 +2334,19 @@ export function CustomerStorefront() {
         <div className="storefront-order-dialog-actions">{selectedOrder.bill && <button type="button" className="storefront-button secondary" onClick={() => downloadInvoice(selectedOrder)}>Download electronic bill</button>}<button type="button" className="storefront-button" onClick={() => setSelectedOrder(null)}>Close details</button></div>
       </section>
     </div>}
-    <footer className="storefront-legal-note">This platform does not independently verify pharmacy licences or pharmacist registrations. Store listings, stock, and prices must be confirmed by the pharmacy. It does not provide medical advice. <a href="/compliance.html">Regulatory readiness information</a></footer>
+    <footer className="storefront-legal-note">
+      <p>This platform does not independently verify pharmacy licences or pharmacist registrations. Store listings, stock, and prices must be confirmed by the pharmacy. It does not provide medical advice.</p>
+      <nav className="storefront-footer-links" aria-label="Policies and support">
+        <a href="/compliance.html#about">About</a>
+        <a href="/compliance.html#grievance">Contact and grievance</a>
+        <a href="/compliance.html#faq">FAQs</a>
+        <a href="/compliance.html#terms">Terms</a>
+        <a href="/compliance.html#returns">Returns and refund</a>
+        <a href="/compliance.html#privacy">Privacy</a>
+        <a href="/compliance.html#policies">Other policies</a>
+      </nav>
+      <a href="/compliance.html">Regulatory readiness information</a>
+    </footer>
     {!catalog.length && <button className={`storefront-chat-launcher ${chatOpen ? 'is-open' : ''}`} type="button" onClick={() => setChatOpen((open) => !open)} aria-expanded={chatOpen} aria-controls="storefront-chat-widget">
       <span aria-hidden="true">{chatOpen ? '×' : '✦'}</span>{chatOpen ? 'Close chat' : 'Chat with us'}
     </button>}

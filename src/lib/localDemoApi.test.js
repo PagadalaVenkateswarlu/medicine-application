@@ -245,6 +245,35 @@ test('requires reminder consent and persists local reminder status', async () =>
   assert.equal(updated.mock_only, true)
 })
 
+test('requires synthetic care consent before saving a consultation preference', async () => {
+  await assert.rejects(
+    handleLocalDemoRequest('/api/customer/consultations', {
+      method: 'POST',
+      role: 'customer',
+      body: { mode: 'chat', reason: 'General question', preferred_time: '2026-12-10T10:00' },
+    }),
+    /Accept synthetic care-access consent/,
+  )
+
+  await handleLocalDemoRequest('/api/customer/consents', {
+    method: 'PUT',
+    role: 'customer',
+    body: { purpose: 'care_access', granted: true, notice_version: 'demo-v1' },
+  })
+  const request = await handleLocalDemoRequest('/api/customer/consultations', {
+    method: 'POST',
+    role: 'customer',
+    body: { mode: 'chat', reason: 'General question', preferred_time: '2026-12-10T10:00' },
+  })
+
+  assert.equal(request.status, 'awaiting_provider')
+  assert.equal(request.mock_only, true)
+  assert.equal((await handleLocalDemoRequest('/api/customer/consultations', {
+    method: 'GET',
+    role: 'customer',
+  })).length, 1)
+})
+
 test('allows bodyless local deletes but rejects unsupported mock routes', async () => {
   const response = await handleLocalDemoRequest('/api/customer/prescription-scans/DEMO-SCAN-1', {
     method: 'DELETE',
