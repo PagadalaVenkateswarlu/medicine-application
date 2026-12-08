@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest } from './lib/api'
+import { useLocalization } from './lib/localization'
 
-function formatTimestamp(value) {
-  if (!value) return 'Not recorded'
+function formatMessage(message, values) {
+  return message.replace(/\{(\w+)\}/g, (placeholder, key) => (
+    Object.hasOwn(values, key) ? String(values[key]) : placeholder
+  ))
+}
+
+function formatTimestamp(value, t) {
+  if (!value) return t('Not recorded')
   const parsed = new Date(value)
   return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString('en-IN')
 }
 
 export default function ClinicVerificationAdmin() {
+  const { t } = useLocalization()
   const [enabled, setEnabled] = useState(null)
   const [items, setItems] = useState([])
   const [auditItems, setAuditItems] = useState([])
@@ -23,7 +31,7 @@ export default function ClinicVerificationAdmin() {
       const featureResponse = await apiRequest('/api/features')
       setError('')
       if (typeof featureResponse.features?.clinic_verification_mock !== 'boolean') {
-        throw new Error('The server returned invalid clinic verification feature status.')
+        throw new Error(t('The server returned invalid clinic verification feature status.'))
       }
       const isEnabled = featureResponse.features.clinic_verification_mock
       setEnabled(isEnabled)
@@ -37,16 +45,16 @@ export default function ClinicVerificationAdmin() {
         apiRequest('/api/admin/clinic-verification-audit?limit=100'),
       ])
       if (applications.is_mock !== true || audit.is_mock !== true || !Array.isArray(applications.items) || !Array.isArray(audit.items)) {
-        throw new Error('The server returned invalid mock clinic verification data.')
+        throw new Error(t('The server returned invalid mock clinic verification data.'))
       }
       setItems(applications.items)
       setAuditItems(audit.items)
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Could not load clinic verification applications.')
+      setError(loadError instanceof Error ? loadError.message : t('Could not load clinic verification applications.'))
     } finally {
       setLoading(false)
     }
-  }, [statusFilter])
+  }, [statusFilter, t])
 
   useEffect(() => {
     void load()
@@ -55,7 +63,7 @@ export default function ClinicVerificationAdmin() {
   async function review(application, status) {
     const reviewNote = reviewNotes[application.store_id]?.trim() || null
     if (status === 'mock_rejected' && !reviewNote) {
-      setError('Enter a reason before rejecting a mock application.')
+      setError(t('Enter a reason before rejecting a mock application.'))
       return
     }
     setBusyStoreId(application.store_id)
@@ -67,12 +75,12 @@ export default function ClinicVerificationAdmin() {
         body: { status, review_note: reviewNote },
       })
       if (response.is_mock !== true || response.application?.status !== status) {
-        throw new Error('The server returned an invalid mock review result.')
+        throw new Error(t('The server returned an invalid mock review result.'))
       }
-      setNotice(`Mock decision recorded: ${status === 'mock_approved' ? 'approved - not verified' : 'rejected'}.`)
+      setNotice(status === 'mock_approved' ? t('Mock decision recorded: approved - not verified.') : t('Mock decision recorded: rejected.'))
       await load()
     } catch (reviewError) {
-      setError(reviewError instanceof Error ? reviewError.message : 'Could not record the mock review decision.')
+      setError(reviewError instanceof Error ? reviewError.message : t('Could not record the mock review decision.'))
     } finally {
       setBusyStoreId(null)
     }
@@ -81,65 +89,65 @@ export default function ClinicVerificationAdmin() {
   return <section className="platform-admin-section clinic-verification-admin" aria-labelledby="clinic-verification-admin-title">
     <div className="platform-admin-section-title">
       <div>
-        <h2 id="clinic-verification-admin-title">Clinic and pharmacy verification (mock)</h2>
-        <p>Development-only application queue; these decisions do not verify licensing.</p>
+        <h2 id="clinic-verification-admin-title">{t('Clinic and pharmacy verification (mock)')}</h2>
+        <p>{t('Development-only application queue; these decisions do not verify licensing.')}</p>
       </div>
-      <button className="secondary-button" type="button" onClick={() => { setLoading(true); setError(''); void load() }} disabled={loading}>Refresh applications</button>
+      <button className="secondary-button" type="button" onClick={() => { setLoading(true); setError(''); void load() }} disabled={loading}>{t('Refresh applications')}</button>
     </div>
     <div className="platform-admin-warning">
-      <strong>Mock review only</strong>
-      <p>Only license metadata is stored. The API never receives a document file. A mock approval is not regulatory verification and must not be used to authorize medicine listings, sharing, or transfers.</p>
+      <strong>{t('Mock review only')}</strong>
+      <p>{t('Only license metadata is stored. The API never receives a document file. A mock approval is not regulatory verification and must not be used to authorize medicine listings, sharing, or transfers.')}</p>
     </div>
     {error && <p className="auth-alert auth-alert-error" role="alert">{error}</p>}
     {notice && <p className="auth-alert" role="status">{notice}</p>}
     {enabled === false && <div className="platform-admin-empty">
-      <strong>Mock clinic verification is disabled</strong>
-      <p>Enable <code>FEATURE_CLINIC_VERIFICATION_MOCK</code> in a local development API to use this queue.</p>
+      <strong>{t('Mock clinic verification is disabled')}</strong>
+      <p>{t('Enable')} <code>FEATURE_CLINIC_VERIFICATION_MOCK</code> {t('in a local development API to use this queue.')}</p>
     </div>}
     {enabled && <>
-      <label className="clinic-verification-filter">Application status
+      <label className="clinic-verification-filter">{t('Application status')}
         <select value={statusFilter} onChange={(event) => { setLoading(true); setStatusFilter(event.target.value) }}>
-          <option value="submitted">Submitted</option>
-          <option value="mock_approved">Mock approved</option>
-          <option value="mock_rejected">Mock rejected</option>
-          <option value="all">All</option>
+          <option value="submitted">{t('Submitted')}</option>
+          <option value="mock_approved">{t('Mock approved')}</option>
+          <option value="mock_rejected">{t('Mock rejected')}</option>
+          <option value="all">{t('All')}</option>
         </select>
       </label>
-      {loading ? <p className="platform-admin-loading" role="status">Loading applications...</p> : items.length === 0
-        ? <div className="platform-admin-empty"><strong>No applications in this view</strong></div>
+      {loading ? <p className="platform-admin-loading" role="status">{t('Loading applications...')}</p> : items.length === 0
+        ? <div className="platform-admin-empty"><strong>{t('No applications in this view')}</strong></div>
         : <div className="clinic-verification-records">{items.map((application) => <article className="clinic-verification-record" key={application.store_id}>
           <div className="platform-admin-record-top">
             <div>
               <span className="platform-admin-status">{application.status.replaceAll('_', ' ')}</span>
               <h3>{application.legal_name}</h3>
             </div>
-            <span className="clinic-verification-mock-badge">MOCK</span>
+            <span className="clinic-verification-mock-badge">{t('MOCK')}</span>
           </div>
           <dl className="platform-admin-details clinic-verification-details">
-            <div><dt>Business</dt><dd>{application.business_type}</dd></div>
-            <div><dt>License number</dt><dd>{application.license_number}</dd></div>
-            <div><dt>License expiry</dt><dd>{application.license_expires_on}</dd></div>
-            <div><dt>Evidence metadata</dt><dd>{application.document_media_type}, {Math.max(1, Math.round(application.document_size_bytes / 1024))} KB</dd></div>
-            <div><dt>Submitted</dt><dd>{formatTimestamp(application.submitted_at)}</dd></div>
-            <div><dt>Store reference</dt><dd>{application.store_id}</dd></div>
+            <div><dt>{t('Business')}</dt><dd>{application.business_type}</dd></div>
+            <div><dt>{t('License number')}</dt><dd>{application.license_number}</dd></div>
+            <div><dt>{t('License expiry')}</dt><dd>{application.license_expires_on}</dd></div>
+            <div><dt>{t('Evidence metadata')}</dt><dd>{application.document_media_type}, {Math.max(1, Math.round(application.document_size_bytes / 1024))} KB</dd></div>
+            <div><dt>{t('Submitted')}</dt><dd>{formatTimestamp(application.submitted_at, t)}</dd></div>
+            <div><dt>{t('Store reference')}</dt><dd>{application.store_id}</dd></div>
           </dl>
-          {application.review_note && <p className="clinic-verification-admin-note">Previous mock note: {application.review_note}</p>}
+          {application.review_note && <p className="clinic-verification-admin-note">{t('Previous mock note:')} {application.review_note}</p>}
           {application.status === 'submitted' && <div className="clinic-verification-review-actions">
-            <label>Review note
+            <label>{t('Review note')}
               <textarea rows="2" maxLength="500" value={reviewNotes[application.store_id] || ''} onChange={(event) => setReviewNotes({ ...reviewNotes, [application.store_id]: event.target.value })} />
             </label>
             <div>
-              <button className="secondary-button" type="button" disabled={busyStoreId === application.store_id} onClick={() => void review(application, 'mock_rejected')}>Mock reject</button>
-              <button className="primary-button" type="button" disabled={busyStoreId === application.store_id} onClick={() => void review(application, 'mock_approved')}>{busyStoreId === application.store_id ? 'Saving...' : 'Mock approve'}</button>
+              <button className="secondary-button" type="button" disabled={busyStoreId === application.store_id} onClick={() => void review(application, 'mock_rejected')}>{t('Mock reject')}</button>
+              <button className="primary-button" type="button" disabled={busyStoreId === application.store_id} onClick={() => void review(application, 'mock_approved')}>{busyStoreId === application.store_id ? t('Saving...') : t('Mock approve')}</button>
             </div>
           </div>}
         </article>)}</div>}
       <div className="clinic-verification-audit">
-        <h3>Recent mock verification audit activity</h3>
-        {auditItems.length === 0 ? <p className="platform-admin-loading">No audit events yet.</p> : auditItems.map((event) => <div className="clinic-verification-audit-row" key={event.id}>
+        <h3>{t('Recent mock verification audit activity')}</h3>
+        {auditItems.length === 0 ? <p className="platform-admin-loading">{t('No audit events yet.')}</p> : auditItems.map((event) => <div className="clinic-verification-audit-row" key={event.id}>
           <strong>{event.action.replaceAll('_', ' ')}</strong>
-          <span>Store {event.store_id} | actor {event.actor_uid}</span>
-          <small>{formatTimestamp(event.created_at)}</small>
+          <span>{formatMessage(t('Store {storeId} | actor {actorUid}'), { storeId: event.store_id, actorUid: event.actor_uid })}</span>
+          <small>{formatTimestamp(event.created_at, t)}</small>
         </div>)}
       </div>
     </>}

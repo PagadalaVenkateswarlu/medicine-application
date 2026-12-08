@@ -1491,6 +1491,7 @@ class ApiSecurityTests(unittest.TestCase):
             "name": "Local Pharmacy",
             "address": "123 Example Road",
             "region": "Hyderabad",
+            "postal_code": "500001",
             "phone": "1234567890",
             "email": "shop@example.test",
             "medicines": [],
@@ -1502,6 +1503,7 @@ class ApiSecurityTests(unittest.TestCase):
             store_name="Local Pharmacy",
             store_address="123 Example Road",
             region="Hyderabad",
+            postal_code="500001",
             contact_phone="1234567890",
             contact_email="shop@example.test",
         )
@@ -1512,6 +1514,7 @@ class ApiSecurityTests(unittest.TestCase):
 
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]["name"], "Local Pharmacy")
+        self.assertEqual(result[0]["postal_code"], "500001")
         self.assertEqual(result[0]["medicines"], [])
         db.scalars.assert_called_once()
 
@@ -1688,7 +1691,7 @@ class ApiSecurityTests(unittest.TestCase):
 
         self.assertEqual(result[0]["latitude"], 17.385)
         self.assertEqual(result[0]["longitude"], 78.4867)
-        self.assertNotIn("postal_code", result[0])
+        self.assertEqual(result[0]["postal_code"], "500001")
         self.assertNotIn("stores.postal_code =", str(db.scalars.call_args_list[0].args[0]))
 
     def test_customer_order_payloads_do_not_require_store_pin_code(self):

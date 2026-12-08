@@ -1,18 +1,21 @@
 import './MedicalSafety.css'
+import { useLocalization } from './lib/localization'
 
 export function MedicalDisclaimer() {
+  const { t } = useLocalization()
   return <p className="medical-disclaimer" role="note">
-    Guidance only, not medical advice
+    {t('Guidance only, not medical advice')}
   </p>
 }
 
 export function TalkToPharmacist({ onClick, disabled = false }) {
+  const { t } = useLocalization()
   return <button
     className="medical-pharmacist-button"
     type="button"
     disabled={disabled || typeof onClick !== 'function'}
     onClick={onClick}
   >
-    Talk to a pharmacist
+    {t('Talk to a pharmacist')}
   </button>
 }

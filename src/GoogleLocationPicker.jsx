@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { googleMapsMapId, loadGoogleMapsLibraries } from './lib/googleMaps'
+import { useLocalization } from './lib/localization'
 
 const defaultMapCenter = { lat: 20.5937, lng: 78.9629 }
 
@@ -7,11 +8,11 @@ function locationPosition(location) {
   return { lat: location.latitude, lng: location.longitude }
 }
 
-function pharmacyInfo(store) {
+function pharmacyInfo(store, t) {
   const medicines = store.medicines.slice(0, 4).map((medicine) => (
-    `${medicine.name} · ${medicine.available ? 'Available' : 'Out of stock'} · ₹${medicine.price}`
+    `${medicine.name} · ${t(medicine.available ? 'Available' : 'Out of stock')} · ₹${medicine.price}`
   ))
-  const distance = store.distance_km == null ? '' : ` · ${store.distance_km} km away`
+  const distance = store.distance_km == null ? '' : ` · ${store.distance_km} ${t('km away')}`
   const content = document.createElement('div')
   content.className = 'storefront-map-info'
   content.textContent = [store.name + distance, ...medicines].join('\n')
@@ -19,6 +20,7 @@ function pharmacyInfo(store) {
 }
 
 export default function GoogleLocationPicker({ selectedLocation, stores, onLocationSelect }) {
+  const { t } = useLocalization()
   const mapElement = useRef(null)
   const autocompleteElement = useRef(null)
   const selectedMarker = useRef(null)
@@ -34,6 +36,11 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
   useEffect(() => {
     onLocationSelectRef.current = onLocationSelect
   }, [onLocationSelect])
+
+  useEffect(() => {
+    const autocomplete = autocompleteElement.current?.firstElementChild
+    if (autocomplete) autocomplete.placeholder = t('Search an address, area, or landmark')
+  }, [mapsLibraries, t])
 
   useEffect(() => {
     const lifecycle = { cancelled: false }
@@ -56,7 +63,7 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
         const windowInfo = new InfoWindow()
         const locationMarker = new AdvancedMarkerElement({
           map: null,
-          title: 'Selected pharmacy search location',
+          title: t('Selected pharmacy search location'),
         })
         selectedMarker.current = locationMarker
 
@@ -69,13 +76,13 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
           onLocationSelectRef.current({
             latitude,
             longitude,
-            label: `Map pin · ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`,
+            label: t('Map pin · {latitude}, {longitude}').replace('{latitude}', latitude.toFixed(5)).replace('{longitude}', longitude.toFixed(5)),
           })
         })
 
         const autocomplete = new PlaceAutocompleteElement()
         autocomplete.includedRegionCodes = ['in']
-        autocomplete.placeholder = 'Search an address, area, or landmark'
+        autocomplete.placeholder = t('Search an address, area, or landmark')
         autocomplete.style.display = 'block'
         autocomplete.style.width = '100%'
         const placeSelectListener = async ({ placePrediction }) => {
@@ -84,7 +91,7 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
             await place.fetchFields({
               fields: ['formattedAddress', 'location', 'displayName'],
             })
-            if (!place.location) throw new Error('Google Maps did not return a location for this place.')
+            if (!place.location) throw new Error(t('Google Maps did not return a location for this place.'))
 
             const position = {
               latitude: place.location.lat(),
@@ -93,7 +100,7 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
             const displayName = typeof place.displayName === 'string'
               ? place.displayName
               : place.displayName?.text
-            const label = place.formattedAddress || displayName || 'Selected place'
+            const label = place.formattedAddress || displayName || t('Selected place')
             googleMap.panTo(locationPosition(position))
             googleMap.setZoom(14)
             locationMarker.map = googleMap
@@ -101,7 +108,7 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
             onLocationSelectRef.current({ ...position, label })
             setError('')
           } catch (cause) {
-            setError(cause instanceof Error ? cause.message : 'Could not select that place.')
+            setError(cause instanceof Error ? cause.message : t('Could not select that place.'))
           }
         }
         autocomplete.addEventListener('gmp-select', placeSelectListener)
@@ -120,7 +127,7 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
         })
       } catch (cause) {
         if (!lifecycle.cancelled) {
-          setError(cause instanceof Error ? cause.message : 'Google Maps could not be loaded.')
+          setError(cause instanceof Error ? cause.message : t('Google Maps could not be loaded.'))
         }
       } finally {
         if (!lifecycle.cancelled) setLoading(false)
@@ -165,7 +172,7 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
           gmpClickable: true,
         })
         marker.addEventListener('gmp-click', () => {
-          infoWindow.setContent(pharmacyInfo(store))
+          infoWindow.setContent(pharmacyInfo(store, t))
           infoWindow.open({ anchor: marker, map: googleMap })
         })
         return marker
@@ -185,14 +192,14 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
 
   return <div className="storefront-map-picker">
     <div className="storefront-map-autocomplete" ref={autocompleteElement} />
-    {loading && <p className="storefront-map-status" role="status">Loading Google Maps…</p>}
+    {loading && <p className="storefront-map-status" role="status">{t('Loading Google Maps…')}</p>}
     {error && <p className="storefront-map-status error" role="alert">{error}</p>}
-    <div className="storefront-map-canvas" ref={mapElement} aria-label="Select a location and view nearby pharmacies" />
+    <div className="storefront-map-canvas" ref={mapElement} aria-label={t('Select a location and view nearby pharmacies')} />
     <p className="storefront-map-status">
-      Search for a place or tap the map to set your location. Pharmacy pins show listed availability and prices.
+      {t('Search for a place or tap the map to set your location. Pharmacy pins show listed availability and prices.')}
     </p>
     {!loading && !error && stores.length > 0 && !stores.some((store) => Number.isFinite(store.latitude) && Number.isFinite(store.longitude)) && (
-      <p className="storefront-map-status">These pharmacies have not shared map coordinates; use the list below.</p>
+      <p className="storefront-map-status">{t('These pharmacies have not shared map coordinates; use the list below.')}</p>
     )}
   </div>
 }

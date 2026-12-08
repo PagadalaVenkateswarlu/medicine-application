@@ -5,6 +5,8 @@ import {
   localDemoPrivacy,
   localDemoPrescriptionScans,
   localDemoPublicCatalog,
+  localDemoProviderWorkflows,
+  localDemoProviderNames,
   localDemoStorefrontSettings,
   localDemoWorkspace,
 } from './localDemoData.js'
@@ -47,7 +49,9 @@ function createInitialState() {
     refills: [],
     reports: clone(localDemoMedicalReports),
     consultations: [],
-    providerWorkflows: [],
+    providerWorkflows: clone(localDemoProviderWorkflows),
+    providerWorkflowsSeeded: true,
+    providerWorkflowAudit: [],
     prescriptionScans: clone(localDemoPrescriptionScans),
     chats: [],
     verification: null,
@@ -98,6 +102,21 @@ function readState() {
   }
   if (!state || typeof state !== 'object' || !Array.isArray(state.orders) || !Array.isArray(state.cabinet)) {
     throw new Error('Local demo data has an unsupported format. Use Reset mock data to start a fresh test.')
+  }
+  state.features = { ...clone(localDemoFeatures), ...(state.features || {}) }
+  if (!Array.isArray(state.providerWorkflows)) {
+    state.providerWorkflows = clone(localDemoProviderWorkflows)
+    state.providerWorkflowsSeeded = true
+  } else if (state.providerWorkflows.length === 0 && state.providerWorkflowsSeeded !== true) {
+    state.providerWorkflows = clone(localDemoProviderWorkflows)
+    state.providerWorkflowsSeeded = true
+  }
+  if (!Array.isArray(state.providerWorkflowAudit)) state.providerWorkflowAudit = []
+  if (!Array.isArray(state.consents)) state.consents = []
+  for (const purpose of ['teleconsultation', 'lab_requests', 'health_records', 'payments', 'subscriptions', 'delivery_tracking', 'compliance_workflows']) {
+    if (!state.consents.some((item) => item.purpose === purpose)) {
+      state.consents.push({ purpose, granted: false, notice_version: 'provider-mock-v1' })
+    }
   }
   return state
 }
@@ -496,37 +515,124 @@ async function responseFor(method, url, body, state, role) {
     state.consultations.unshift(request)
     return clone(request)
   }
+  const workflowKinds = new Set(['teleconsultation', 'lab_request', 'health_record', 'payment_request', 'subscription', 'delivery_tracking', 'compliance'])
+  const workflowConsents = {
+    teleconsultation: 'teleconsultation',
+    lab_request: 'lab_requests',
+    health_record: 'health_records',
+    payment_request: 'payments',
+    delivery_tracking: 'delivery_tracking',
+  }
+  const providerNames = localDemoProviderNames
+  const workflowSequences = {
+    teleconsultation: ['request_pending_mock', 'time_confirmed_mock', 'session_complete_mock'],
+    lab_request: ['request_pending_mock', 'collection_scheduled_mock', 'sample_received_mock', 'report_ready_mock'],
+    health_record: ['record_pending_mock', 'record_saved_mock'],
+    payment_request: ['checkout_created_mock', 'payment_succeeded_mock', 'refund_issued_mock'],
+    subscription: ['plan_selected_mock', 'trial_active_mock', 'subscription_cancelled_mock'],
+    delivery_tracking: ['request_queued_mock', 'courier_assigned_mock', 'picked_up_mock', 'delivered_mock'],
+    compliance: ['checklist_open_mock', 'review_started_mock', 'follow_up_mock', 'checklist_complete_mock'],
+  }
+  const collectForbiddenKeys = (value) => {
+    if (!value || typeof value !== 'object') return []
+    return Object.entries(value).flatMap(([key, item]) => [
+      ...(['upi_pin', 'otp', 'card_number', 'cvv', 'password', 'secret', 'client_secret', 'private_key'].includes(key.toLocaleLowerCase()) ? [key] : []),
+      ...collectForbiddenKeys(item),
+    ])
+  }
   if (path === '/api/customer/provider-workflows' && method === 'GET' && role === 'customer') {
-    const allowedKinds = new Set(['teleconsultation', 'lab_request', 'health_record', 'payment_request', 'subscription', 'delivery_tracking', 'compliance'])
     const kind = url.searchParams.get('kind')
-    if (kind && !allowedKinds.has(kind)) throw new Error('Unsupported provider workflow.')
-    return clone(kind
-      ? state.providerWorkflows.filter((item) => item.kind === kind)
-      : state.providerWorkflows)
+    if (kind && !workflowKinds.has(kind)) throw new Error('Unsupported provider workflow.')
+    return clone(kind ? state.providerWorkflows.filter((item) => item.kind === kind) : state.providerWorkflows)
+  }
+  if (path === '/api/store/provider-workflows' && method === 'GET' && role === 'owner') {
+    return clone(state.providerWorkflows)
+  }
+  if (path === '/api/store/provider-workflow-audit' && method === 'GET' && role === 'owner') {
+    return clone(state.providerWorkflowAudit || [])
   }
   if (path === '/api/customer/provider-workflows' && method === 'POST' && role === 'customer') {
-    const allowedKinds = new Set(['teleconsultation', 'lab_request', 'health_record', 'payment_request', 'subscription', 'delivery_tracking', 'compliance'])
-    if (!allowedKinds.has(body?.kind)) throw new Error('Choose a supported provider workflow.')
-    const forbiddenKeys = Object.keys(body?.payload || {}).filter((key) => [
-      'upi_pin', 'otp', 'card_number', 'cvv', 'password', 'secret', 'client_secret', 'private_key',
-    ].includes(key.toLocaleLowerCase()))
-    if (forbiddenKeys.length) throw new Error('Payment credentials and secrets must not be submitted to this demo.')
-    const provider = String(body?.provider || '').trim()
-    if (provider.toLocaleLowerCase().startsWith('__required_') || provider.toLocaleLowerCase().startsWith('placeholder')) {
-      throw new Error('The provider integration is not configured.')
+    if (!workflowKinds.has(body?.kind) || ['subscription', 'compliance'].includes(body.kind)) {
+      throw new Error('Choose a supported customer workflow.')
     }
+    if (collectForbiddenKeys(body?.payload).length) {
+      throw new Error('Payment credentials and secrets must not be submitted to this demo.')
+    }
+    const consentPurpose = workflowConsents[body.kind]
+    if (consentPurpose && !state.consents.some((item) => item.purpose === consentPurpose && item.granted === true)) {
+      throw new Error(`Accept ${consentPurpose} consent before creating this mock request.`)
+    }
+    if (body.provider !== providerNames[body.kind]) throw new Error('Choose the configured synthetic provider for this workflow.')
     const request = {
-      id: nextId(state),
+      id: `DEMO-WORKFLOW-${nextId(state)}`,
       kind: body.kind,
-      provider,
-      reference: String(body?.reference || '').trim(),
-      status: 'pending_provider',
-      payload: clone(body?.payload || {}),
+      provider: providerNames[body.kind],
+      reference: String(body.reference || '').trim().slice(0, 128),
+      status: workflowSequences[body.kind][0],
+      payload: clone(body.payload || {}),
       mock_only: true,
       created_at: new Date().toISOString(),
     }
     state.providerWorkflows.unshift(request)
+    state.providerWorkflowAudit ||= []
+    state.providerWorkflowAudit.unshift({
+      id: `DEMO-AUDIT-${nextId(state)}`,
+      workflow_id: request.id,
+      kind: request.kind,
+      action: 'mock_workflow_created',
+      created_at: request.created_at,
+    })
     return clone(request)
+  }
+  if (path === '/api/store/provider-workflows' && method === 'POST' && role === 'owner') {
+    if (!['subscription', 'compliance'].includes(body?.kind)) {
+      throw new Error('Store owners can create only subscription or compliance mock workflows.')
+    }
+    if (collectForbiddenKeys(body?.payload).length) {
+      throw new Error('Payment credentials and secrets must not be submitted to this demo.')
+    }
+    if (body.provider !== providerNames[body.kind]) throw new Error('Choose the configured synthetic provider for this workflow.')
+    const request = {
+      id: `DEMO-WORKFLOW-${nextId(state)}`,
+      kind: body.kind,
+      provider: providerNames[body.kind],
+      reference: String(body.reference || '').trim().slice(0, 128),
+      status: workflowSequences[body.kind][0],
+      payload: clone(body.payload || {}),
+      mock_only: true,
+      created_at: new Date().toISOString(),
+    }
+    state.providerWorkflows.unshift(request)
+    state.providerWorkflowAudit ||= []
+    state.providerWorkflowAudit.unshift({
+      id: `DEMO-AUDIT-${nextId(state)}`,
+      workflow_id: request.id,
+      kind: request.kind,
+      action: 'mock_workflow_created',
+      created_at: request.created_at,
+    })
+    return clone(request)
+  }
+  const workflowUpdateMatch = path.match(/^\/api\/store\/provider-workflows\/([^/]+)$/)
+  if (workflowUpdateMatch && method === 'PATCH' && role === 'owner') {
+    const workflow = state.providerWorkflows.find((item) => item.id === decodeURIComponent(workflowUpdateMatch[1]))
+    if (!workflow) throw new Error('The mock provider workflow was not found.')
+    const sequence = workflowSequences[workflow.kind] || []
+    const currentIndex = sequence.indexOf(workflow.status)
+    if (body?.status !== sequence[currentIndex + 1]) {
+      throw new Error('Mock workflow status must advance by exactly one valid step.')
+    }
+    workflow.status = body.status
+    workflow.updated_at = new Date().toISOString()
+    state.providerWorkflowAudit ||= []
+    state.providerWorkflowAudit.unshift({
+      id: `DEMO-AUDIT-${nextId(state)}`,
+      workflow_id: workflow.id,
+      action: 'mock_status_advanced',
+      status: workflow.status,
+      created_at: workflow.updated_at,
+    })
+    return clone(workflow)
   }
   if (path === '/api/customer/consents' && method === 'GET' && role === 'customer') return clone(state.consents)
   if (path === '/api/customer/consents' && method === 'PUT' && role === 'customer') {

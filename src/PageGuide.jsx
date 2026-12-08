@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLocalization } from './lib/localization'
 
 const workspaceTopics = {
   Overview: [
@@ -71,29 +72,31 @@ const customerTopics = [
 const ignoredSearchTerms = new Set(['a', 'an', 'and', 'can', 'do', 'for', 'how', 'i', 'in', 'is', 'me', 'my', 'of', 'on', 'the', 'to', 'what', 'where', 'with'])
 
 export default function PageGuideDialog({ page, audience = 'workspace', onClose }) {
+  const { t } = useLocalization()
   const [query, setQuery] = useState('')
   const topics = audience === 'customer'
     ? customerTopics
     : workspaceTopics[page] || [{ title: 'Using this page', answer: 'Use the visible page controls to review the records available to your role. For access questions, contact your store owner.' }]
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter((term) => term && !ignoredSearchTerms.has(term))
-  const results = topics.filter((topic) => {
-    const searchableText = `${topic.title} ${topic.answer} ${topic.keywords || ''}`.toLocaleLowerCase()
+  const translatedTopics = topics.map((topic) => ({ ...topic, translatedTitle: t(topic.title), translatedAnswer: t(topic.answer) }))
+  const results = translatedTopics.filter((topic) => {
+    const searchableText = `${topic.translatedTitle} ${topic.translatedAnswer} ${topic.keywords || ''}`.toLocaleLowerCase()
     return !terms.length || terms.some((term) => searchableText.includes(term))
   })
 
   return <div className="page-guide-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }} onKeyDown={(event) => { if (event.key === 'Escape') onClose() }}>
     <section className="page-guide-dialog" role="dialog" aria-modal="true" aria-labelledby="page-guide-title" aria-describedby="page-guide-description">
       <header className="page-guide-heading">
-        <div><span className="page-guide-eyebrow">LOCAL PAGE GUIDE</span><h2 id="page-guide-title">{page}</h2></div>
-        <button type="button" className="page-guide-close" onClick={onClose} aria-label="Close page guide">×</button>
+        <div><span className="page-guide-eyebrow">{t('LOCAL PAGE GUIDE')}</span><h2 id="page-guide-title">{t(page)}</h2></div>
+        <button type="button" className="page-guide-close" onClick={onClose} aria-label={t('Close page guide')}>×</button>
       </header>
-      <p id="page-guide-description">Search built-in guidance for this page. Your question and page data stay in this browser; this guide does not contact an AI service and does not provide medical advice.</p>
-      <label className="page-guide-search">Search page guidance<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} maxLength="120" placeholder="Try status, stock, or permissions" autoFocus /></label>
+      <p id="page-guide-description">{t('Search built-in guidance for this page. Your question and page data stay in this browser; this guide does not contact an AI service and does not provide medical advice.')}</p>
+      <label className="page-guide-search">{t('Search page guidance')}<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} maxLength="120" placeholder={t('Try status, stock, or permissions')} autoFocus /></label>
       <div className="page-guide-results" aria-live="polite">
-        {results.map((topic) => <article className="page-guide-topic" key={topic.title}><h3>{topic.title}</h3><p>{topic.answer}</p></article>)}
-        {!results.length && <p className="page-guide-empty">No matching built-in guidance. Try a related page term or contact your store owner.</p>}
+        {results.map((topic) => <article className="page-guide-topic" key={topic.title}><h3>{topic.translatedTitle}</h3><p>{topic.translatedAnswer}</p></article>)}
+        {!results.length && <p className="page-guide-empty">{t('No matching built-in guidance. Try a related page term or contact your store owner.')}</p>}
       </div>
-      <p className="page-guide-note">This local guide searches only the instructions shown here; it does not read customer, order, inventory, or account records.</p>
+      <p className="page-guide-note">{t('This local guide searches only the instructions shown here; it does not read customer, order, inventory, or account records.')}</p>
     </section>
   </div>
 }

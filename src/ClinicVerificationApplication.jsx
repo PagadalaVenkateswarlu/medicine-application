@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest } from './lib/api'
+import { useLocalization } from './lib/localization'
 import './ClinicVerificationApplication.css'
 
 const maximumDocumentBytes = 10 * 1024 * 1024
@@ -12,11 +13,18 @@ const emptyApplication = {
   license_expires_on: '',
 }
 
+function formatMessage(message, values) {
+  return message.replace(/\{(\w+)\}/g, (placeholder, key) => (
+    Object.hasOwn(values, key) ? String(values[key]) : placeholder
+  ))
+}
+
 function formatBytes(bytes) {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
 
 function ClinicVerificationApplication() {
+  const { t } = useLocalization()
   const [enabled, setEnabled] = useState(null)
   const [offlineDemo, setOfflineDemo] = useState(false)
   const [application, setApplication] = useState(null)
@@ -34,7 +42,7 @@ function ClinicVerificationApplication() {
       setOfflineDemo(featureResponse.offline_demo === true)
       setError('')
       if (typeof featureResponse.features?.clinic_verification_mock !== 'boolean') {
-        throw new Error('The server returned invalid clinic verification feature status.')
+        throw new Error(t('The server returned invalid clinic verification feature status.'))
       }
       const isEnabled = featureResponse.features.clinic_verification_mock
       setEnabled(isEnabled)
@@ -44,15 +52,15 @@ function ClinicVerificationApplication() {
       }
       const response = await apiRequest('/api/storefront/verification')
       if (response.is_mock !== true || (response.application !== null && typeof response.application !== 'object')) {
-        throw new Error('The server returned an invalid mock verification response.')
+        throw new Error(t('The server returned an invalid mock verification response.'))
       }
       setApplication(response.application)
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Could not load clinic verification status.')
+      setError(loadError instanceof Error ? loadError.message : t('Could not load clinic verification status.'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     void refresh()
@@ -64,12 +72,12 @@ function ClinicVerificationApplication() {
     setError('')
     if (!file) return
     if (!acceptedMediaTypes.has(file.type)) {
-      setError('Choose a PDF, JPEG, or PNG file for the mock evidence record.')
+      setError(t('Choose a PDF, JPEG, or PNG file for the mock evidence record.'))
       event.target.value = ''
       return
     }
     if (file.size < 1 || file.size > maximumDocumentBytes) {
-      setError('Mock evidence metadata must describe a non-empty file no larger than 10 MB.')
+      setError(t('Mock evidence metadata must describe a non-empty file no larger than 10 MB.'))
       event.target.value = ''
       return
     }
@@ -79,7 +87,7 @@ function ClinicVerificationApplication() {
   async function submitApplication(event) {
     event.preventDefault()
     if (!evidence) {
-      setError('Select a file so the mock workflow can capture its type and size metadata.')
+      setError(t('Select a file so the mock workflow can capture its type and size metadata.'))
       return
     }
     setSaving(true)
@@ -97,15 +105,15 @@ function ClinicVerificationApplication() {
         },
       })
       if (response.is_mock !== true || !response.application) {
-        throw new Error('The server returned an invalid mock verification result.')
+        throw new Error(t('The server returned an invalid mock verification result.'))
       }
       setApplication(response.application)
       setEvidence(null)
       setFileInputKey((current) => current + 1)
       setForm(emptyApplication)
-      setMessage('Mock application submitted. No license document was uploaded or stored.')
+      setMessage(t('Mock application submitted. No license document was uploaded or stored.'))
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Could not submit the mock application.')
+      setError(submitError instanceof Error ? submitError.message : t('Could not submit the mock application.'))
     } finally {
       setSaving(false)
     }
@@ -116,54 +124,56 @@ function ClinicVerificationApplication() {
   return <section className="clinic-verification-panel" aria-labelledby="clinic-verification-title">
     <div className="clinic-verification-heading">
       <div>
-        <p className="storefront-eyebrow">DEVELOPMENT MOCK ONLY</p>
-        <h2 id="clinic-verification-title">Clinic or pharmacy verification</h2>
-        <p>Submit license details for an admin workflow demonstration.</p>
+        <p className="storefront-eyebrow">{t('DEVELOPMENT MOCK ONLY')}</p>
+        <h2 id="clinic-verification-title">{t('Clinic or pharmacy verification')}</h2>
+        <p>{t('Submit license details for an admin workflow demonstration.')}</p>
       </div>
       <button type="button" className="storefront-button secondary" onClick={() => { setError(''); void refresh() }} disabled={loading}>
-        {loading ? 'Loading...' : 'Refresh'}
+        {loading ? t('Loading...') : t('Refresh')}
       </button>
     </div>
 
     <div className="clinic-verification-warning" role="note">
-      <strong>This is not a license check.</strong>
-      <p>The selected file never leaves this browser. Only its MIME type and size are sent; no image, PDF, filename, or document bytes are uploaded or retained. Mock approval does not verify a real clinic or pharmacy and does not enable public listings or medicine sharing.</p>
+      <strong>{t('This is not a license check.')}</strong>
+      <p>{t('The selected file never leaves this browser. Only its MIME type and size are sent; no image, PDF, filename, or document bytes are uploaded or retained. Mock approval does not verify a real clinic or pharmacy and does not enable public listings or medicine sharing.')}</p>
     </div>
-    {offlineDemo && <p className="clinic-verification-muted" role="note">MOCK DEMO ONLY. Submissions are synthetic and saved only on this device. They do not verify a real license or upload the selected file.</p>}
+    {offlineDemo && <p className="clinic-verification-muted" role="note">{t('MOCK DEMO ONLY. Submissions are synthetic and saved only on this device. They do not verify a real license or upload the selected file.')}</p>}
 
     {error && <p className="storefront-alert error" role="alert">{error}</p>}
     {message && <p className="storefront-alert" role="status">{message}</p>}
-    {loading && <p className="storefront-profile-loading" role="status">Loading verification status...</p>}
-    {enabled === false && <p className="clinic-verification-muted">Enable <code>FEATURE_CLINIC_VERIFICATION_MOCK</code> in a local development API to try this workflow.</p>}
+    {loading && <p className="storefront-profile-loading" role="status">{t('Loading verification status...')}</p>}
+    {enabled === false && <p className="clinic-verification-muted">{t('Enable')} <code>FEATURE_CLINIC_VERIFICATION_MOCK</code> {t('in a local development API to try this workflow.')}</p>}
 
     {enabled && application && <div className={`clinic-verification-status status-${application.status}`}>
-      <strong>{application.status === 'submitted' ? 'Mock application submitted' : application.status === 'mock_approved' ? 'Mock approved - not verified' : 'Mock application rejected'}</strong>
-      <span>{application.legal_name} | License ending {application.license_number.slice(-4) || 'unknown'} | Evidence metadata: {application.document_media_type}, {formatBytes(application.document_size_bytes)}</span>
-      {application.review_note && <p>Admin note: {application.review_note}</p>}
-      {application.mock_document_ref && <small>Mock evidence reference: {application.mock_document_ref}</small>}
+      <strong>{application.status === 'submitted' ? t('Mock application submitted') : application.status === 'mock_approved' ? t('Mock approved - not verified') : t('Mock application rejected')}</strong>
+      <span>{application.legal_name} | {t('License ending')} {application.license_number.slice(-4) || t('unknown')} | {t('Evidence metadata:')} {application.document_media_type}, {formatBytes(application.document_size_bytes)}</span>
+      {application.review_note && <p>{t('Admin note:')} {application.review_note}</p>}
+      {application.mock_document_ref && <small>{t('Mock evidence reference:')} {application.mock_document_ref}</small>}
     </div>}
 
     {enabled && (!application || canResubmit) && <form className="clinic-verification-form" onSubmit={submitApplication}>
-      <label>Business type
+      <label>{t('Business type')}
         <select value={form.business_type} onChange={(event) => setForm({ ...form, business_type: event.target.value })}>
-          <option value="pharmacy">Pharmacy</option>
-          <option value="clinic">Clinic</option>
+          <option value="pharmacy">{t('Pharmacy')}</option>
+          <option value="clinic">{t('Clinic')}</option>
         </select>
       </label>
-      <label>Legal business name
+      <label>{t('Legal business name')}
         <input required maxLength="160" value={form.legal_name} onChange={(event) => setForm({ ...form, legal_name: event.target.value })} />
       </label>
-      <label>License number
+      <label>{t('License number')}
         <input required maxLength="80" autoComplete="off" value={form.license_number} onChange={(event) => setForm({ ...form, license_number: event.target.value })} />
       </label>
-      <label>License expiry date
+      <label>{t('License expiry date')}
         <input required type="date" value={form.license_expires_on} onChange={(event) => setForm({ ...form, license_expires_on: event.target.value })} />
       </label>
-      <label className="clinic-verification-file">Select a sample evidence file
+      <label className="clinic-verification-file">{t('Select a sample evidence file')}
         <input key={fileInputKey} required type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={chooseEvidence} />
-        <small>{evidence ? `Metadata only: ${evidence.mediaType}, ${formatBytes(evidence.sizeBytes)}` : 'PDF, JPEG or PNG; up to 10 MB. File contents are not sent.'}</small>
+        <small>{evidence
+          ? formatMessage(t('Metadata only: {mediaType}, {size}'), { mediaType: evidence.mediaType, size: formatBytes(evidence.sizeBytes) })
+          : t('PDF, JPEG or PNG; up to 10 MB. File contents are not sent.')}</small>
       </label>
-      <button className="storefront-button" type="submit" disabled={saving || !evidence}>{saving ? 'Submitting...' : canResubmit ? 'Resubmit mock application' : 'Submit mock application'}</button>
+      <button className="storefront-button" type="submit" disabled={saving || !evidence}>{saving ? t('Submitting...') : canResubmit ? t('Resubmit mock application') : t('Submit mock application')}</button>
     </form>}
   </section>
 }

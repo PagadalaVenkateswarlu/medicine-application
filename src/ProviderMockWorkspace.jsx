@@ -1,0 +1,369 @@
+import { useEffect, useMemo, useState } from 'react'
+import { apiRequest } from './lib/api'
+import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
+import { localDemoProviderNames } from './lib/localDemoData'
+import { useLocalization } from './lib/localization'
+import './ProviderMockWorkspace.css'
+
+const workflows = {
+  teleconsultation: {
+    label: 'Teleconsultation',
+    customerLabel: 'Consultation request',
+    provider: localDemoProviderNames.teleconsultation,
+    flag: 'teleconsultation',
+    sequence: ['request_pending_mock', 'time_confirmed_mock', 'session_complete_mock'],
+    steps: ['Request saved', 'Time confirmed', 'Session simulation complete'],
+  },
+  lab_request: {
+    label: 'Labs',
+    customerLabel: 'Lab request',
+    provider: localDemoProviderNames.lab_request,
+    flag: 'lab_requests',
+    sequence: ['request_pending_mock', 'collection_scheduled_mock', 'sample_received_mock', 'report_ready_mock'],
+    steps: ['Request saved', 'Collection scheduled', 'Sample received', 'Fixture report ready'],
+  },
+  health_record: {
+    label: 'Health records',
+    customerLabel: 'Record vault',
+    provider: localDemoProviderNames.health_record,
+    flag: 'health_records',
+    sequence: ['record_pending_mock', 'record_saved_mock'],
+    steps: ['Record selected', 'Synthetic record saved'],
+  },
+  payment_request: {
+    label: 'Payments',
+    customerLabel: 'Payment test',
+    provider: localDemoProviderNames.payment_request,
+    flag: 'payments',
+    sequence: ['checkout_created_mock', 'payment_succeeded_mock', 'refund_issued_mock'],
+    steps: ['Test checkout created', 'Mock payment succeeded', 'Mock refund completed'],
+  },
+  subscription: {
+    label: 'Subscriptions',
+    customerLabel: 'Store plan',
+    provider: localDemoProviderNames.subscription,
+    flag: 'subscriptions',
+    sequence: ['plan_selected_mock', 'trial_active_mock', 'subscription_cancelled_mock'],
+    steps: ['Plan selected', 'Trial active', 'Subscription cancelled'],
+  },
+  delivery_tracking: {
+    label: 'Delivery',
+    customerLabel: 'Delivery tracking',
+    provider: localDemoProviderNames.delivery_tracking,
+    flag: 'delivery_tracking',
+    sequence: ['request_queued_mock', 'courier_assigned_mock', 'picked_up_mock', 'delivered_mock'],
+    steps: ['Request queued', 'Mock courier assigned', 'Mock pickup', 'Mock delivery'],
+  },
+  compliance: {
+    label: 'Compliance',
+    customerLabel: 'Compliance checklist',
+    provider: localDemoProviderNames.compliance,
+    flag: 'compliance_workflows',
+    sequence: ['checklist_open_mock', 'review_started_mock', 'follow_up_mock', 'checklist_complete_mock'],
+    steps: ['Checklist open', 'Review started', 'Follow-up needed', 'Checklist marked complete'],
+  },
+}
+
+const customerTabs = [
+  ['teleconsultation', 'Consultations'],
+  ['lab_request', 'Labs'],
+  ['health_record', 'Health records'],
+  ['payment_request', 'Payments'],
+  ['delivery_tracking', 'Delivery'],
+  ['mobile_apps', 'Mobile app'],
+  ['ai_expansion', 'AI safety'],
+]
+
+const storeTabs = [
+  ['pharmacy_os', 'Pharmacy OS'],
+  ['teleconsultation', 'Consultations'],
+  ['lab_request', 'Labs'],
+  ['payment_request', 'Payments'],
+  ['subscription', 'Subscriptions'],
+  ['delivery_tracking', 'Delivery'],
+  ['compliance', 'Compliance'],
+  ['mobile_apps', 'Mobile app'],
+  ['ai_expansion', 'AI safety'],
+]
+
+const consentPurpose = {
+  teleconsultation: 'teleconsultation',
+  lab_request: 'lab_requests',
+  health_record: 'health_records',
+  payment_request: 'payments',
+  delivery_tracking: 'delivery_tracking',
+}
+
+const initialForm = {
+  teleconsultation: 'video',
+  lab_request: 'sample_wellness_panel',
+  health_record: 'sample_lab_record',
+  payment_request: '499',
+  subscription: 'starter_monthly',
+  delivery_tracking: 'DEMO-ORDER-1001',
+  compliance: 'privacy_retention_review',
+}
+
+function workflowPath(audience) {
+  return audience === 'store'
+    ? '/api/store/provider-workflows'
+    : '/api/customer/provider-workflows'
+}
+
+function nextStatus(item) {
+  const sequence = workflows[item.kind]?.sequence || []
+  const current = sequence.indexOf(item.status)
+  return sequence[Math.min(current + 1, sequence.length - 1)] || item.status
+}
+
+export default function ProviderMockWorkspace({ audience, signedIn = true, onNavigate }) {
+  const { t } = useLocalization()
+  const [activeTab, setActiveTab] = useState(audience === 'store' ? 'pharmacy_os' : 'teleconsultation')
+  const [records, setRecords] = useState([])
+  const [auditEvents, setAuditEvents] = useState([])
+  const [consents, setConsents] = useState({})
+  const [formValue, setFormValue] = useState(initialForm)
+  const [mobileChecks, setMobileChecks] = useState({})
+  const [aiDryRunComplete, setAiDryRunComplete] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  const isStore = audience === 'store'
+  const localDemo = isLocalDemoBuild() && isLocalDemoMode()
+  const tabs = isStore ? storeTabs : customerTabs
+  const workflow = workflows[activeTab]
+  const visibleRecords = useMemo(() => records.filter((record) => record.kind === activeTab), [records, activeTab])
+  const consentKey = consentPurpose[activeTab]
+  const consentGranted = Boolean(consents[consentKey])
+
+  useEffect(() => {
+    function selectTabFromHash() {
+      const target = window.location.hash.slice(1)
+      const matchingTab = tabs.find(([id]) => target === `provider-tab-customer-${id}`)
+      if (matchingTab) setActiveTab(matchingTab[0])
+    }
+    selectTabFromHash()
+    window.addEventListener('hashchange', selectTabFromHash)
+    return () => window.removeEventListener('hashchange', selectTabFromHash)
+  }, [audience, tabs])
+
+  async function refresh() {
+    if (!localDemo || (!isStore && !signedIn)) return
+    setError('')
+    try {
+      const [result, consentRows, audit] = await Promise.all([
+        apiRequest(workflowPath(audience)),
+        isStore ? Promise.resolve([]) : apiRequest('/api/customer/consents'),
+        isStore ? apiRequest('/api/store/provider-workflow-audit') : Promise.resolve([]),
+      ])
+      if (!Array.isArray(result) || !Array.isArray(consentRows) || !Array.isArray(audit)) {
+        throw new Error(t('Mock workflow data returned an invalid response.'))
+      }
+      setRecords(result)
+      setAuditEvents(audit)
+      if (!isStore) {
+        setConsents(Object.fromEntries(consentRows.map((item) => [item.purpose, item.granted === true])))
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('Mock workflow data could not be refreshed.'))
+    }
+  }
+
+  useEffect(() => {
+    let active = true
+    if (!localDemo || (!isStore && !signedIn)) return undefined
+    Promise.all([
+      apiRequest(workflowPath(audience)),
+      isStore ? Promise.resolve([]) : apiRequest('/api/customer/consents'),
+      isStore ? apiRequest('/api/store/provider-workflow-audit') : Promise.resolve([]),
+    ]).then(([result, consentRows, audit]) => {
+      if (!Array.isArray(result) || !Array.isArray(consentRows) || !Array.isArray(audit)) throw new Error(t('Mock workflow data returned an invalid response.'))
+      if (active) {
+        setRecords(result)
+        setAuditEvents(audit)
+        if (!isStore) setConsents(Object.fromEntries(consentRows.map((item) => [item.purpose, item.granted === true])))
+        setError('')
+      }
+    }).catch((cause) => {
+      if (active) setError(cause instanceof Error ? cause.message : t('Mock workflow data could not be loaded.'))
+    })
+    return () => { active = false }
+  }, [audience, isStore, localDemo, signedIn, t])
+
+  async function setConsent(granted) {
+    setBusy(true)
+    setError('')
+    try {
+      await apiRequest('/api/customer/consents', {
+        method: 'PUT',
+        body: { purpose: consentKey, granted, notice_version: 'provider-mock-v1' },
+      })
+      setConsents((current) => ({ ...current, [consentKey]: granted }))
+      setNotice(granted ? t('Consent saved for this local mock workflow.') : t('Consent withdrawn.'))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('Consent could not be saved.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitWorkflow(event) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    setNotice('')
+    const selected = formValue[activeTab]
+    const payloadByKind = {
+      teleconsultation: { mode: selected, preference: 'General consultation preference · synthetic' },
+      lab_request: { service: selected, collection: 'sample_collection_point' },
+      health_record: { record_type: selected, source: 'synthetic_fixture' },
+      payment_request: { amount_inr: Number(selected), purpose: 'sample_order', test_mode: true },
+      subscription: { plan: selected, billing: 'simulation_only' },
+      delivery_tracking: { order_reference: selected, fulfillment: 'simulation_only' },
+      compliance: { checklist: selected, review: 'simulation_only' },
+    }
+    try {
+      const requestPath = isStore ? '/api/store/provider-workflows' : '/api/customer/provider-workflows'
+      const created = await apiRequest(requestPath, {
+        method: 'POST',
+        body: {
+          kind: activeTab,
+          provider: workflows[activeTab].provider,
+          reference: `DEMO-${activeTab.toLocaleUpperCase()}-${Date.now()}`,
+          payload: payloadByKind[activeTab],
+        },
+      })
+      if (isStore) {
+        const audit = await apiRequest('/api/store/provider-workflow-audit')
+        if (!Array.isArray(audit)) throw new Error(t('Mock audit data returned an invalid response.'))
+        setAuditEvents(audit)
+      }
+      setRecords((current) => [created, ...current])
+      setNotice(t('{workflow} mock saved. No external provider was contacted.').replace('{workflow}', t(workflows[activeTab].label)))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('Mock workflow could not be created.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function advanceRecord(record) {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const updated = await apiRequest(`/api/store/provider-workflows/${encodeURIComponent(record.id)}`, {
+        method: 'PATCH',
+        body: { status: nextStatus(record) },
+      })
+      setRecords((current) => current.map((item) => item.id === record.id ? updated : item))
+      const audit = await apiRequest('/api/store/provider-workflow-audit')
+      if (!Array.isArray(audit)) throw new Error(t('Mock audit data returned an invalid response.'))
+      setAuditEvents(audit)
+      setNotice(t('Mock status advanced. This did not contact a provider or change a real order.'))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('Mock status could not be updated.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const title = t(isStore ? 'Pharmacy services & operations' : 'Care, records & services')
+  return <section className="provider-mock-workspace" id={isStore ? undefined : 'provider-mock-workspace'} aria-labelledby="provider-mock-workspace-title">
+    <header className="provider-mock-heading">
+      <div>
+        <p className="storefront-eyebrow">{t(isStore ? 'PHARMACY OS · LOCAL TEST WORKSPACE' : 'CUSTOMER SERVICES · LOCAL TEST WORKSPACE')}</p>
+        <h2 id="provider-mock-workspace-title">{title}</h2>
+        <p>{t('Explore each workflow using synthetic records. Nothing here contacts a doctor, laboratory, courier, payment gateway, subscription service, or AI provider.')}</p>
+      </div>
+      <span className="provider-mock-badge">{t('MOCK DATA ONLY')}</span>
+    </header>
+
+    <div className="provider-mock-tabs" role="tablist" aria-label={t('{title} pages').replace('{title}', title)}>
+      {tabs.map(([id, label]) => <button
+        key={id}
+        type="button"
+        role="tab"
+        id={`provider-tab-${audience}-${id}`}
+        aria-selected={activeTab === id}
+        aria-controls={`provider-panel-${audience}`}
+        className={activeTab === id ? 'is-active' : ''}
+        onClick={() => { setActiveTab(id); setError(''); setNotice('') }}
+      >{t(label)}</button>)}
+    </div>
+
+    {error && <p className="provider-mock-alert is-error" role="alert">{error}</p>}
+    {notice && <p className="provider-mock-alert" role="status">{notice}</p>}
+
+    <div className="provider-mock-panel" role="tabpanel" id={`provider-panel-${audience}`} aria-labelledby={`provider-tab-${audience}-${activeTab}`}>
+      {!localDemo && <div className="provider-mock-info"><strong>{t('Local demo mode required')}</strong><p>{t('Interactive samples are available with the local mock owner/customer sign-in. No production service has been activated.')}</p></div>}
+      {!isStore && !signedIn && <div className="provider-mock-info"><strong>{t('Sign in to test these mock workflows')}</strong><p>{t('Use the mock customer account. Keep all test entries synthetic.')}</p><a className="storefront-button secondary" href="#customer-account">{t('Customer sign in')}</a></div>}
+
+      {activeTab === 'pharmacy_os' && <div className="provider-os-grid">
+        <article><span>{t('CORE WORKSPACE')}</span><h3>{t('Inventory & sales')}</h3><p>{t('Existing pharmacy records remain separate. Use the current workspace for stock, sales, purchases, bills, staff, and reports.')}</p><button type="button" className="storefront-button secondary" onClick={() => onNavigate?.('Inventory')}>{t('Open inventory')}</button><button type="button" className="storefront-button secondary" onClick={() => onNavigate?.('Sales')}>{t('Open sales')}</button></article>
+        <article><span>{t('FULFILLMENT')}</span><h3>{t('Orders & service queues')}</h3><p>{t('Track synthetic requests here; the real order and fulfillment flow is unchanged.')}</p><button type="button" className="storefront-button secondary" onClick={() => onNavigate?.('Online orders')}>{t('Open current orders')}</button><button type="button" className="storefront-button secondary" onClick={() => setActiveTab('delivery_tracking')}>{t('Test delivery workflow')}</button></article>
+        <article><span>{t('ACCESS & GOVERNANCE')}</span><h3>{t('Team and privacy')}</h3><p>{t('Use existing role, privacy export, retention, and audit pages for the current supported controls.')}</p><button type="button" className="storefront-button secondary" onClick={() => onNavigate?.('Team access')}>{t('Open team access')}</button><button type="button" className="storefront-button secondary" onClick={() => onNavigate?.('Privacy & data')}>{t('Open privacy & data')}</button></article>
+      </div>}
+
+      {activeTab === 'mobile_apps' && <div className="provider-mock-info">
+        <strong>{t('Capacitor mobile readiness · mock checklist')}</strong>
+        <p>{t('The existing Capacitor Android/iOS projects package the responsive web app. This checklist tests screens only; it does not install native builds, request device permissions, or send push notifications.')}</p>
+        <div className="provider-checklist">{[
+          ['small_screen', 'Small-screen navigation checked'],
+          ['offline_copy', 'Low-bandwidth and offline copy reviewed'],
+          ['permissions', 'Device permissions checked in a test build'],
+          ['store_release', 'Store release checklist reviewed'],
+        ].map(([id, label]) => <label key={id}><input type="checkbox" checked={mobileChecks[id] === true} onChange={(event) => setMobileChecks((current) => ({ ...current, [id]: event.target.checked }))} /><span>{t(label)}</span></label>)}</div>
+        <p className="provider-mock-muted">{t('Checked {count} of 4 local-only items. Device testing and app-store release still require separate verification.').replace('{count}', String(Object.values(mobileChecks).filter(Boolean).length))}</p>
+      </div>}
+
+      {activeTab === 'ai_expansion' && <div className="provider-mock-info">
+        <strong>{t('Restricted AI expansion · deterministic dry run')}</strong>
+        <p>{t('This test uses fixed copy only. No model is called, no customer details are accepted, and the result is not medical advice.')}</p>
+        <button type="button" className="storefront-button secondary" onClick={() => setAiDryRunComplete(true)}>{t('Run safe catalog dry run')}</button>
+        {aiDryRunComplete && <div className="provider-mock-result" role="status"><strong>{t('Dry run complete')}</strong><span>{t('Catalog-only mode stayed within the selected synthetic public listing IDs. No recommendation or substitution was generated.')}</span></div>}
+      </div>}
+
+      {workflow && <>
+        <div className="provider-mock-info">
+          <strong>{t(workflow.label)} · {t(isStore ? 'store console' : 'customer request')}</strong>
+          <p>{t('Provider')}: {workflow.provider}. {t('Every record and status below is synthetic. No real appointment, sample, payment, subscription, delivery, or compliance decision is created.')}</p>
+        </div>
+        {localDemo && (isStore || signedIn) && <form className="provider-mock-form" onSubmit={(event) => void submitWorkflow(event)}>
+          {activeTab === 'teleconsultation' && <label>{t('Preferred mode')}<select value={formValue.teleconsultation} onChange={(event) => setFormValue((current) => ({ ...current, teleconsultation: event.target.value }))}><option value="video">{t('Video preference')}</option><option value="audio">{t('Audio preference')}</option><option value="chat">{t('Chat preference')}</option><option value="in_person">{t('In-person preference')}</option></select></label>}
+          {activeTab === 'lab_request' && <label>{t('Sample service')}<select value={formValue.lab_request} onChange={(event) => setFormValue((current) => ({ ...current, lab_request: event.target.value }))}><option value="sample_wellness_panel">{t('Sample wellness panel')}</option><option value="sample_collection_only">{t('Sample collection only')}</option><option value="sample_report_import">{t('Sample report import')}</option></select></label>}
+          {activeTab === 'health_record' && <label>{t('Fixture category')}<select value={formValue.health_record} onChange={(event) => setFormValue((current) => ({ ...current, health_record: event.target.value }))}><option value="sample_lab_record">{t('Synthetic lab record')}</option><option value="sample_vaccination_record">{t('Synthetic vaccination record')}</option><option value="sample_visit_record">{t('Synthetic visit record')}</option></select></label>}
+          {activeTab === 'payment_request' && <label>{t('Mock amount')}<select value={formValue.payment_request} onChange={(event) => setFormValue((current) => ({ ...current, payment_request: event.target.value }))}><option value="99">{t('₹99 sample amount')}</option><option value="499">{t('₹499 sample amount')}</option><option value="999">{t('₹999 sample amount')}</option></select></label>}
+          {activeTab === 'subscription' && <label>{t('Sample plan')}<select value={formValue.subscription} onChange={(event) => setFormValue((current) => ({ ...current, subscription: event.target.value }))}><option value="starter_monthly">{t('Starter · sample monthly')}</option><option value="growth_monthly">{t('Growth · sample monthly')}</option><option value="enterprise_monthly">{t('Enterprise · sample monthly')}</option></select></label>}
+          {activeTab === 'delivery_tracking' && <label>{t('Synthetic order')}<select value={formValue.delivery_tracking} onChange={(event) => setFormValue((current) => ({ ...current, delivery_tracking: event.target.value }))}><option value="DEMO-ORDER-1001">DEMO-ORDER-1001</option><option value="DEMO-ORDER-1002">DEMO-ORDER-1002</option></select></label>}
+          {activeTab === 'compliance' && <label>{t('Checklist item')}<select value={formValue.compliance} onChange={(event) => setFormValue((current) => ({ ...current, compliance: event.target.value }))}><option value="privacy_retention_review">{t('Privacy and retention review')}</option><option value="store_onboarding_review">{t('Store onboarding review')}</option><option value="staff_access_review">{t('Staff access review')}</option><option value="incident_response_drill">{t('Incident response drill')}</option></select></label>}
+          {!isStore && consentKey && <label className="provider-consent"><input type="checkbox" checked={consentGranted} onChange={(event) => void setConsent(event.target.checked)} disabled={busy} /><span>{t('Allow this local synthetic workflow for {workflow}. This consent applies only to this browser’s mock data.').replace('{workflow}', t(workflow.label.toLowerCase()))}</span></label>}
+          <button type="submit" className="storefront-button" disabled={busy || (!isStore && consentKey && !consentGranted)}>{busy ? t('Saving…') : t('Create {workflow} mock').replace('{workflow}', t(workflow.label.toLowerCase()))}</button>
+        </form>}
+        <div className="provider-mock-records">
+          <div className="provider-mock-record-heading"><h3>{t(isStore ? 'Workflow queue' : 'Your mock records')}</h3><button type="button" className="storefront-button secondary" onClick={() => void refresh()} disabled={busy || !localDemo || (!isStore && !signedIn)}>{t('Refresh')}</button></div>
+          {visibleRecords.map((record) => {
+            const stageIndex = workflows[record.kind].sequence.indexOf(record.status)
+            return <article className="provider-mock-record" key={record.id}>
+              <div><strong>{record.reference || `${record.kind} · ${record.id}`}</strong><span>{record.payload?.plan || record.payload?.service || record.payload?.mode || record.payload?.record_type || record.payload?.order_reference || record.payload?.checklist || record.payload?.amount_inr && `₹${record.payload.amount_inr}` || 'Synthetic sample'}</span><small>{record.provider || workflow.provider} · {new Date(record.created_at).toLocaleString('en-IN')}</small></div>
+              <div className="provider-mock-record-status"><span>{workflow.steps[Math.max(0, stageIndex)] ? t(workflow.steps[Math.max(0, stageIndex)]) : record.status.replaceAll('_', ' ')}</span><small>{record.status}</small></div>
+              {isStore && localDemo && stageIndex >= 0 && stageIndex < workflow.sequence.length - 1 && <button type="button" className="storefront-button secondary" disabled={busy} onClick={() => void advanceRecord(record)}>{t('Advance mock status')}</button>}
+              <small className="provider-mock-muted">{t('Mock only · no external action')}</small>
+            </article>
+          })}
+          {!visibleRecords.length && <p className="provider-mock-muted">{t('No records in this mock workflow yet.')}</p>}
+        </div>
+        {isStore && activeTab === 'compliance' && <section className="provider-mock-audit" aria-labelledby="provider-mock-audit-title">
+          <h3 id="provider-mock-audit-title">{t('Local workflow audit')}</h3>
+          {auditEvents.length ? auditEvents.slice(0, 12).map((event) => <article key={event.id}>
+            <strong>{event.action.replaceAll('_', ' ')}</strong>
+            <span>{event.kind} · {event.status || 'created'}</span>
+            <time>{new Date(event.created_at).toLocaleString('en-IN')}</time>
+          </article>) : <p className="provider-mock-muted">{t('No mock workflow changes recorded yet.')}</p>}
+        </section>}
+      </>}
+    </div>
+    <p className="provider-mock-footnote">{t('These screens are for local acceptance testing only. Do not enter real health, identity, payment, or licensing data. Mock completion is not evidence of payment, fulfillment, clinical review, verification, or legal compliance.')}</p>
+  </section>
+}

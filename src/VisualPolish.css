@@ -1,0 +1,517 @@
+:root {
+  --ui-card-radius: 16px;
+  --ui-control-radius: 11px;
+  --ui-card-shadow: 0 8px 24px rgb(26 56 40 / 6%);
+}
+
+.app-shell .topbar {
+  height: 64px;
+  padding-inline: clamp(16px, 3vw, 36px);
+}
+
+.app-shell .topbar-actions {
+  gap: 10px;
+}
+
+.app-language-selector {
+  width: min(176px, 34vw);
+  min-width: 132px;
+  flex: 0 1 176px;
+}
+
+.app-language-selector .storefront-language-toggle {
+  height: 36px;
+  padding-inline: 9px;
+  border-radius: 10px;
+}
+
+.dark-theme .app-language-selector .storefront-language-toggle {
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.dark-theme .app-language-selector .storefront-language-value {
+  color: var(--ink);
+}
+
+.app-shell .page-content {
+  padding: clamp(22px, 3vw, 32px) clamp(16px, 3vw, 36px) 24px;
+}
+
+.app-shell .page-heading {
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.app-shell .nav-group {
+  margin-bottom: 19px;
+}
+
+.app-shell .nav-item {
+  height: 38px;
+  gap: 9px;
+  margin: 1px 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.app-shell .nav-item:hover {
+  transform: translateX(2px);
+}
+
+.app-shell .nav-item.active {
+  border-color: color-mix(in srgb, var(--accent) 15%, transparent);
+  background: linear-gradient(110deg, var(--accent-soft), color-mix(in srgb, var(--accent-soft) 45%, #fff));
+}
+
+.app-shell .stats-grid {
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.app-shell .overview-grid {
+  gap: 12px;
+}
+
+.app-shell .panel,
+.app-shell .stat-card,
+.app-shell .inventory-summary,
+.app-shell .footnote-card,
+.app-shell .medicine-modal,
+.app-shell .detail-dialog,
+.app-shell .profile-menu,
+.platform-admin-page .platform-admin-warning,
+.platform-admin-page .platform-admin-empty,
+.platform-admin-page .platform-admin-form,
+.platform-admin-page .platform-admin-section,
+.provider-mock-workspace,
+.provider-mock-info,
+.provider-mock-form,
+.provider-mock-record,
+.provider-mock-audit article,
+.provider-os-grid article,
+.clinic-verification-panel,
+.clinic-verification-record,
+.medicine-cabinet,
+.medicine-cabinet-form,
+.medicine-cabinet-empty,
+.medicine-cabinet-item,
+.phone-verification-dialog {
+  border-radius: var(--ui-card-radius);
+  box-shadow: var(--ui-card-shadow);
+}
+
+.app-shell .panel,
+.app-shell .stat-card {
+  border-color: color-mix(in srgb, var(--line) 78%, #fff);
+}
+
+.primary-button,
+.secondary-button {
+  min-height: 40px;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: var(--ui-control-radius);
+  justify-content: flex-start;
+  text-align: left;
+  transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+.primary-button:not(:disabled):hover,
+.secondary-button:not(:disabled):hover,
+.icon-button:not(:disabled):hover,
+.platform-admin-page button:not(:disabled):hover,
+.provider-mock-workspace button:not(:disabled):hover,
+.clinic-verification-panel button:not(:disabled):hover,
+.medicine-cabinet button:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.icon-button {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.filter-select-trigger {
+  min-height: 38px;
+  border-radius: 10px;
+  transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.filter-select-popover {
+  padding: 7px;
+  border-radius: 14px;
+  box-shadow: 0 14px 34px rgb(26 56 40 / 14%);
+}
+
+.filter-select-option,
+.filter-select-smart > button {
+  min-height: 38px;
+  border-radius: 9px;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.provider-mock-workspace {
+  gap: 16px;
+  margin-block: 22px;
+}
+
+.provider-mock-tabs {
+  gap: 5px;
+  padding-bottom: 6px;
+}
+
+.provider-mock-tabs button {
+  padding: 7px 11px;
+  border-radius: 999px;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.provider-mock-tabs button:not(.is-active):hover {
+  transform: translateY(-1px);
+  background: var(--accent-soft, #edf5f0);
+  color: var(--accent-hover, #235d4c);
+}
+
+.platform-admin-page {
+  gap: 18px;
+}
+
+.platform-admin-section-title {
+  margin-bottom: 14px;
+}
+
+.platform-admin-records,
+.clinic-verification-records {
+  gap: 9px;
+}
+
+.platform-admin-record,
+.clinic-verification-record {
+  padding: 15px;
+}
+
+.clinic-verification-panel,
+.provider-mock-workspace,
+.medicine-cabinet {
+  gap: 16px;
+}
+
+.clinic-verification-form {
+  gap: 11px;
+}
+
+.medicine-cabinet-form {
+  gap: 12px;
+}
+
+.report-legend {
+  gap: 6px;
+}
+
+.report-legend button {
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.app-shell select,
+.app-shell textarea,
+.platform-admin-page input:not([type="checkbox"]):not([type="file"]),
+.platform-admin-page select,
+.platform-admin-page textarea,
+.provider-mock-workspace select,
+.clinic-verification-panel input:not([type="checkbox"]):not([type="file"]),
+.clinic-verification-panel select,
+.clinic-verification-panel textarea,
+.medicine-cabinet-form input:not([type="checkbox"]):not([type="file"]),
+.medicine-cabinet-form select,
+.medicine-cabinet-form textarea,
+.phone-verification-dialog input {
+  border-radius: var(--ui-control-radius);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.app-shell input:focus-visible,
+.app-shell select:focus-visible,
+.app-shell textarea:focus-visible,
+.platform-admin-page input:focus-visible,
+.platform-admin-page select:focus-visible,
+.platform-admin-page textarea:focus-visible,
+.provider-mock-workspace input:focus-visible,
+.provider-mock-workspace select:focus-visible,
+.clinic-verification-panel input:focus-visible,
+.clinic-verification-panel select:focus-visible,
+.clinic-verification-panel textarea:focus-visible,
+.medicine-cabinet input:focus-visible,
+.medicine-cabinet select:focus-visible,
+.medicine-cabinet textarea:focus-visible,
+.phone-verification-dialog input:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #397454) 17%, transparent);
+}
+
+.auth-panel {
+  border-radius: 24px;
+}
+
+.auth-form > input {
+  border-radius: var(--ui-control-radius);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.auth-submit {
+  min-height: 44px;
+}
+
+@media (max-width: 760px) {
+  .app-shell .page-content {
+    padding: 22px 18px 24px;
+  }
+
+  .app-shell .topbar {
+    padding-inline: 18px;
+  }
+}
+
+@media (max-width: 620px) {
+  .app-shell .page-content {
+    padding: 18px 14px 22px;
+  }
+
+  .app-shell .topbar-actions {
+    gap: 7px;
+  }
+}
+
+@media (max-width: 620px) {
+  .app-shell .topbar {
+    height: auto;
+    min-height: 60px;
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding-block: 8px;
+  }
+
+  .app-shell .topbar-actions {
+    flex: 1 1 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  .app-shell .app-language-selector {
+    width: min(150px, 42vw);
+    min-width: 120px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell *,
+  .provider-mock-workspace *,
+  .platform-admin-page *,
+  .clinic-verification-panel *,
+  .medicine-cabinet *,
+  .phone-verification-dialog * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+html[lang^="as"],
+html[lang^="bn"] {
+  --font-ui: "Noto Sans Bengali", "Noto Sans", system-ui, sans-serif;
+  --font-display: "Noto Sans Bengali", "Noto Sans", system-ui, sans-serif;
+}
+
+html[lang^="mni"] {
+  --font-ui: "Noto Sans Meetei Mayek", "Noto Sans", system-ui, sans-serif;
+  --font-display: "Noto Sans Meetei Mayek", "Noto Sans", system-ui, sans-serif;
+}
+
+html[lang^="brx"],
+html[lang^="doi"],
+html[lang^="hi"],
+html[lang^="kok"],
+html[lang^="mai"],
+html[lang^="mr"],
+html[lang^="ne"],
+html[lang^="sa"] {
+  --font-ui: "Noto Sans Devanagari", "Noto Sans", system-ui, sans-serif;
+  --font-display: "Noto Sans Devanagari", "Noto Sans", system-ui, sans-serif;
+}
+
+html[lang^="gu"] {
+  --font-ui: "Noto Sans Gujarati", "Noto Sans", system-ui, sans-serif;
+  --font-display: "Noto Sans Gujarati", "Noto Sans", system-ui, sans-serif;
+}
+
+html[lang^="kn"] {
+  --font-ui: "Noto Sans Kannada", "Noto Sans", system-ui, sans-serif;
+  --font-display: "Noto Sans Kannada", "Noto Sans", system-ui, sans-serif;
+}
+
+html[lang^="ks"],
+html[lang^="sd"],
+html[lang^="ur"] {
+  --font-ui: "Noto Naskh Arabic", "Noto Sans Arabic", "Noto Sans", system-ui, sans-serif;
+  --font-display: "Noto Naskh Arabic", "Noto Sans Arabic", "Noto Sans", system-ui, sans-serif;
+}
+
+html[lang^="ml"] {
+  --font-ui: "Noto Sans Malayalam", "Noto Sans", system-ui, sans-serif;
+  --font-display: "Noto Sans Malayalam", "Noto Sans", system-ui, sans-serif;
+}
+
+html[lang^="or"] {
+  --font-ui: "Noto Sans Oriya", "Noto Sans Odia", "Noto Sans", system-ui, sans-serif;
+  --font-display: "Noto Sans Oriya", "Noto Sans Odia", "Noto Sans", system-ui, sans-serif;
+}
+
+html[lang^="pa"] {
+  --font-ui: "Noto Sans Gurmukhi", "Noto Sans", system-ui, sans-serif;
+  --font-display: "Noto Sans Gurmukhi", "Noto Sans", system-ui, sans-serif;
+}
+
+html[lang^="sat"] {
+  --font-ui: "Noto Sans Ol Chiki", "Noto Sans", system-ui, sans-serif;
+  --font-display: "Noto Sans Ol Chiki", "Noto Sans", system-ui, sans-serif;
+}
+
+html[lang^="ta"] {
+  --font-ui: "Noto Sans Tamil", "Noto Sans", system-ui, sans-serif;
+  --font-display: "Noto Sans Tamil", "Noto Sans", system-ui, sans-serif;
+}
+
+html[lang^="te"] {
+  --font-ui: "Noto Sans Telugu", "Noto Sans", system-ui, sans-serif;
+  --font-display: "Noto Sans Telugu", "Noto Sans", system-ui, sans-serif;
+}
+
+html[lang]:not([lang^="en"]) body,
+html[lang]:not([lang^="en"]) button,
+html[lang]:not([lang^="en"]) input,
+html[lang]:not([lang^="en"]) select,
+html[lang]:not([lang^="en"]) textarea {
+  font-family: var(--font-ui);
+  font-synthesis: weight style;
+  letter-spacing: normal;
+}
+
+html[lang]:not([lang^="en"]) * {
+  letter-spacing: normal;
+}
+
+html[lang]:not([lang^="en"]) :is(
+  .app-shell h1,
+  .app-shell h2,
+  .app-shell h3,
+  .storefront-page h1,
+  .storefront-page h2,
+  .storefront-page h3,
+  .platform-admin-page h1,
+  .platform-admin-page h2,
+  .platform-admin-page h3,
+  .provider-mock-workspace h1,
+  .provider-mock-workspace h2,
+  .provider-mock-workspace h3
+) {
+  font-family: var(--font-display);
+}
+
+html[lang]:not([lang^="en"]) :is(
+  .section-eyebrow,
+  .panel-kicker,
+  .nav-group-label,
+  .storefront-eyebrow,
+  .form-kicker,
+  .stat-value,
+  .brand-mark span,
+  .brand-mark i,
+  .brand-copy strong,
+  .brand-copy span,
+  .sidebar-copyright
+) {
+  font-size: max(10px, 0.65rem);
+}
+
+html[lang]:not([lang^="en"]) :is(
+  .page-heading h1,
+  .panel-heading h2,
+  .page-heading p,
+  .panel p,
+  .stat-top > span:first-child,
+  .stat-bottom > span,
+  .primary-button,
+  .secondary-button,
+  .nav-item,
+  .table-footer,
+  .data-table th,
+  .data-table td,
+  .filter-select-option,
+  .filter-select-smart,
+  .storefront-button,
+  .storefront-location-landing,
+  .provider-mock-workspace,
+  .platform-admin-page
+) {
+  overflow-wrap: anywhere;
+  word-break: normal;
+  line-height: 1.45;
+}
+
+html[lang]:not([lang^="en"]) :is(
+  .primary-button,
+  .secondary-button,
+  .filter-select-trigger,
+  .nav-item,
+  .provider-mock-tabs button,
+  .platform-admin-page button
+) {
+  min-height: 42px;
+  white-space: normal;
+}
+
+html[lang]:not([lang^="en"]) :is(
+  .data-table th,
+  .data-table td,
+  .stat-top,
+  .stat-bottom,
+  .filter-select-trigger,
+  .text-button,
+  .more-button,
+  .inventory-summary,
+  .inventory-updated,
+  .stock-badge,
+  .channel-tag,
+  .storefront-language-toggle,
+  .today-label
+) {
+  font-size: max(10px, 0.65rem);
+}
+
+html[lang]:not([lang^="en"]) .data-table :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[lang][dir="rtl"] :is(
+  .nav-item,
+  .signout-button,
+  .primary-button,
+  .secondary-button,
+  .filter-select-option,
+  .filter-select-smart,
+  .data-table th,
+  .data-table td,
+  .platform-admin-page label,
+  .provider-mock-workspace
+) {
+  text-align: start;
+}

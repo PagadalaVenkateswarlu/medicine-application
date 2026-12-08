@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { apiRequest } from './lib/api'
 import { isLocalDemoMode } from './lib/localDemoMode'
+import { useLocalization } from './lib/localization'
 import './MedicineCabinet.css'
 
 const emptyForm = {
@@ -15,7 +16,6 @@ const emptyForm = {
   is_injectable: false,
   prescription_required: false,
 }
-const defaultDisclaimer = "Always follow your doctor's advice before use."
 const consentNoticeVersion = 'medicine-cabinet-2026-12-07-v1'
 const photoConsentNoticeVersion = 'medicine-cabinet-photo-2026-12-16-v1'
 const maximumPackPhotoBytes = 5 * 1024 * 1024
@@ -26,6 +26,7 @@ function reasonMessage(reasons, code) {
 }
 
 export default function MedicineCabinet() {
+  const { t } = useLocalization()
   const offlineDemo = isLocalDemoMode()
   const [items, setItems] = useState([])
   const [form, setForm] = useState(emptyForm)
@@ -79,7 +80,7 @@ export default function MedicineCabinet() {
         }
       })
       .catch((cause) => {
-        if (active) setError(cause instanceof Error ? cause.message : 'Could not load your medicine cabinet or consent status.')
+        if (active) setError(cause instanceof Error ? cause.message : t('Could not load your medicine cabinet or consent status.'))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -88,7 +89,7 @@ export default function MedicineCabinet() {
   }, [])
 
   async function updateConsent(granted) {
-    if (!granted && !window.confirm('Revoke cabinet consent and permanently delete all medicines saved here?')) return
+    if (!granted && !window.confirm(t('Revoke cabinet consent and permanently delete all medicines saved here?'))) return
     setConsentBusy(true)
     setError('')
     setNotice('')
@@ -110,17 +111,17 @@ export default function MedicineCabinet() {
         setSavedPhoto(null)
       }
       setNotice(granted
-        ? 'Cabinet consent recorded. You can now save private medicine details.'
-        : 'Consent revoked and saved cabinet items deleted.')
+        ? t('Cabinet consent recorded. You can now save private medicine details.')
+        : t('Consent revoked and saved cabinet items deleted.'))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not update cabinet consent.')
+      setError(cause instanceof Error ? cause.message : t('Could not update cabinet consent.'))
     } finally {
       setConsentBusy(false)
     }
   }
 
   async function updatePhotoConsent(granted) {
-    if (!granted && !window.confirm('Revoke photo/OCR consent and permanently delete saved cabinet photos?')) return
+    if (!granted && !window.confirm(t('Revoke photo/OCR consent and permanently delete saved cabinet photos?'))) return
     setPhotoConsentBusy(true)
     setError('')
     setNotice('')
@@ -142,11 +143,11 @@ export default function MedicineCabinet() {
       }
       setNotice(granted
         ? offlineDemo
-          ? 'Mock photo consent recorded. The selected image stays on this device and OCR text is simulated.'
-          : 'Photo consent recorded. Secure photo storage and local OCR are available only when configured.'
-        : 'Photo consent revoked and saved cabinet photos deleted.')
+          ? t('Mock photo consent recorded. The selected image stays on this device and OCR text is simulated.')
+          : t('Photo consent recorded. Secure photo storage and local OCR are available only when configured.')
+        : t('Photo consent revoked and saved cabinet photos deleted.'))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not update photo consent.')
+      setError(cause instanceof Error ? cause.message : t('Could not update photo consent.'))
     } finally {
       setPhotoConsentBusy(false)
     }
@@ -170,7 +171,7 @@ export default function MedicineCabinet() {
         },
       })
       let savedItem = created
-      let savedNotice = 'Medicine saved to your private cabinet.'
+      let savedNotice = t('Medicine saved to your private cabinet.')
       if (packPhoto && photoConsentGranted && capabilities?.photo_storage_available) {
         try {
           await apiRequest(`/api/medicine-cabinet/${created.id}/photo`, {
@@ -179,15 +180,15 @@ export default function MedicineCabinet() {
           })
           savedItem = { ...created, photo_available: true }
           savedNotice = offlineDemo
-            ? 'Mock medicine and photo saved on this device.'
-            : 'Medicine and encrypted photo saved to your private cabinet.'
+            ? t('Mock medicine and photo saved on this device.')
+            : t('Medicine and encrypted photo saved to your private cabinet.')
         } catch (cause) {
           savedNotice = `Medicine saved, but its photo was not saved: ${cause instanceof Error ? cause.message : 'photo upload failed.'}`
         }
       } else if (packPhoto) {
         savedNotice = photoConsentGranted
-          ? 'Medicine saved. Photo storage is unavailable, so the photo was only previewed on this device.'
-          : 'Medicine saved. The photo was only previewed on this device; photo consent was not granted.'
+          ? t('Medicine saved. Photo storage is unavailable, so the photo was only previewed on this device.')
+          : t('Medicine saved. The photo was only previewed on this device; photo consent was not granted.')
       }
       setItems((current) => [...current, savedItem].sort((left, right) => left.expiry_date.localeCompare(right.expiry_date)))
       setForm(emptyForm)
@@ -197,7 +198,7 @@ export default function MedicineCabinet() {
       setOcrText('')
       setNotice(savedNotice)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not save this medicine.')
+      setError(cause instanceof Error ? cause.message : t('Could not save this medicine.'))
     } finally {
       setBusy(false)
     }
@@ -214,13 +215,13 @@ export default function MedicineCabinet() {
     if (!packPhotoMediaTypes.has(file.type)) {
       setPackPhoto(null)
       setPackPhotoInputKey((current) => current + 1)
-      setError('Choose a JPEG, PNG, or WebP pack photo.')
+      setError(t('Choose a JPEG, PNG, or WebP pack photo.'))
       return
     }
     if (file.size < 1 || file.size > maximumPackPhotoBytes) {
       setPackPhoto(null)
       setPackPhotoInputKey((current) => current + 1)
-      setError('Pack photos must be non-empty and no larger than 5 MB.')
+      setError(t('Pack photos must be non-empty and no larger than 5 MB.'))
       return
     }
     try {
@@ -234,7 +235,7 @@ export default function MedicineCabinet() {
       setPackPhoto(null)
       setError(previewError instanceof Error
         ? `Could not preview this image: ${previewError.message}`
-        : 'Could not preview this image.')
+        : t('Could not preview this image.'))
     }
   }
 
@@ -248,9 +249,9 @@ export default function MedicineCabinet() {
         method: 'POST',
         body: packPhoto.file,
       })
-      setOcrText(result.text || 'No readable text was found. Enter the details manually.')
+      setOcrText(result.text || t('No readable text was found. Enter the details manually.'))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Local OCR could not read this photo.')
+      setError(cause instanceof Error ? cause.message : t('Local OCR could not read this photo.'))
     } finally {
       setOcrBusy(false)
     }
@@ -264,7 +265,7 @@ export default function MedicineCabinet() {
       })
       setSavedPhoto({ itemId: item.id, url: URL.createObjectURL(image) })
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load the saved photo.')
+      setError(cause instanceof Error ? cause.message : t('Could not load the saved photo.'))
     }
   }
 
@@ -276,9 +277,9 @@ export default function MedicineCabinet() {
         ? { ...entry, photo_available: false }
         : entry))
       if (savedPhoto?.itemId === item.id) setSavedPhoto(null)
-      setNotice('Saved medicine photo deleted.')
+      setNotice(t('Saved medicine photo deleted.'))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not delete the saved photo.')
+      setError(cause instanceof Error ? cause.message : t('Could not delete the saved photo.'))
     }
   }
 
@@ -287,11 +288,11 @@ export default function MedicineCabinet() {
     event.target.value = ''
     if (!file) return
     if (!packPhotoMediaTypes.has(file.type)) {
-      setError('Choose a JPEG, PNG, or WebP pack photo.')
+      setError(t('Choose a JPEG, PNG, or WebP pack photo.'))
       return
     }
     if (file.size < 1 || file.size > maximumPackPhotoBytes) {
-      setError('Pack photos must be non-empty and no larger than 5 MB.')
+      setError(t('Pack photos must be non-empty and no larger than 5 MB.'))
       return
     }
     setError('')
@@ -303,21 +304,21 @@ export default function MedicineCabinet() {
       setItems((current) => current.map((entry) => entry.id === item.id
         ? { ...entry, photo_available: true }
         : entry))
-      setNotice(offlineDemo ? 'Mock photo saved on this device.' : 'Encrypted photo saved to your private cabinet.')
+      setNotice(offlineDemo ? t('Mock photo saved on this device.') : t('Encrypted photo saved to your private cabinet.'))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not save this photo.')
+      setError(cause instanceof Error ? cause.message : t('Could not save this photo.'))
     }
   }
 
   async function removeItem(item) {
-    if (!window.confirm(`Remove ${item.medicine_name} from your cabinet?`)) return
+    if (!window.confirm(t('Remove {medicineName} from your cabinet?').replace('{medicineName}', item.medicine_name))) return
     setError('')
     try {
       await apiRequest(`/api/medicine-cabinet/${item.id}`, { method: 'DELETE' })
       setItems((current) => current.filter((entry) => entry.id !== item.id))
-      setNotice('Medicine removed from your cabinet.')
+      setNotice(t('Medicine removed from your cabinet.'))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not remove this medicine.')
+      setError(cause instanceof Error ? cause.message : t('Could not remove this medicine.'))
     }
   }
 
@@ -325,33 +326,33 @@ export default function MedicineCabinet() {
   const expiringCount = items.filter((item) => item.status === 'Expiring soon').length
   const expiryReminders = items.filter((item) => item.expiry_reminder)
   const orderNotificationLabel = capabilities === null
-    ? 'Status unavailable'
+    ? t('Status unavailable')
     : capabilities.order_notifications === 'mock_simulated'
-      ? 'Mock event log · no messages are sent'
+      ? t('Mock event log · no messages are sent')
       : capabilities.order_notifications === 'store_dashboard_only'
-      ? 'Store dashboard only · external email suppressed'
-      : 'Store dashboard and configured email'
+      ? t('Store dashboard only · external email suppressed')
+      : t('Store dashboard and configured email')
   const photoStorageLabel = capabilities === null
-    ? 'Status unavailable'
+    ? t('Status unavailable')
     : capabilities.photo_mode === 'local_mock'
-      ? 'Mock-only local device storage'
+      ? t('Mock-only local device storage')
     : capabilities.photo_storage_available
-      ? photoConsentGranted ? 'Configured · separate consent required' : 'Configured · photo consent required'
-      : 'Unavailable · valid encryption keyring required'
+      ? photoConsentGranted ? t('Configured · separate consent required') : t('Configured · photo consent required')
+      : t('Unavailable · valid encryption keyring required')
   const ocrAvailabilityLabel = capabilities === null
-    ? 'Status unavailable'
+    ? t('Status unavailable')
     : capabilities.ocr_mode === 'mock_text'
-      ? 'Mock text only · image is not processed'
+      ? t('Mock text only · image is not processed')
     : capabilities.ocr_available
-      ? 'Available · local text draft only'
-      : 'Unavailable · Tesseract not installed on API host'
+      ? t('Available · local text draft only')
+      : t('Unavailable · Tesseract not installed on API host')
 
   return <section className="medicine-cabinet" id="medicine-cabinet" aria-labelledby="medicine-cabinet-title">
     <header className="medicine-cabinet-heading">
       <div>
-        <p className="storefront-eyebrow">PRIVATE MEDICINE RECORDS</p>
-        <h2 id="medicine-cabinet-title">My cabinet</h2>
-        <p>Track pack details and expiry dates. This private cabinet does not list or transfer medicines.</p>
+        <p className="storefront-eyebrow">{t('PRIVATE MEDICINE RECORDS')}</p>
+        <h2 id="medicine-cabinet-title">{t('My cabinet')}</h2>
+        <p>{t('Track pack details and expiry dates. This private cabinet does not list or transfer medicines.')}</p>
       </div>
       {consentGranted && <button className="storefront-button" type="button" onClick={() => {
         if (formOpen) {
@@ -361,109 +362,109 @@ export default function MedicineCabinet() {
         }
         setFormOpen(!formOpen)
       }} aria-expanded={formOpen}>
-        {formOpen ? 'Close form' : 'Log a medicine'}
+        {formOpen ? t('Close form') : t('Log a medicine')}
       </button>}
     </header>
 
-    <div className="medicine-cabinet-stats" aria-label="Medicine cabinet summary">
-      <div><strong>{sealedCount}</strong><span>Sealed</span></div>
-      <div><strong>{expiringCount}</strong><span>Expiring soon</span></div>
-      <div><strong>0</strong><span>Shared · unavailable</span></div>
+    <div className="medicine-cabinet-stats" aria-label={t('Medicine cabinet summary')}>
+      <div><strong>{sealedCount}</strong><span>{t('Sealed')}</span></div>
+      <div><strong>{expiringCount}</strong><span>{t('Expiring soon')}</span></div>
+      <div><strong>0</strong><span>{t('Shared · unavailable')}</span></div>
     </div>
 
-    <p className="medicine-cabinet-disclaimer">{items[0]?.safety_check?.disclaimer || defaultDisclaimer}</p>
-    {offlineDemo && <p className="storefront-alert" role="note">MOCK DEMO ONLY. Cabinet entries, consent choices, photos, and simulated notifications stay on this device. OCR returns fixture text and does not process the selected image. Do not enter real personal or health information.</p>}
-    <p className="medicine-cabinet-privacy">Sharing remains disabled pending country-specific legal review and authoritative recall and clinic checks. Expiry notices appear in the app when this cabinet is opened; background delivery is not configured. In mock mode, SMS and push events are recorded as simulations only and no message is sent. Mock photos stay in this browser or app storage; production photos require separate consent, an encryption keyring, and the database migration. Production OCR runs locally on the API host; every extracted detail must be checked and entered manually.</p>
+    <p className="medicine-cabinet-disclaimer">{items[0]?.safety_check?.disclaimer || t("Always follow your doctor's advice before use.")}</p>
+    {offlineDemo && <p className="storefront-alert" role="note">{t('MOCK DEMO ONLY. Cabinet entries, consent choices, photos, and simulated notifications stay on this device. OCR returns fixture text and does not process the selected image. Do not enter real personal or health information.')}</p>}
+    <p className="medicine-cabinet-privacy">{t('Sharing remains disabled pending country-specific legal review and authoritative recall and clinic checks. Expiry notices appear in the app when this cabinet is opened; background delivery is not configured. In mock mode, SMS and push events are recorded as simulations only and no message is sent. Mock photos stay in this browser or app storage; production photos require separate consent, an encryption keyring, and the database migration. Production OCR runs locally on the API host; every extracted detail must be checked and entered manually.')}</p>
 
     {consentGranted && <section className="medicine-cabinet-services" aria-labelledby="medicine-cabinet-services-title">
-      <h3 id="medicine-cabinet-services-title">Notification and photo services</h3>
+      <h3 id="medicine-cabinet-services-title">{t('Notification and photo services')}</h3>
       <div className="medicine-cabinet-service-grid">
-        <div><strong>Expiry reminders</strong><span>In-app when cabinet is opened</span></div>
-        <div><strong>Order/request alerts</strong><span>{orderNotificationLabel}</span></div>
-        <div><strong>SMS and remote push</strong><span>{capabilities?.offline_demo ? 'Mock only · no messages sent' : 'Off · no provider configured'}</span></div>
-        <div><strong>{offlineDemo ? 'Local mock pack photos' : 'Encrypted pack photos'}</strong><span>{photoStorageLabel}</span></div>
-        <div><strong>Local OCR</strong><span>{ocrAvailabilityLabel}</span></div>
+        <div><strong>{t('Expiry reminders')}</strong><span>{t('In-app when cabinet is opened')}</span></div>
+        <div><strong>{t('Order/request alerts')}</strong><span>{orderNotificationLabel}</span></div>
+        <div><strong>{t('SMS and remote push')}</strong><span>{capabilities?.offline_demo ? t('Mock only · no messages sent') : t('Off · no provider configured')}</span></div>
+        <div><strong>{offlineDemo ? t('Local mock pack photos') : t('Encrypted pack photos')}</strong><span>{photoStorageLabel}</span></div>
+        <div><strong>{t('Local OCR')}</strong><span>{ocrAvailabilityLabel}</span></div>
       </div>
-      <p>These controls do not send data to SMS, push, cloud-OCR, or AI providers. Mock delivery events are simulations only; production delivery requires separately approved providers.</p>
+      <p>{t('These controls do not send data to SMS, push, cloud-OCR, or AI providers. Mock delivery events are simulations only; production delivery requires separately approved providers.')}</p>
     </section>}
 
     {consentGranted && expiryReminders.length > 0 && <section className="medicine-cabinet-reminders" aria-labelledby="medicine-cabinet-reminders-title" role="status" aria-live="polite">
-      <div><h3 id="medicine-cabinet-reminders-title">Expiry reminders</h3><p>In-app only. No SMS or push notification is sent.</p></div>
+      <div><h3 id="medicine-cabinet-reminders-title">{t('Expiry reminders')}</h3><p>{t('In-app only. No SMS or push notification is sent.')}</p></div>
       <ul>{expiryReminders.map((item) => {
         const reminder = item.expiry_reminder
         const expiryText = reminder.days_remaining === 0
-          ? 'expires today'
-          : `expires in ${reminder.days_remaining} ${reminder.days_remaining === 1 ? 'day' : 'days'}`
-        return <li key={item.id}><strong>{reminder.window_days}-day reminder</strong><span>{item.medicine_name} · {expiryText}</span></li>
+          ? t('expires today')
+          : t('expires in {count} {unit}').replace('{count}', reminder.days_remaining).replace('{unit}', t(reminder.days_remaining === 1 ? 'day' : 'days'))
+        return <li key={item.id}><strong>{t('{count}-day reminder').replace('{count}', reminder.window_days)}</strong><span>{item.medicine_name} · {expiryText}</span></li>
       })}</ul>
     </section>}
 
     {consentGranted && <section className="medicine-cabinet-consent medicine-cabinet-photo-consent" aria-labelledby="medicine-cabinet-photo-consent-title">
-    <h3 id="medicine-cabinet-photo-consent-title">Optional pack-photo and OCR consent</h3>
+    <h3 id="medicine-cabinet-photo-consent-title">{t('Optional pack-photo and OCR consent')}</h3>
     <p>{offlineDemo
-      ? 'A selected sample image is stored only in this device’s local demo storage. The OCR button returns fixture text; it does not inspect the image or contact a provider. Revoke consent to delete the local mock photo.'
-      : 'A selected photo is sent to this app’s API and stored encrypted in its database. If local Tesseract is installed, OCR processes it on that API host. The image is not sent to an AI or external OCR provider and is not used to assess safety. Revoke consent to delete saved cabinet photos.'}</p>
+      ? t('A selected sample image is stored only in this device’s local demo storage. The OCR button returns fixture text; it does not inspect the image or contact a provider. Revoke consent to delete the local mock photo.')
+      : t('A selected photo is sent to this app’s API and stored encrypted in its database. If local Tesseract is installed, OCR processes it on that API host. The image is not sent to an AI or external OCR provider and is not used to assess safety. Revoke consent to delete saved cabinet photos.')}</p>
     {photoConsentGranted
-      ? <button type="button" className="medicine-cabinet-revoke" onClick={() => void updatePhotoConsent(false)} disabled={photoConsentBusy}>Revoke photo consent and delete saved photos</button>
-      : <><label><input type="checkbox" checked={photoConsentChecked} onChange={(event) => setPhotoConsentChecked(event.target.checked)} /><span>{offlineDemo ? 'I agree to store a synthetic test photo locally and view mock OCR text.' : 'I agree to upload and store cabinet photos encrypted and to process them with local OCR when available.'}</span></label>
-        <button type="button" className="storefront-button" onClick={() => void updatePhotoConsent(true)} disabled={!photoConsentChecked || photoConsentBusy}>{photoConsentBusy ? 'Saving…' : 'Agree to photo storage and OCR'}</button></>}
+      ? <button type="button" className="medicine-cabinet-revoke" onClick={() => void updatePhotoConsent(false)} disabled={photoConsentBusy}>{t('Revoke photo consent and delete saved photos')}</button>
+      : <><label><input type="checkbox" checked={photoConsentChecked} onChange={(event) => setPhotoConsentChecked(event.target.checked)} /><span>{offlineDemo ? t('I agree to store a synthetic test photo locally and view mock OCR text.') : t('I agree to upload and store cabinet photos encrypted and to process them with local OCR when available.')}</span></label>
+        <button type="button" className="storefront-button" onClick={() => void updatePhotoConsent(true)} disabled={!photoConsentChecked || photoConsentBusy}>{photoConsentBusy ? t('Saving…') : t('Agree to photo storage and OCR')}</button></>}
     </section>}
 
     {error && <p className="storefront-alert error" role="alert">{error}</p>}
     {notice && <p className="storefront-alert" role="status">{notice}</p>}
 
     {consentGranted
-      ?       <button type="button" className="medicine-cabinet-revoke" onClick={() => void updateConsent(false)} disabled={consentBusy}>Revoke consent and delete cabinet data</button>
+      ?       <button type="button" className="medicine-cabinet-revoke" onClick={() => void updateConsent(false)} disabled={consentBusy}>{t('Revoke consent and delete cabinet data')}</button>
       : <section className="medicine-cabinet-consent" aria-labelledby="medicine-cabinet-consent-title">
-        <h3 id="medicine-cabinet-consent-title">Private cabinet consent</h3>
-        <p>Allow this account to store the medicine details below for your private cabinet. The information is not shown to pharmacies or other users. You can revoke this permission later; revoking deletes the cabinet entries. Do not enter diagnoses or upload prescriptions here.</p>
-        <label><input type="checkbox" checked={consentChecked} onChange={(event) => setConsentChecked(event.target.checked)} /><span>I agree to store these medicine details in my private cabinet.</span></label>
-        <button type="button" className="storefront-button" onClick={() => void updateConsent(true)} disabled={!consentChecked || consentBusy}>{consentBusy ? 'Saving…' : 'Agree and continue'}</button>
+        <h3 id="medicine-cabinet-consent-title">{t('Private cabinet consent')}</h3>
+        <p>{t('Allow this account to store the medicine details below for your private cabinet. The information is not shown to pharmacies or other users. You can revoke this permission later; revoking deletes the cabinet entries. Do not enter diagnoses or upload prescriptions here.')}</p>
+        <label><input type="checkbox" checked={consentChecked} onChange={(event) => setConsentChecked(event.target.checked)} /><span>{t('I agree to store these medicine details in my private cabinet.')}</span></label>
+        <button type="button" className="storefront-button" onClick={() => void updateConsent(true)} disabled={!consentChecked || consentBusy}>{consentBusy ? t('Saving…') : t('Agree and continue')}</button>
       </section>}
 
     {consentGranted && formOpen && <form className="medicine-cabinet-form" onSubmit={addItem}>
-      <h3>Medicine details</h3>
-      <label>Medicine name<input required maxLength={160} value={form.medicine_name} onChange={(event) => setForm({ ...form, medicine_name: event.target.value })} /></label>
+      <h3>{t('Medicine details')}</h3>
+      <label>{t('Medicine name')}<input required maxLength={160} value={form.medicine_name} onChange={(event) => setForm({ ...form, medicine_name: event.target.value })} /></label>
       <div className="medicine-cabinet-form-row">
-        <label>Strength<input maxLength={80} value={form.strength} onChange={(event) => setForm({ ...form, strength: event.target.value })} placeholder="e.g. 500 mg" /></label>
-        <label>Expiry (MM/YYYY)<input required inputMode="numeric" pattern="(0[1-9]|1[0-2])/[0-9]{4}" placeholder="08/2027" value={form.expiry_date} onChange={(event) => setForm({ ...form, expiry_date: event.target.value })} /></label>
+        <label>{t('Strength')}<input maxLength={80} value={form.strength} onChange={(event) => setForm({ ...form, strength: event.target.value })} placeholder={t('e.g. 500 mg')} /></label>
+        <label>{t('Expiry (MM/YYYY)')}<input required inputMode="numeric" pattern="(0[1-9]|1[0-2])/[0-9]{4}" placeholder="08/2027" value={form.expiry_date} onChange={(event) => setForm({ ...form, expiry_date: event.target.value })} /></label>
       </div>
       <div className="medicine-cabinet-form-row">
-        <label>Quantity<input required type="number" min="1" max="500" step="1" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} /></label>
-        <label>Pack condition<select required value={form.pack_condition} onChange={(event) => setForm({ ...form, pack_condition: event.target.value })}>
-          <option value="">Choose condition</option><option value="sealed">Sealed</option><option value="opened">Opened</option>
+        <label>{t('Quantity')}<input required type="number" min="1" max="500" step="1" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} /></label>
+        <label>{t('Pack condition')}<select required value={form.pack_condition} onChange={(event) => setForm({ ...form, pack_condition: event.target.value })}>
+          <option value="">{t('Choose condition')}</option><option value="sealed">{t('Sealed')}</option><option value="opened">{t('Opened')}</option>
         </select></label>
       </div>
       <div className="medicine-cabinet-form-row">
-        <label>Storage type<select required value={form.storage_type} onChange={(event) => setForm({ ...form, storage_type: event.target.value })}>
-          <option value="">Choose storage</option><option value="ambient">Room temperature</option><option value="refrigerated">Refrigerated</option>
+        <label>{t('Storage type')}<select required value={form.storage_type} onChange={(event) => setForm({ ...form, storage_type: event.target.value })}>
+          <option value="">{t('Choose storage')}</option><option value="ambient">{t('Room temperature')}</option><option value="refrigerated">{t('Refrigerated')}</option>
         </select></label>
-        <label>Batch number<input maxLength={80} value={form.batch_number} onChange={(event) => setForm({ ...form, batch_number: event.target.value })} /></label>
+        <label>{t('Batch number')}<input maxLength={80} value={form.batch_number} onChange={(event) => setForm({ ...form, batch_number: event.target.value })} /></label>
       </div>
-      <label className="medicine-cabinet-photo-field">Pack photo (optional)
+      <label className="medicine-cabinet-photo-field">{t('Pack photo (optional)')}
         <input key={packPhotoInputKey} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={choosePackPhoto} aria-describedby="medicine-cabinet-photo-help" />
-        <small id="medicine-cabinet-photo-help">JPEG, PNG, or WebP; up to 5 MB. Without photo consent or a configured encryption key, the image remains only a temporary preview.</small>
+        <small id="medicine-cabinet-photo-help">{t('JPEG, PNG, or WebP; up to 5 MB. Without photo consent or a configured encryption key, the image remains only a temporary preview.')}</small>
       </label>
       {packPhoto && <div className="medicine-cabinet-photo-preview">
-        <img src={packPhoto.previewUrl} alt="Temporary local preview of the selected medicine pack" />
+        <img src={packPhoto.previewUrl} alt={t('Temporary local preview of the selected medicine pack')} />
         <div><span>{packPhoto.mediaType} · {Math.max(1, Math.round(packPhoto.sizeBytes / 1024))} KB</span>
           <div className="medicine-cabinet-photo-actions">
-            <button type="button" className="storefront-button secondary" onClick={() => void runLocalOcr()} disabled={!photoConsentGranted || !capabilities?.ocr_available || ocrBusy}>{ocrBusy ? 'Reading locally…' : 'Read label locally'}</button>
+            <button type="button" className="storefront-button secondary" onClick={() => void runLocalOcr()} disabled={!photoConsentGranted || !capabilities?.ocr_available || ocrBusy}>{ocrBusy ? t('Reading locally…') : t('Read label locally')}</button>
             <button type="button" className="storefront-button secondary" onClick={() => {
               setPackPhoto(null)
               setPackPhotoInputKey((current) => current + 1)
               setOcrText('')
-            }}>Remove preview</button>
+            }}>{t('Remove preview')}</button>
           </div>
         </div>
       </div>}
-      {!capabilities?.ocr_available && packPhoto && <p className="medicine-cabinet-ocr-note" role="note">Local OCR is unavailable. The image was not processed; enter and verify all details manually.</p>}
-      {ocrText && <div className="medicine-cabinet-ocr-result"><strong>{capabilities?.ocr_mode === 'mock_text' ? 'Mock OCR text · image not processed' : 'OCR draft · verify before entering'}</strong><textarea value={ocrText} readOnly rows={5} aria-label="Locally recognized label text" /><p>OCR can be incomplete or incorrect. It does not confirm medicine identity, strength, expiry, or safety.</p></div>}
+      {!capabilities?.ocr_available && packPhoto && <p className="medicine-cabinet-ocr-note" role="note">{t('Local OCR is unavailable. The image was not processed; enter and verify all details manually.')}</p>}
+      {ocrText && <div className="medicine-cabinet-ocr-result"><strong>{capabilities?.ocr_mode === 'mock_text' ? t('Mock OCR text · image not processed') : t('OCR draft · verify before entering')}</strong><textarea value={ocrText} readOnly rows={5} aria-label={t('Locally recognized label text')} /><p>{t('OCR can be incomplete or incorrect. It does not confirm medicine identity, strength, expiry, or safety.')}</p></div>}
       <fieldset className="medicine-cabinet-checks">
-        <legend>Check the medicine label</legend>
-        <label><input type="checkbox" checked={form.is_controlled} onChange={(event) => setForm({ ...form, is_controlled: event.target.checked })} /><span>Controlled medicine</span></label>
-        <label><input type="checkbox" checked={form.is_injectable} onChange={(event) => setForm({ ...form, is_injectable: event.target.checked })} /><span>Injectable</span></label>
-        <label><input type="checkbox" checked={form.prescription_required} onChange={(event) => setForm({ ...form, prescription_required: event.target.checked })} /><span>Prescription required</span></label>
+        <legend>{t('Check the medicine label')}</legend>
+        <label><input type="checkbox" checked={form.is_controlled} onChange={(event) => setForm({ ...form, is_controlled: event.target.checked })} /><span>{t('Controlled medicine')}</span></label>
+        <label><input type="checkbox" checked={form.is_injectable} onChange={(event) => setForm({ ...form, is_injectable: event.target.checked })} /><span>{t('Injectable')}</span></label>
+        <label><input type="checkbox" checked={form.prescription_required} onChange={(event) => setForm({ ...form, prescription_required: event.target.checked })} /><span>{t('Prescription required')}</span></label>
       </fieldset>
       <div className="medicine-cabinet-form-actions">
         <button type="button" className="storefront-button secondary" onClick={() => {
@@ -471,45 +472,45 @@ export default function MedicineCabinet() {
           setPackPhoto(null)
           setPackPhotoInputKey((current) => current + 1)
           setOcrText('')
-        }} disabled={busy}>Cancel</button>
-        <button type="submit" className="storefront-button" disabled={busy}>{offlineDemo ? busy ? 'Saving mock data…' : 'Save mock item' : busy ? 'Saving…' : 'Save to cabinet'}</button>
+        }} disabled={busy}>{t('Cancel')}</button>
+        <button type="submit" className="storefront-button" disabled={busy}>{offlineDemo ? busy ? t('Saving mock data…') : t('Save mock item') : busy ? t('Saving…') : t('Save to cabinet')}</button>
       </div>
     </form>}
 
-    {loading ? <p role="status">Loading your cabinet…</p> : !consentGranted ? null : items.length === 0
-      ? <div className="medicine-cabinet-empty"><strong>No medicines logged yet</strong><p>Add pack details to keep expiry information in one private place.</p></div>
+    {loading ? <p role="status">{t('Loading your cabinet…')}</p> : !consentGranted ? null : items.length === 0
+      ? <div className="medicine-cabinet-empty"><strong>{t('No medicines logged yet')}</strong><p>{t('Add pack details to keep expiry information in one private place.')}</p></div>
       : <div className="medicine-cabinet-list">{items.map((item) => {
         const reasons = item.safety_check?.blocking_reasons || []
         const notices = item.safety_check?.notices || []
         const recallReason = reasonMessage(reasons, 'recalled_batch') || reasonMessage(reasons, 'recall_check_unavailable')
         return <article className="medicine-cabinet-item" key={item.id}>
           <div className="medicine-cabinet-item-header">
-            <div><h3>{item.medicine_name}</h3><p>{item.strength || 'Strength not recorded'} · {item.expiry_month} · Qty {item.quantity ?? 'unknown'}</p></div>
+            <div><h3>{item.medicine_name}</h3><p>{item.strength || t('Strength not recorded')} · {item.expiry_month} · {t('Qty')} {item.quantity ?? t('unknown')}</p></div>
             <span className={`medicine-cabinet-expiry medicine-cabinet-expiry-${item.status.toLowerCase().replaceAll(' ', '-')}`}>{item.status}</span>
           </div>
-          <p className="medicine-cabinet-item-meta">{item.pack_condition || 'Pack condition not recorded'} · {item.storage_type || 'Storage not recorded'}{item.batch_number ? ` · Batch ${item.batch_number}` : ''}</p>
+          <p className="medicine-cabinet-item-meta">{item.pack_condition || t('Pack condition not recorded')} · {item.storage_type || t('Storage not recorded')}{item.batch_number ? ` · ${t('Batch')} ${item.batch_number}` : ''}</p>
           <ul className="medicine-cabinet-checklist">
-            <li className={item.pack_condition === 'sealed' ? 'passed' : 'blocked'}>Seal intact: {item.pack_condition === 'sealed' ? 'reported sealed' : item.pack_condition === 'opened' ? 'opened; not shareable' : 'not confirmed'}</li>
-            <li className={item.status === 'OK' ? 'passed' : 'blocked'}>Expiry over six months away: {item.status === 'OK' ? 'yes' : 'no / review'}</li>
-            <li className={recallReason ? 'blocked' : 'passed'}>Recall check: {recallReason || 'no match reported'}</li>
-            <li className={item.prescription_required === true ? 'review' : item.prescription_required === false ? 'passed' : 'blocked'}>Prescription: {item.prescription_required === true ? 'pharmacist confirmation required' : item.prescription_required === false ? 'not flagged' : 'not confirmed'}</li>
+            <li className={item.pack_condition === 'sealed' ? 'passed' : 'blocked'}>{t('Seal intact')}: {item.pack_condition === 'sealed' ? t('reported sealed') : item.pack_condition === 'opened' ? t('opened; not shareable') : t('not confirmed')}</li>
+            <li className={item.status === 'OK' ? 'passed' : 'blocked'}>{t('Expiry over six months away')}: {item.status === 'OK' ? t('yes') : t('no / review')}</li>
+            <li className={recallReason ? 'blocked' : 'passed'}>{t('Recall check')}: {recallReason || t('no match reported')}</li>
+            <li className={item.prescription_required === true ? 'review' : item.prescription_required === false ? 'passed' : 'blocked'}>{t('Prescription')}: {item.prescription_required === true ? t('pharmacist confirmation required') : item.prescription_required === false ? t('not flagged') : t('not confirmed')}</li>
           </ul>
           {notices.map((noticeItem) => <p className="medicine-cabinet-item-notice" key={noticeItem.code}>{noticeItem.message}</p>)}
           <div className="medicine-cabinet-item-footer">
-            <span>{item.safety_check?.can_list ? 'Eligible for later review; not listed' : 'Not clear for sharing'}</span>
+            <span>{item.safety_check?.can_list ? t('Eligible for later review; not listed') : t('Not clear for sharing')}</span>
             {item.photo_available && <>
-              <button type="button" className="storefront-link" onClick={() => void viewSavedPhoto(item)} disabled={!photoConsentGranted}>View saved photo</button>
-              <button type="button" className="storefront-link" onClick={() => void removeSavedPhoto(item)} disabled={!photoConsentGranted}>Delete photo</button>
+              <button type="button" className="storefront-link" onClick={() => void viewSavedPhoto(item)} disabled={!photoConsentGranted}>{t('View saved photo')}</button>
+              <button type="button" className="storefront-link" onClick={() => void removeSavedPhoto(item)} disabled={!photoConsentGranted}>{t('Delete photo')}</button>
             </>}
             {photoConsentGranted && capabilities?.photo_storage_available && <label className="medicine-cabinet-attach-photo">
-              {item.photo_available ? 'Replace photo' : 'Attach photo'}
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void attachPhotoToItem(item, event)} aria-label={`${item.photo_available ? 'Replace' : 'Attach'} photo for ${item.medicine_name}`} />
+              {item.photo_available ? t('Replace photo') : t('Attach photo')}
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void attachPhotoToItem(item, event)} aria-label={t('{action} photo for {medicineName}').replace('{action}', t(item.photo_available ? 'Replace' : 'Attach')).replace('{medicineName}', item.medicine_name)} />
             </label>}
-            <button type="button" className="storefront-link" onClick={() => void removeItem(item)}>Remove</button>
+            <button type="button" className="storefront-link" onClick={() => void removeItem(item)}>{t('Remove')}</button>
           </div>
           {savedPhoto?.itemId === item.id && <div className="medicine-cabinet-photo-preview saved">
-            <img src={savedPhoto.url} alt={`Saved private pack photo for ${item.medicine_name}`} />
-            <button type="button" className="storefront-link" onClick={() => setSavedPhoto(null)}>Close photo</button>
+            <img src={savedPhoto.url} alt={t('Saved private pack photo for {medicineName}').replace('{medicineName}', item.medicine_name)} />
+            <button type="button" className="storefront-link" onClick={() => setSavedPhoto(null)}>{t('Close photo')}</button>
           </div>}
         </article>
       })}</div>}

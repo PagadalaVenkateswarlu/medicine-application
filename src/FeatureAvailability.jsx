@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { loadFeatureFlags } from './lib/featureFlags'
+import { useLocalization } from './lib/localization'
 import { isLocalDemoBuild } from './lib/localDemoMode'
 
 const featureCatalog = [
@@ -47,9 +48,9 @@ const featureCatalog = [
   {
     id: 'symptom_check',
     audiences: ['customer'],
-    title: 'Rule-based symptom check',
+    title: 'Non-clinical health support',
     readiness: 'Partial',
-    details: 'A configured question flow exists; clinical review and full outcomes are still required.',
+    details: 'Directs customers to professional care. The app does not assess symptoms, diagnose conditions, or recommend treatment.',
     customerTarget: 'symptom-check',
   },
   {
@@ -137,49 +138,55 @@ const featureCatalog = [
     audiences: ['customer', 'store'],
     title: 'Mobile apps',
     readiness: 'Scaffold',
-    details: 'Capacitor wraps the responsive web app. Provider auth, device permissions, push delivery, and store releases still require verification.',
+    details: 'The local mock page checks mobile and release readiness. The Capacitor shell still needs device testing, provider auth, push configuration, and store review.',
+    customerTarget: 'provider-tab-customer-mobile_apps',
   },
   {
     id: 'teleconsultation',
     audiences: ['customer', 'store'],
     title: 'Teleconsultation',
     readiness: 'Provider-ready',
-    details: 'Synthetic consultation requests can be recorded; no video, clinical notes, prescribing, or provider scheduling is connected.',
+    details: 'Local consultation requests and status changes are simulated. No video, provider scheduling, clinical notes, or prescribing is connected.',
+    customerTarget: 'provider-tab-customer-teleconsultation',
   },
   {
     id: 'lab_requests',
     audiences: ['customer', 'store'],
     title: 'Lab requests',
     readiness: 'Provider-ready',
-    details: 'Request metadata can be captured. External sample collection, lab reports, and result delivery require a licensed provider.',
+    details: 'Local sample requests and lifecycle states are simulated. External collection, real results, and delivery require a licensed provider.',
+    customerTarget: 'provider-tab-customer-lab_request',
   },
   {
     id: 'health_records',
     audiences: ['customer'],
     title: 'Health records',
     readiness: 'Partial',
-    details: 'Existing report, cabinet, and reading storage remain customer-consented. Sharing and interoperability provider workflows remain incomplete.',
+    details: 'Existing customer-consented records plus synthetic vault examples are available. Sharing and interoperability workflows remain incomplete.',
+    customerTarget: 'provider-tab-customer-health_record',
   },
   {
     id: 'payments',
     audiences: ['customer', 'store'],
     title: 'Payments',
     readiness: 'Scaffold',
-    details: 'No checkout, UPI collection, reconciliation, refund, or payout is enabled. Browser proof and screenshots are not payment evidence.',
+    details: 'The local Razorpay-named test flow simulates checkout and refund states only. It never collects funds or connects to Razorpay.',
+    customerTarget: 'provider-tab-customer-payment_request',
   },
   {
     id: 'subscriptions',
     audiences: ['store'],
     title: 'Subscriptions',
     readiness: 'Scaffold',
-    details: 'Tenant plans and commercial billing are not enabled. Identity and store access must not be granted by a subscription flag alone.',
+    details: 'Sample tenant plans and lifecycle states are simulated locally. No subscription billing or commercial access control is enabled.',
   },
   {
     id: 'delivery_tracking',
     audiences: ['customer', 'store'],
     title: 'Delivery and tracking',
     readiness: 'Scaffold',
-    details: 'No stock reservation, courier booking, proof of delivery, or live tracking provider is configured.',
+    details: 'Local order tracking states are simulated. No stock reservation, courier booking, proof of delivery, or live tracking is configured.',
+    customerTarget: 'provider-tab-customer-delivery_tracking',
   },
   {
     id: 'pharmacy_os',
@@ -193,14 +200,15 @@ const featureCatalog = [
     audiences: ['store', 'customer'],
     title: 'Compliance workflows',
     readiness: 'Partial',
-    details: 'Consent, audit, verification, privacy export, and erasure foundations exist. Legal, pharmacy, tax, and security certification remains required.',
+    details: 'Local review checklists and synthetic audit events are testable. This is not a legal, pharmacy, tax, or security certification.',
   },
   {
     id: 'ai_expansion',
     audiences: ['customer', 'store'],
     title: 'AI expansion',
     readiness: 'Restricted',
-    details: 'Catalog-only and deterministic workflows remain opt-in. Clinical AI, autonomous actions, and provider expansion are not enabled.',
+    details: 'The local dry run is fixed and catalog-only. No model is called; diagnosis, medical recommendations, and autonomous actions are excluded.',
+    customerTarget: 'provider-tab-customer-ai_expansion',
   },
   {
     id: 'agent_platform',
@@ -263,6 +271,7 @@ const featureCatalog = [
 ]
 
 export function FeatureAvailabilityGrid({ audience, features: providedFeatures, error: providedError = '' }) {
+  const { t } = useLocalization()
   const localDemoBuild = isLocalDemoBuild()
   const hasProvidedFeatures = providedFeatures !== undefined
   const [loadedFeatures, setLoadedFeatures] = useState(null)
@@ -274,17 +283,17 @@ export function FeatureAvailabilityGrid({ audience, features: providedFeatures, 
     loadFeatureFlags().then((result) => {
       if (active) setLoadedFeatures(result)
     }).catch((cause) => {
-      if (active) setLoadError(cause instanceof Error ? cause.message : 'Feature availability could not be loaded.')
+      if (active) setLoadError(cause instanceof Error ? cause.message : t('Feature availability could not be loaded.'))
     })
     return () => { active = false }
-  }, [hasProvidedFeatures])
+  }, [hasProvidedFeatures, t])
 
   const features = hasProvidedFeatures ? providedFeatures : loadedFeatures
   const error = hasProvidedFeatures ? providedError : loadError
   const visibleFeatures = featureCatalog.filter((feature) => feature.audiences.includes(audience))
 
   return <>
-    {error && <p className="feature-availability-error" role="alert">{error} Feature states are unavailable; no features were enabled.</p>}
+    {error && <p className="feature-availability-error" role="alert">{error} {t('Feature states are unavailable; no features were enabled.')}</p>}
     <div className="feature-availability-grid">
       {visibleFeatures.map((feature) => {
         const requiredFlags = feature.requires || [feature.id]
@@ -292,35 +301,36 @@ export function FeatureAvailabilityGrid({ audience, features: providedFeatures, 
           && requiredFlags.every((flag) => features[flag] === true)
         const state = error ? 'unavailable' : features === null ? 'checking' : enabled ? 'enabled' : 'disabled'
         const stateLabel = {
-          unavailable: 'Status unavailable',
-          checking: 'Checking',
-          enabled: localDemoBuild ? 'Mock flow on' : 'Flag on',
-          disabled: localDemoBuild ? 'Mock flow unavailable' : 'Flag off',
+          unavailable: t('Status unavailable'),
+          checking: t('Checking'),
+          enabled: localDemoBuild ? t('Mock flow on') : t('Flag on'),
+          disabled: localDemoBuild ? t('Mock flow unavailable') : t('Flag off'),
         }[state]
 
         return <article className="feature-availability-card" key={`${audience}-${feature.id}`}>
           <div className="feature-availability-card-heading">
-            <h3>{feature.title}</h3>
-            <span className="feature-availability-readiness">{feature.readiness}</span>
+            <h3>{t(feature.title)}</h3>
+            <span className="feature-availability-readiness">{t(feature.readiness)}</span>
           </div>
           <span className={`feature-availability-state state-${state}`}>{stateLabel}</span>
-          <p>{feature.details}</p>
-          {enabled && audience === 'customer' && feature.customerTarget && <a className="feature-availability-open" href={`#${feature.customerTarget}`}>Open feature</a>}
+          <p>{t(feature.details)}</p>
+          {enabled && audience === 'customer' && feature.customerTarget && <a className="feature-availability-open" href={`#${feature.customerTarget}`}>{t('Open feature')}</a>}
         </article>
       })}
     </div>
     <p className="feature-availability-footnote">{localDemoBuild
-      ? 'Mock flags only expose local UI and synthetic responses. They do not contact providers, enable clinical services, or make a feature production-ready.'
-      : 'Feature flags are read-only here and remain controlled by the backend environment. A flag being on does not confirm that an external provider or clinical review is configured.'}</p>
+      ? t('Mock flags only expose local UI and synthetic responses. They do not contact providers, enable clinical services, or make a feature production-ready.')
+      : t('Feature flags are read-only here and remain controlled by the backend environment. A flag being on does not confirm that an external provider or clinical review is configured.')}</p>
   </>
 }
 
 export function StoreFeatureAvailability() {
+  const { t } = useLocalization()
   return <section className="storefront-advanced-care feature-availability-page" aria-labelledby="store-feature-availability-title">
     <div>
-      <p className="storefront-eyebrow">STORE FEATURE STATUS</p>
-      <h2 id="store-feature-availability-title">Feature availability and readiness</h2>
-      <p>Review the pharmacy-facing features, their server-side flag state, and what still needs configuration before use.</p>
+      <p className="storefront-eyebrow">{t('STORE FEATURE STATUS')}</p>
+      <h2 id="store-feature-availability-title">{t('Feature availability and readiness')}</h2>
+      <p>{t('Review the pharmacy-facing features, their server-side flag state, and what still needs configuration before use.')}</p>
     </div>
     <FeatureAvailabilityGrid audience="store" />
   </section>

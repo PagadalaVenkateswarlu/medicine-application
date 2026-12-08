@@ -2201,6 +2201,7 @@ def _search_public_catalog(
             "name": store.store_name,
             "address": store.store_address,
             "region": store.region,
+            "postal_code": store.postal_code,
             **(
                 {
                     "latitude": store.latitude,

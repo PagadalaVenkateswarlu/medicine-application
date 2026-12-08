@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { publicApiRequest } from './lib/api'
 import { isLocalDemoBuild } from './lib/localDemoMode'
+import { useLocalization } from './lib/localization'
 
 export default function MedicineProductImage({
   medicineId,
@@ -10,6 +11,7 @@ export default function MedicineProductImage({
   variant = '',
   showCaption = false,
 }) {
+  const { t } = useLocalization()
   const [localImage, setLocalImage] = useState(null)
   const [failedImageUrl, setFailedImageUrl] = useState('')
   const mockImage = isLocalDemoBuild() && imageAvailable && !imageUrl
@@ -45,14 +47,14 @@ export default function MedicineProductImage({
       {src && !loadFailed
         ? <img
           src={src}
-          alt={`${name} product pack photo supplied by the pharmacy`}
+          alt={t('{medicineName} product pack photo supplied by the pharmacy').replace('{medicineName}', name)}
           loading="lazy"
           onError={() => setFailedImageUrl(src)}
         />
         : <span className="medicine-product-photo-placeholder" aria-hidden="true" />}
     </div>
     {showCaption && <span className="medicine-product-photo-caption">
-      {src && !loadFailed ? 'Photo supplied by pharmacy' : 'No product photo'}
+      {src && !loadFailed ? t('Photo supplied by pharmacy') : t('No product photo')}
     </span>}
   </div>
 }

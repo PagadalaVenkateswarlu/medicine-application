@@ -76,6 +76,10 @@ test('exposes enabled synthetic features without contacting providers', async ()
   assert.equal(response.synthetic_test_mode, true)
   assert.equal(response.features.medicine_cabinet, true)
   assert.equal(response.features.medication_reminders, true)
+  assert.equal(response.features.teleconsultation, true)
+  assert.equal(response.features.lab_requests, true)
+  assert.equal(response.features.payments, true)
+  assert.equal(response.features.subscriptions, true)
   assert.equal(response.mock_providers, true)
 })
 
@@ -279,7 +283,24 @@ test('captures provider workflows without accepting payment credentials', async 
     handleLocalDemoRequest('/api/customer/provider-workflows', {
       method: 'POST',
       role: 'customer',
-      body: { kind: 'payment_request', payload: { upi_pin: 'secret' } },
+      body: {
+        kind: 'lab_request',
+        provider: 'DEMO ONLY · Sample Diagnostics Network',
+        payload: { service: 'Sample wellness panel' },
+      },
+    }),
+    /Accept lab_requests consent/,
+  )
+  await handleLocalDemoRequest('/api/customer/consents', {
+    method: 'PUT',
+    role: 'customer',
+    body: { purpose: 'lab_requests', granted: true, notice_version: 'provider-mock-v1' },
+  })
+  await assert.rejects(
+    handleLocalDemoRequest('/api/customer/provider-workflows', {
+      method: 'POST',
+      role: 'customer',
+      body: { kind: 'payment_request', provider: 'DEMO ONLY · Razorpay Test Simulation', payload: { upi_pin: 'secret' } },
     }),
     /Payment credentials and secrets/,
   )
@@ -289,19 +310,58 @@ test('captures provider workflows without accepting payment credentials', async 
     role: 'customer',
     body: {
       kind: 'lab_request',
-      provider: '',
+      provider: 'DEMO ONLY · Sample Diagnostics Network',
       reference: 'DEMO-LAB-001',
       payload: { test: 'Synthetic lab request' },
     },
   })
 
   assert.equal(request.kind, 'lab_request')
-  assert.equal(request.status, 'pending_provider')
+  assert.equal(request.status, 'request_pending_mock')
   assert.equal(request.mock_only, true)
-  assert.equal((await handleLocalDemoRequest('/api/customer/provider-workflows?kind=lab_request', {
+  const labRequests = await handleLocalDemoRequest('/api/customer/provider-workflows?kind=lab_request', {
     method: 'GET',
     role: 'customer',
-  })).length, 1)
+  })
+  assert.ok(labRequests.some((item) => item.id === request.id))
+
+  const queue = await handleLocalDemoRequest('/api/store/provider-workflows', {
+    method: 'GET',
+    role: 'owner',
+  })
+  assert.ok(queue.some((item) => item.id === request.id))
+  const advanced = await handleLocalDemoRequest(`/api/store/provider-workflows/${request.id}`, {
+    method: 'PATCH',
+    role: 'owner',
+    body: { status: 'collection_scheduled_mock' },
+  })
+  assert.equal(advanced.status, 'collection_scheduled_mock')
+  const audit = await handleLocalDemoRequest('/api/store/provider-workflow-audit', { role: 'owner' })
+  assert.ok(audit.some((event) => event.workflow_id === request.id && event.status === 'collection_scheduled_mock'))
+  await assert.rejects(
+    handleLocalDemoRequest(`/api/store/provider-workflows/${request.id}`, {
+      method: 'PATCH',
+      role: 'owner',
+      body: { status: 'report_ready_mock' },
+    }),
+    /exactly one valid step/,
+  )
+  await assert.rejects(
+    handleLocalDemoRequest('/api/store/provider-workflows', { role: 'customer' }),
+    /not implemented in the local mock demo/,
+  )
+})
+
+test('exposes seeded synthetic provider records to customer and store demo roles', async () => {
+  const customerRecords = await handleLocalDemoRequest('/api/customer/provider-workflows', { role: 'customer' })
+  const storeRecords = await handleLocalDemoRequest('/api/store/provider-workflows', { role: 'owner' })
+
+  assert.deepEqual(
+    [...new Set(customerRecords.map((record) => record.kind))].sort(),
+    ['compliance', 'delivery_tracking', 'health_record', 'lab_request', 'payment_request', 'subscription', 'teleconsultation'],
+  )
+  assert.equal(storeRecords.length, customerRecords.length)
+  assert.ok(customerRecords.every((record) => record.mock_only === true))
 })
 
 test('allows bodyless local deletes but rejects unsupported mock routes', async () => {
