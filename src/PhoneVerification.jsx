@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  deleteUser,
   linkWithPhoneNumber,
   RecaptchaVerifier,
   reload,
   signInWithPhoneNumber,
-  signOut,
 } from '@firebase/auth'
 import { getIdentityPlatformErrorMessage, identityPlatformAuth } from './lib/identityPlatform'
 import { useLocalization } from './lib/localization'
@@ -77,7 +75,7 @@ export default function PhoneVerification({ user, onClose }) {
       setError(t('Your sign-in session is no longer active. Sign in again before linking a phone.'))
       return
     }
-    const normalizedPhone = phoneNumber.trim()
+    const normalizedPhone = phoneNumber.trim().replace(/[\s()-]/g, '')
     if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
       setError(t('Enter a valid phone number in international format, for example +919876543210.'))
       return
@@ -178,7 +176,14 @@ export default function PhoneVerification({ user, onClose }) {
   </div>
 }
 
-export function PhoneOtpSignIn({ onAuthAttempt = () => {}, onClose, onSuccess }) {
+export function PhoneOtpSignIn({
+  identityConfigured = true,
+  onAuthAttempt = () => {},
+  onClose,
+  onSuccess = () => {},
+  onContinueAsMock,
+  variant = 'default',
+}) {
   const { t } = useLocalization()
   const captchaContainer = useRef(null)
   const verifier = useRef(null)
@@ -210,7 +215,11 @@ export function PhoneOtpSignIn({ onAuthAttempt = () => {}, onClose, onSuccess })
     event.preventDefault()
     setError('')
     setMessage('')
-    const normalizedPhone = phoneNumber.trim()
+    if (!identityPlatformAuth || !identityConfigured) {
+      setError(t('Secure phone sign-in is unavailable until Google Identity Platform is configured.'))
+      return
+    }
+    const normalizedPhone = phoneNumber.trim().replace(/[\s()-]/g, '')
     if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
       setError(t('Enter a valid phone number in international format, for example +919876543210.'))
       return
@@ -245,40 +254,13 @@ export function PhoneOtpSignIn({ onAuthAttempt = () => {}, onClose, onSuccess })
     try {
       const credential = await confirmation.confirm(verificationCode.trim())
       const signedInUser = credential.user
-      if (signedInUser.emailVerified && signedInUser.email) {
-        await signedInUser.getIdToken(true)
-        onAuthAttempt(false)
-        onSuccess()
-        onClose()
-        return
+      if (!signedInUser.phoneNumber) {
+        throw new Error(t('Identity Platform did not return a verified phone number. Try signing in again.'))
       }
-
-      if (!signedInUser.email) {
-        try {
-          await deleteUser(signedInUser)
-          setError(t('This phone is not linked to an existing account. Sign in with your verified email first, then link the phone from your profile.'))
-        } catch (deleteError) {
-          let cleanupError = ''
-          try {
-            await signOut(identityPlatformAuth)
-          } catch (signOutError) {
-            cleanupError = ` ${formatMessage(t('Sign-out also failed: {error}'), { error: phoneErrorMessage(signOutError, t) })}`
-          }
-          setError(formatMessage(
-            t('This phone is not linked to an existing account, and its temporary phone-only account could not be removed: {error}.{cleanupError}'),
-            { error: phoneErrorMessage(deleteError, t), cleanupError },
-          ))
-        }
-      } else {
-        try {
-          await signOut(identityPlatformAuth)
-          setError(t('This account still needs a verified email address. Sign in with email and complete verification before using phone OTP.'))
-        } catch (signOutError) {
-          setError(formatMessage(t('This account needs a verified email address, but sign-out failed: {error}'), {
-            error: phoneErrorMessage(signOutError, t),
-          }))
-        }
-      }
+      await signedInUser.getIdToken(true)
+      onAuthAttempt(false)
+      await onSuccess(signedInUser)
+      onClose()
       setConfirmation(null)
       setVerificationCode('')
       setMessage('')
@@ -292,14 +274,14 @@ export function PhoneOtpSignIn({ onAuthAttempt = () => {}, onClose, onSuccess })
     }
   }
 
-  return <div className="phone-verification-backdrop" onMouseDown={(event) => {
+  return <div className={`phone-verification-backdrop${variant === 'berry' ? ' is-berry' : ''}`} onMouseDown={(event) => {
     if (!busy && event.target === event.currentTarget) onClose()
   }}>
     <section className="phone-verification-dialog" role="dialog" aria-modal="true" aria-labelledby="phone-otp-signin-title">
       <button className="phone-verification-close" type="button" onClick={onClose} aria-label={t('Close phone sign-in')} disabled={busy}>×</button>
       <p className="phone-verification-eyebrow">{t('SECURE SIGN IN')}</p>
       <h2 id="phone-otp-signin-title">{t('Sign in with phone OTP')}</h2>
-      <p className="phone-verification-description">{t('Use a phone number already linked to an existing account with a verified email. Phone-only accounts are not accepted.')}</p>
+      <p className="phone-verification-description">{t('Enter your mobile number to receive a one-time code. A customer account is created securely the first time you verify your number.')}</p>
       <form onSubmit={confirmation ? verifyCode : sendCode}>
         <label htmlFor="phone-otp-signin-number">{t('Phone number')}</label>
         <input
@@ -307,10 +289,12 @@ export function PhoneOtpSignIn({ onAuthAttempt = () => {}, onClose, onSuccess })
           type="tel"
           inputMode="tel"
           autoComplete="tel"
-          placeholder="+919876543210"
+          placeholder="+91 98765 43210"
+          autoFocus
+          aria-describedby="phone-otp-signin-help"
           value={phoneNumber}
           onChange={(event) => setPhoneNumber(event.target.value)}
-          disabled={busy || Boolean(confirmation)}
+          disabled={busy || Boolean(confirmation) || !identityConfigured}
           required
         />
         {confirmation && <>
@@ -327,11 +311,11 @@ export function PhoneOtpSignIn({ onAuthAttempt = () => {}, onClose, onSuccess })
             required
           />
         </>}
-        <div ref={captchaContainer} className="phone-verification-captcha" />
+        {identityConfigured && <div ref={captchaContainer} className="phone-verification-captcha" />}
         {error && <p className="phone-verification-error" role="alert">{error}</p>}
         {message && <p className="phone-verification-message" role="status">{message}</p>}
-        <button className="phone-verification-submit" type="submit" disabled={busy || (confirmation && !verificationCode.trim())}>
-          {busy ? t('Please wait…') : confirmation ? t('Verify and sign in') : t('Send verification code')}
+        <button className="phone-verification-submit" type="submit" disabled={busy || !identityConfigured || (confirmation && !verificationCode.trim())}>
+          {busy ? t('Please wait…') : !identityConfigured ? t('Unavailable') : confirmation ? t('Verify and sign in') : t('Send verification code')}
         </button>
         {confirmation && <button className="phone-verification-resend" type="button" onClick={() => {
           setConfirmation(null)
@@ -340,7 +324,17 @@ export function PhoneOtpSignIn({ onAuthAttempt = () => {}, onClose, onSuccess })
           setError('')
         }} disabled={busy}>{t('Use another number')}</button>}
       </form>
-      <p className="phone-verification-note">{t("SMS is controlled by Identity Platform's country policy and quotas. If this account has not linked a phone yet, sign in with email and link it first.")}</p>
+      {!identityConfigured && <p className="phone-verification-error" role="alert">{t('Secure phone sign-in is unavailable until Google Identity Platform is configured.')}</p>}
+      {onContinueAsMock && <div className="phone-verification-demo">
+        <button className="phone-verification-resend" type="button" onClick={onContinueAsMock} disabled={busy}>{t('Continue as mock customer')}</button>
+      </div>}
+      <p className="phone-verification-note" id="phone-otp-signin-help">{t("SMS availability depends on Identity Platform's phone provider, country policy, reCAPTCHA configuration, and quotas. Your phone number is verified by the identity provider.")}</p>
+      <p className="phone-verification-policy">
+        {t('By signing in you agree to our')}{' '}
+        <a href="/compliance.html#terms">{t('Terms and conditions')}</a>{' '}
+        {t('and')}{' '}
+        <a href="/compliance.html#privacy">{t('Privacy Policy')}</a>.
+      </p>
     </section>
   </div>
 }

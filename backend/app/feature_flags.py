@@ -50,13 +50,17 @@ FEATURE_ENV_VARS = {
 
 _TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
 _FALSE_VALUES = frozenset({"0", "false", "no", "off", ""})
+# These endpoints perform only authenticated, customer-scoped reads and use
+# reviewed local support text. Deployments may still explicitly disable them.
+_SAFE_SUPPORT_DEFAULTS = frozenset({"FEATURE_AGENT_PLATFORM", "FEATURE_RAG_ANSWERS"})
 _SYNTHETIC_ONLY_FEATURES = frozenset(
     {"prescription_scan", "clinic_verification_mock"}
 )
 
 
 def _environment_flag_enabled(name: str) -> bool:
-    return os.environ.get(name, "false").strip().casefold() in _TRUE_VALUES
+    default = "true" if name in _SAFE_SUPPORT_DEFAULTS else "false"
+    return os.environ.get(name, default).strip().casefold() in _TRUE_VALUES
 
 
 def synthetic_staging_configured() -> bool:
@@ -119,7 +123,8 @@ def feature_enabled(name: str) -> bool:
     except KeyError as error:
         raise KeyError(f"Unknown feature flag: {name}") from error
 
-    raw_value = os.environ.get(variable, "false").strip().casefold()
+    default = "true" if variable in _SAFE_SUPPORT_DEFAULTS else "false"
+    raw_value = os.environ.get(variable, default).strip().casefold()
     if raw_value in _TRUE_VALUES:
         if name in _SYNTHETIC_ONLY_FEATURES and not synthetic_test_environment():
             return False

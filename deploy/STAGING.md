@@ -34,11 +34,13 @@ must never be treated as a clinical or legal decision.
 
 Before applying the API Deployment:
 
-- Confirm Identity Platform email/password sign-in is enabled, email
-  verification is enforced, and a test owner can sign in using a verified
-  email and password. Platform-admin test claims must be assigned only to a
-  test identity with MFA enrolled; verify an admin token without its second
-  factor is denied.
+- Confirm Identity Platform email/password sign-in and email verification are
+  enabled for store accounts, and a test owner can sign in using a verified
+  email and password. Enable the phone provider with a test-only SMS policy,
+  authorized reCAPTCHA domains, and synthetic test numbers before testing
+  customer OTP. Platform-admin test claims must be assigned only to a test
+  identity with MFA enrolled; verify an admin token without its second factor
+  is denied.
 - Apply the Alembic Job successfully using `medicine_migrator`, then grant the
   least-privilege table/sequence permissions to `app_runtime` and
   `app_retention`. Confirm the runtime role is not a table owner and has no
@@ -55,7 +57,8 @@ Before applying the API Deployment:
   Tesseract runs locally in the API container. Test photo consent, encrypted
   storage, owner-only retrieval, deletion on consent revocation, and manual
   confirmation of OCR text. Do not send images to an external OCR or AI
-  provider. Keep SMS and remote push disabled.
+  provider. Keep order SMS and remote push notifications disabled; use only
+  Identity Platform's synthetic test numbers for customer OTP.
 - Confirm the database uses private connectivity through the Cloud SQL Auth
   Proxy and only the appropriate Workload Identity can access each Secret
   Manager credential.
@@ -82,14 +85,19 @@ Before applying the API Deployment:
   allowlisted identities. Confirm uploads do not invoke external AI, mock
   decisions are labeled as simulations, and prescription-required order
   confirmation/completion remains blocked in production configuration.
-- Test the `/shop` customer registration, verification, activation, and sign-in
-  flow. Confirm anonymous users can see only explicitly listed inventory from
-  enabled stores, while an order requires a verified customer, privacy
+- Test the `/shop` mobile OTP sign-in and phone-only customer activation flow.
+  Confirm an unassigned phone token cannot use customer APIs until activated
+  and cannot inherit store-owner access. Confirm anonymous users can see only
+  explicitly listed inventory from enabled stores, while an order requires a
+  verified customer, privacy
   acknowledgement, an available listing, and owner-only order access.
+- Do not deploy this auth change against existing real customer accounts
+  without a separately reviewed phone/account-history migration plan; this
+  release does not migrate email-only customer identities.
 - Confirm order requests remain visible in the owner dashboard and that the
   staging `ORDER_NOTIFICATION_MODE` is `local`; only test email delivery with
-  a separately approved synthetic recipient. SMS and remote push are not
-  configured in this release.
+  a separately approved synthetic recipient. SMS and remote push order
+  notifications are not configured in this release.
 - Confirm local development authentication is unavailable in staging:
   `APP_ENV` must not be `development`, and `DEV_AUTH_BYPASS` must be unset or
   false. Do not configure `VITE_DEV_AUTH_BYPASS`, `VITE_DEMO_BUILD`, or
@@ -99,10 +107,10 @@ Before applying the API Deployment:
 - For the Capacitor builds, configure the Identity Platform authorized domain
   and API-key website restrictions for `localhost`, and include the native
   WebView's `https://localhost` origin in backend `ALLOWED_ORIGINS`. On physical
-  Android and iOS devices, test email/password sign-in, session persistence,
-  email verification and reset via the configured public website, both account
-  roles, API failures, and location permission prompts. Confirm the app makes
-  no API request to a placeholder or non-HTTPS origin.
+  Android and iOS devices, test store email/password sign-in, customer phone
+  OTP, session persistence, store email verification and reset via the
+  configured public website, API failures, and location permission prompts.
+  Confirm the app makes no API request to a placeholder or non-HTTPS origin.
 - Test that customers first select current location, a Google Maps place/map
   point, or a city/locality, and only then enter the main customer page. Confirm
   they can search medicines and chat with a selected pharmacy from that page.

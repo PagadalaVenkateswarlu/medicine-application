@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
 import { handleLocalDemoRequest } from './localDemoApi.js'
+import { demoConditionCategories, demoImagingCategories } from './demoDiagnosticCategories.js'
+import { demoDiagnosticListings } from './demoDiagnosticListings.js'
 
 function createMemoryStorage() {
   const values = new Map()
@@ -81,6 +83,89 @@ test('exposes enabled synthetic features without contacting providers', async ()
   assert.equal(response.features.payments, true)
   assert.equal(response.features.subscriptions, true)
   assert.equal(response.mock_providers, true)
+})
+
+test('routes local demo emergencies to emergency services, not pharmacy chat', async () => {
+  const response = await handleLocalDemoRequest('/api/rag/answers', {
+    method: 'POST',
+    body: { query: 'I may have taken an overdose' },
+    role: 'customer',
+  })
+
+  assert.equal(response.handoff, true)
+  assert.equal(response.handoff_reason, 'emergency')
+  assert.match(response.answer, /Do not wait/)
+})
+
+test('filters mock public catalog results by listed product category', async () => {
+  const categories = await handleLocalDemoRequest('/api/public/catalog/categories', {
+    method: 'POST',
+    body: { region: 'Hyderabad' },
+  })
+  assert.ok(categories.length > 0)
+
+  const catalog = await handleLocalDemoRequest('/api/public/catalog', {
+    method: 'POST',
+    body: { region: 'Hyderabad', category: categories[0] },
+  })
+
+  assert.ok(catalog.length > 0)
+  assert.ok(catalog.every((store) =>
+    store.medicines.length > 0
+    && store.medicines.every((medicine) => medicine.category.toLocaleLowerCase() === categories[0].toLocaleLowerCase())
+  ))
+})
+
+test('provides illustrated sample products for every customer demo category', async () => {
+  const samples = [
+    ['Allergy', 'allergy'],
+    ['Baby care', 'baby-care'],
+    ['Cold and cough', 'cold-and-cough'],
+    ['Digestive care', 'digestive-care'],
+    ['Eye care', 'eye-care'],
+    ['First aid and wound care', 'first-aid'],
+    ['Health devices', 'health-devices'],
+    ['Nutrition', 'nutrition'],
+    ['Other', 'other'],
+    ['Pain relief', 'pain-relief'],
+    ['Personal care', 'personal-care'],
+    ['Skin care', 'skin-care'],
+    ['Vitamin', 'vitamins'],
+  ]
+
+  for (const [category, illustration] of samples) {
+    const catalog = await handleLocalDemoRequest('/api/public/catalog', {
+      method: 'POST',
+      body: { category },
+    })
+    const sampleStore = catalog.find((store) => store.id === 'demo-category-samples')
+    assert.ok(sampleStore, `expected a demo sample store for ${category}`)
+    assert.equal(sampleStore.medicines.length, 2)
+    assert.ok(sampleStore.medicines.every((medicine) =>
+      medicine.category === category
+      && medicine.name.startsWith('DEMO ONLY -')
+      && medicine.image_url === `demo-category:${illustration}`
+    ))
+  }
+})
+
+test('provides clearly synthetic diagnostic options for every demo category', () => {
+  const categories = [...demoImagingCategories, ...demoConditionCategories]
+  assert.deepEqual(
+    Object.keys(demoDiagnosticListings).sort(),
+    categories.map(({ id }) => id).sort(),
+  )
+
+  for (const category of categories) {
+    const options = demoDiagnosticListings[category.id]
+    assert.ok(options.length >= 3, `expected multiple sample options for ${category.name}`)
+    assert.ok(options.every((option) =>
+      option.name.includes('(sample)')
+      && option.mockPrice > 0
+      && option.mockReferencePrice > 0
+      && option.sampleCollection.includes('mock option')
+    ))
+  }
 })
 
 test('persists customer orders for the owner and labels all delivery as simulated', async () => {

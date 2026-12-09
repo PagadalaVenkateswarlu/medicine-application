@@ -213,9 +213,9 @@ const featureCatalog = [
   {
     id: 'agent_platform',
     audiences: ['customer', 'store'],
-    title: 'Agent platform',
-    readiness: 'Partial',
-    details: 'Workflow and approval foundations exist; production MCP authorization and telemetry are incomplete.',
+    title: 'Support coordinator',
+    readiness: 'Limited read-only',
+    details: 'A deterministic router can retrieve reviewed app-help text and the signed-in customer’s latest request status. It cannot make purchases, change requests, or provide medical advice. MCP tools beyond the limited read-only set are unavailable.',
     customerTarget: 'agent-platform',
   },
   {
@@ -237,8 +237,8 @@ const featureCatalog = [
     id: 'rag_answers',
     audiences: ['customer', 'store'],
     title: 'Answers with trusted sources',
-    readiness: 'Partial',
-    details: 'Retrieval foundations exist; verified ingestion, reranking and source cards are incomplete.',
+    readiness: 'Limited app help',
+    details: 'Answers retrieve reviewed app-help passages and display their source/version. This is extractive retrieval, not a generative model; clinical questions are handed off. Production source ingestion and multilingual retrieval are not configured.',
   },
   {
     id: 'order_recovery_agent',

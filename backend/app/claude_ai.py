@@ -25,7 +25,10 @@ MAX_INPUT_CANDIDATES = 250
 logger = logging.getLogger(__name__)
 
 _EMERGENCY_PATTERN = re.compile(
-    r"\b(chest pain|trouble breathing|sudden weakness|severe bleeding)\b",
+    r"\b(chest pain|trouble breathing|can't breathe|cannot breathe|not breathing|"
+    r"sudden weakness|severe bleeding|overdose|poison(?:ed|ing)?|"
+    r"took too much (?:medicine|medication|drug)|unconscious|seizure|"
+    r"anaphylaxis|severe allergic reaction|heart attack|stroke)\b",
     re.IGNORECASE,
 )
 _PROMPT_PATH = Path(__file__).resolve().parents[1] / "prompts" / "catalog-match.txt"

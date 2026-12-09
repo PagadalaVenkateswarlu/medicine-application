@@ -158,7 +158,7 @@ const authLabels = {
 const authSupplementKeys = [
   'Sign in with your assigned account. Your verified role determines which store pages and records you can access.',
   'Create a private workspace for your store.',
-  'New to Venkateswara?',
+  'New to MedVaidya?',
   'Customer store: browse pharmacies and medicines',
   'A calmer way to run your medical store.',
   'Need a hand?',
@@ -442,7 +442,7 @@ export function LocaleProvider({ children }) {
     const pageTitle = window.location.pathname === '/shop'
       ? 'Customer pharmacy directory'
       : 'Pharmacy workspace'
-    document.title = `Venkateswara Medical Store | ${translate(language, pageTitle)}`
+    document.title = `MedVaidya | ${translate(language, pageTitle)}`
   }, [language])
 
   useEffect(() => {

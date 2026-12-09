@@ -142,6 +142,16 @@
   font-size: 12px;
 }
 
+.phone-verification-demo {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e8eee9;
+}
+
+.phone-verification-demo .phone-verification-resend {
+  width: 100%;
+}
+
 .phone-otp-signin-link {
   width: 100%;
   min-height: 44px;
@@ -193,5 +203,160 @@
   .phone-verification-dialog {
     padding: 24px 20px;
     border-radius: 16px;
+  }
+}
+
+.phone-verification-policy {
+  margin: 16px 0 0;
+  color: #53645a;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.phone-verification-policy a {
+  margin-inline: 2px;
+  color: #0f766e;
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
+.phone-verification-backdrop.is-berry .phone-verification-dialog {
+  width: min(100%, 520px);
+  border-color: #e3bfd0;
+  box-shadow: 0 24px 72px rgb(80 29 55 / 26%);
+}
+
+.phone-verification-backdrop.is-berry .phone-verification-eyebrow,
+.phone-verification-backdrop.is-berry .phone-verification-policy a {
+  color: #84385b;
+}
+
+.phone-verification-backdrop.is-berry .phone-verification-dialog h2 {
+  color: #54233d;
+}
+
+.phone-verification-backdrop.is-berry .phone-verification-submit {
+  border-color: #a64e77;
+  background: linear-gradient(135deg, #a64e77, #883b60);
+}
+
+.phone-verification-backdrop.is-berry .phone-verification-error {
+  margin: 12px 0 0;
+  border: 1px solid #f0d3d0;
+  border-radius: 12px;
+}
+
+.phone-verification-backdrop.is-berry .phone-verification-demo {
+  border-color: #efdee6;
+}
+
+.phone-verification-backdrop.is-berry .phone-verification-demo .phone-verification-resend {
+  border-color: #d7c0cb;
+  background: #fff;
+  color: #783b58;
+}
+
+.phone-verification-backdrop.is-berry .phone-verification-demo .phone-verification-resend:hover:not(:disabled) {
+  border-color: #bd8da4;
+  background: #fbf5f8;
+}
+
+.phone-verification-backdrop.is-berry .phone-verification-submit:hover:not(:disabled) {
+  border-color: #742d50;
+  background: #742d50;
+}
+
+.phone-verification-backdrop.is-berry .phone-verification-dialog input:focus-visible,
+.phone-verification-backdrop.is-berry .phone-verification-dialog button:focus-visible {
+  outline-color: #a64e77;
+}
+
+.storefront-theme-dark .phone-verification-backdrop.is-berry .phone-verification-dialog {
+  border-color: #765064;
+  background: #241c22;
+  color: #f5eaf0;
+}
+
+.storefront-theme-dark .phone-verification-backdrop.is-berry .phone-verification-dialog h2 {
+  color: #f2c0d7;
+}
+
+.storefront-theme-dark .phone-verification-backdrop.is-berry .phone-verification-description,
+.storefront-theme-dark .phone-verification-backdrop.is-berry .phone-verification-note {
+  color: #d3beca;
+}
+
+.storefront-theme-dark .phone-verification-backdrop.is-berry .phone-verification-policy a {
+  color: #f2c0d7;
+}
+
+@media (max-width: 520px) {
+  .phone-verification-backdrop.is-berry {
+    align-items: stretch;
+    padding: 0;
+  }
+
+  .phone-verification-backdrop.is-berry .phone-verification-dialog {
+    width: 100%;
+    min-height: 100dvh;
+    max-height: 100dvh;
+    padding: calc(16px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .phone-verification-backdrop.is-berry .phone-verification-description {
+    margin: 8px 0 0;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .phone-verification-backdrop.is-berry .phone-verification-dialog form {
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  .phone-verification-backdrop.is-berry .phone-verification-submit,
+  .phone-verification-backdrop.is-berry .phone-verification-resend {
+    min-height: 44px;
+  }
+
+  .phone-verification-backdrop.is-berry .phone-verification-error {
+    margin-top: 8px;
+    padding: 9px 10px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .phone-verification-backdrop.is-berry .phone-verification-demo {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+
+  .phone-verification-backdrop.is-berry .phone-verification-note {
+    margin-top: 12px;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .phone-verification-backdrop.is-berry .phone-verification-policy {
+    margin-top: 10px;
+    font-size: 11px;
+  }
+
+  .phone-verification-backdrop.is-berry .phone-verification-close {
+    top: calc(12px + env(safe-area-inset-top));
+    right: 16px;
+    border: 1px solid #e3bfd0;
+    background: #faeaf1;
+    color: #84385b;
+  }
+
+  .storefront-theme-dark .phone-verification-backdrop.is-berry .phone-verification-close {
+    border-color: #765064;
+    background: #422b36;
+    color: #f2c0d7;
   }
 }

@@ -7,6 +7,82 @@ const localeCodes = [
 ]
 
 const sourceMessages = `
+APP EXPERIENCE PREVIEW
+A–Z
+Add to demo list
+Z–A
+Call a pharmacy
+Call option unavailable
+Choose a safe demo route to browse listings or contact a pharmacy. No order, upload, call, or payment is submitted here.
+Collection example · mock only
+DEMO CATALOG
+DEMO ORDER OPTIONS
+Demo only. WhatsApp, prescription upload, phone ordering, checkout, and payment integrations are not connected.
+Do not upload prescriptions to the demo preview.
+Explore pharmacy listings with clear boundaries. Demo sample items are not orderable, and external contact paths are not configured.
+Location is optional
+No online payment
+Participating pharmacy listings
+Prescription requests need pharmacist review
+Finder
+Home collection · mock option
+Lab walk-in · mock option
+Mock experience only
+Mock price
+No phone call was placed.
+Open Medicine Finder
+Ordering is sample-only, not real popularity.
+Phone ordering is not configured. No call was placed.
+Popularity (demo)
+Prescription upload
+Prescription upload is not available. No file was selected or sent.
+Prescription ordering is not available in this demo. A pharmacist must review prescriptions before any request is confirmed.
+Preview only
+Quick Order
+QUICK ORDER PREVIEW
+Requests
+SAMPLE LISTING · NOT AVAILABLE
+Your health, your way.
+Sample reference price
+Search & shop
+Synthetic examples only. Prices, collection options, providers, and availability are not real; no tests can be booked. These are not test recommendations. Ask a clinician whether a test is appropriate.
+Sort sample options
+Remove from demo list
+Upload not available
+Confirm product, price, and availability with the pharmacy.
+Contact details must be confirmed on the selected pharmacy listing; demo call links are not connected.
+Browse local listings, choose a pharmacy, and use the in-app chat to ask about availability.
+Search synthetic demo listings or, when available, participating pharmacy listings in your area.
+VISA
+WhatsApp is not configured; no external message will be sent.
+{count} items in your demo list. No booking or payment was created.
+1 item in your demo list. No booking or payment was created.
+{count} sample options
+sample options
+Back to top
+Back to categories
+Browse current public listings. Store participation and availability vary by area.
+Browse nearby pharmacies
+Browse pharmacy listings and listed medicines in the customer website. Mobile app downloads are not available yet.
+Customer support and updates
+Demo only: no email is sent or saved.
+Demo preview only. Your email was not sent or saved.
+DOWNLOAD ON
+Email address
+Follow MedVaidya
+Get MedVaidya updates
+Illustrative preview only. App store links and QR code are not configured.
+Link not configured
+MedVaidya · Customer pharmacy directory
+MedVaidya on your phone
+Need help choosing a pharmacy?
+Online payments are not available. Confirm payment arrangements directly with the pharmacy.
+Participating pharmacies
+Payments
+Pharmacies
+Social links are not configured yet.
+Subscribe
+For product availability, price, and prescription questions, contact the listed pharmacy directly.
 A responsible pharmacist must review this request before the pharmacy can confirm it. We will share an update after that review.
 Always follow your doctor's advice before use.
 AI question
@@ -30,7 +106,7 @@ Batch
 Batch number
 Before publishing, independently confirm the pharmacy’s current drug-sale licence and pharmacist credentials with the relevant authority. This platform does not collect or verify licences or grant government approval.
 Brand
-Browse pharmacies and listed medicines without signing in. Sign in with your customer email to send an order or sourcing request.
+Browse pharmacies and listed medicines without signing in. Sign in with your mobile number and one-time code to send an order or sourcing request.
 CUSTOMER ACCOUNT
 CUSTOMER SUPPORT
 Cabinet consent recorded. You can now save private medicine details.
@@ -84,6 +160,11 @@ Could not save this photo.
 Could not remove this medicine.
 Could not delete the saved photo.
 Create customer account
+DEMO ONLY sample product illustration. Not actual medicine packaging: {medicineName}
+DEMO ONLY. Sample names, prices, availability, and packaging illustrations are synthetic, not for sale, and not for medical use.
+Demo illustration only · not actual packaging
+Demo sample · not orderable
+Demo price
 Currently out of stock
 Customer colors
 Customer contact email
@@ -228,9 +309,12 @@ Pharmacist review
 Pharmacist review pending
 Pharmacy listings and prices are provided by participating stores. Confirm current availability directly with the pharmacy.
 Pharmacy results controls
+Pinned location
+Pinned map location
 Phone
 Photo consent recorded. Secure photo storage and local OCR are available only when configured.
 Photo consent revoked and saved cabinet photos deleted.
+Nearby pharmacy search
 Photo supplied by pharmacy
 Please wait…
 Possible listing match · check the exact product name, strength, and form with the pharmacy before requesting.
@@ -254,6 +338,7 @@ Read the exact manufacturer leaflet and follow your pharmacist or clinician’s 
 Reading locally…
 Recall check
 Recommended order
+Related listed products from participating pharmacies. Confirm the exact product and current availability with the store.
 Refresh inbox
 Refresh profile
 Refreshing…
@@ -314,6 +399,7 @@ Search medicines
 Search or pin a map location
 Search requests
 Search requests by request ID or medicine name
+Search area
 Search store medicines
 Search stays local and checks request IDs and listed medicine names only.
 Search the web
@@ -373,6 +459,7 @@ Use this device’s location
 Use “{suggestion}”
 Uses stated in the label
 View saved photo
+View pharmacy details
 Voice input could not start.
 Voice input failed ({error}). You can type instead.
 Voice input is not supported in this browser. You can type your {purpose}.
@@ -384,6 +471,7 @@ e.g. 17.3850
 e.g. 500 mg
 e.g. 78.4867
 e.g. Hyderabad
+Simulated availability
 expires in {count} {unit}
 expires today
 in {region}
@@ -405,6 +493,122 @@ yes
 {count}-day reminder
 {medicineName} product pack photo supplied by the pharmacy
 “{medicine}” is not reported available {area}
+Allergy Essentials
+Baby & Child Care
+Cold, Cough & Fever
+Digestive Health Products
+EXPLORE PHARMACY CATEGORIES
+Explore medicine categories
+Explore nearby
+Explore products listed in this category
+Eye Care Essentials
+Find products by category from pharmacies in your selected area.
+First Aid & Wound Care
+First Aid Essentials
+Health & Wellness Devices
+Health Hub
+Keep your health records and care tools together in one place.
+LISTED CATEGORY
+Medicine Finder
+My Requests
+NO LISTED PRODUCTS
+Nutrition & Supplements
+Other listed products
+Pain Relief Essentials
+Personal Care Essentials
+Pharmacy Directory
+Pharmacies in your area
+Skin Care Essentials
+These are public listings from pharmacies in {area}. Confirm the exact product, availability, and price with the pharmacy.
+Track your requests and follow updates from participating pharmacies.
+Try another product category or contact a participating pharmacy to confirm its catalog.
+Vitamins & Supplements
+Your Health Hub
+Your Medicine Finder
+Your pharmacy requests
+{category} listings at {count} {pharmacyWord}
+No listed {category} products found in {area}
+Compare local pharmacies, explore their public listings, and filter by name or area.
+Find listed medicines and explore product categories from participating pharmacies.
+DIAGNOSTIC CATEGORY PREVIEW
+Imaging and diagnostic categories
+Illustrative categories for a future local-provider directory.
+Radiology & Imaging Services
+Scroll imaging categories left
+Scroll imaging categories right
+Category preview only
+Condition-Based Diagnostic Tests
+Category examples only, not screening suggestions.
+DEMO ONLY. These original illustrations are not medical advice or an offer of tests. No providers, booking, prices, or report results are connected. Ask a clinician whether any test is appropriate.
+MRI
+CT Scan
+X-Ray
+3D/4D Ultrasound
+Mammography
+TMT
+Health packages
+Anaemia
+Diabetes
+Heart
+Liver
+Lungs
+Fertility
+Kidney
+Allergy
+Thyroid
+Vitamins
+Fever
+Bone
+Immunity
+Cancer
+Hormones
+Prostate
+Pregnancy
+HIV
+Tuberculosis
+ECG
+Echocardiogram
+DEXA Scan
+Women's health
+Men's health
+Child health
+Senior wellness
+Bone & joint health
+Digestive health
+Eye health
+Neurology
+Selected category
+This is a demo selection only; no provider, test, or booking is available.
+HOW WE WORK
+Best practices we follow
+Clear information and responsible boundaries at every step.
+Pharmacy-provided listings
+Availability and prices come from pharmacies. Confirm current details with the store before requesting.
+Consent-first records
+Private medicine and report tools ask for your consent before saving information.
+Clear care boundaries
+We do not diagnose, recommend treatment, or suggest medicine substitutes.
+Transparent payments
+No online payment is collected. Confirm payment arrangements directly with the pharmacy.
+Payment options preview
+Google Pay
+Mastercard
+PhonePe
+Paytm
+Visa
+RuPay
+BHIM UPI
+preview only
+Choose a method to preview it. No payment link is connected; no payment can be made.
+Preview only. No payment link is connected; no payment was started or collected.
+UPI
+Cards
+Net banking
+Not available yet
+Payment link not configured
+Preview buttons only. No payment method is connected.
+Explore pharmacy listings, search medicines, and browse categories in this app preview. All on-screen listings are synthetic demo data. Mobile app downloads are not available yet.
+Illustrative preview only. All displayed pharmacy data is synthetic; app store links and QR code are not configured.
 `.trim().split('\n')
 
 const translatedCommonMessages = {

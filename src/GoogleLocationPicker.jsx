@@ -76,7 +76,8 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
           onLocationSelectRef.current({
             latitude,
             longitude,
-            label: t('Map pin · {latitude}, {longitude}').replace('{latitude}', latitude.toFixed(5)).replace('{longitude}', longitude.toFixed(5)),
+            name: t('Pinned location'),
+            label: t('Pinned map location'),
           })
         })
 
@@ -105,7 +106,7 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
             googleMap.setZoom(14)
             locationMarker.map = googleMap
             locationMarker.position = locationPosition(position)
-            onLocationSelectRef.current({ ...position, label })
+            onLocationSelectRef.current({ ...position, name: displayName || label.split(',')[0], label })
             setError('')
           } catch (cause) {
             setError(cause instanceof Error ? cause.message : t('Could not select that place.'))

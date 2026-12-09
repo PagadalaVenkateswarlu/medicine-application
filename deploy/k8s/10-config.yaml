@@ -19,6 +19,9 @@ data:
   INVITE_FROM_EMAIL: __REQUIRED_VERIFIED_SENDER_EMAIL__
   PUBLIC_APP_URL: https://__REQUIRED_DOMAIN__
   FEATURE_ADVANCED_SECURITY: "false"
+  # Limited, authenticated, read-only app support: reviewed help text and own-order status only.
+  FEATURE_AGENT_PLATFORM: "true"
+  FEATURE_RAG_ANSWERS: "true"
   ADVANCED_SECURITY_REQUIRE_MFA: "false"
   ADVANCED_SECURITY_MFA_ROLES: owner,staff
   ALLOW_SYNTHETIC_DATA: "false"

@@ -32,7 +32,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.auth import AuthenticatedUser, get_current_user, get_identity_platform_app, get_optional_verified_user, get_verified_user, require_customer, require_owner, require_platform_admin
+from app.auth import AuthenticatedUser, get_current_user, get_customer_activation_user, get_identity_platform_app, get_optional_verified_user, get_verified_user, require_customer, require_owner, require_platform_admin
 from app.database import get_customer_db, get_db, get_platform_admin_db, get_tenant_db
 from app.AI.Agentic.insights_agent import build_insights
 from app.claude_ai import (
@@ -113,6 +113,7 @@ from app.medicine_images import (
 )
 from app.agent_platform import (
     AgentPlatformError,
+    IMPLEMENTED_MCP_TOOLS,
     MCP_SERVERS,
     TOOLS,
     consume_action_limit,
@@ -140,6 +141,7 @@ from app.medicine_safety import (
     safety_policy_from_environment,
 )
 from app.security import MutationRateLimitMiddleware
+from app.rag_support import retrieve_support_documents
 from app.vertex_ai import (
     VertexAIError,
     match_catalog_ids,
@@ -147,6 +149,11 @@ from app.vertex_ai import (
 )
 
 APP_ENV = os.environ.get("APP_ENV", "production").lower()
+VERIFIED_PUBLIC_STORE_IDS = frozenset(
+    value.strip()
+    for value in os.environ.get("VERIFIED_PUBLIC_STORE_IDS", "").split(",")
+    if value.strip()
+)
 ALLOWED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get("ALLOWED_ORIGINS", "").split(",")
@@ -172,6 +179,15 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 app.add_middleware(MutationRateLimitMiddleware)
+
+
+def _public_storefront_is_available(store: Store | None) -> bool:
+    """Hide production storefronts until an operator independently verifies them."""
+    if store is None or not store.public_storefront_enabled:
+        return False
+    if APP_ENV != "production":
+        return True
+    return store.id in VERIFIED_PUBLIC_STORE_IDS
 
 
 @app.middleware("http")
@@ -252,6 +268,9 @@ class MedicineInput(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     generic: str = Field(default="", max_length=160)
     brand: str = Field(default="", max_length=120)
+    strength: str | None = Field(default=None, max_length=80)
+    dosage_form: str | None = Field(default=None, max_length=80)
+    route: str | None = Field(default=None, max_length=80)
     company: str = Field(default="", max_length=160)
     category: str = Field(default="Other", max_length=80)
     stock: int = Field(default=0, ge=0, le=1_000_000)
@@ -899,11 +918,12 @@ class CustomerConsentInput(BaseModel):
 class NearbyCatalogSearchInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     query: str = Field(default="", max_length=100)
+    category: str = Field(default="", max_length=80)
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
     ai_assist: bool = False
 
-    @field_validator("query")
+    @field_validator("query", "category")
     @classmethod
     def strip_nearby_query(cls, value: str) -> str:
         return value.strip()
@@ -914,12 +934,33 @@ class PublicCatalogSearchInput(BaseModel):
     query: str = Field(default="", max_length=100)
     region: str = Field(default="", max_length=120)
     postal_code: str = Field(default="", max_length=6)
+    category: str = Field(default="", max_length=80)
     ai_assist: bool = False
 
-    @field_validator("query", "region", "postal_code", mode="before")
+    @field_validator("query", "region", "postal_code", "category", mode="before")
     @classmethod
     def strip_search_fields(cls, value: Any) -> Any:
         return value.strip() if isinstance(value, str) else value
+
+
+class PublicCatalogCategoriesInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    region: str = Field(default="", max_length=120)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+
+    @field_validator("region", mode="before")
+    @classmethod
+    def strip_region(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def require_search_location(self) -> "PublicCatalogCategoriesInput":
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Choose a complete map location.")
+        if self.latitude is None and len(self.region) < 2:
+            raise ValueError("Choose a city, locality, or nearby map location first.")
+        return self
 
 
 class PublicMedicineSuggestionsInput(BaseModel):
@@ -1052,6 +1093,9 @@ def _jsonable_medicine(row: Medicine, *, include_sales: bool = True) -> dict[str
         "name": row.name,
         "generic": row.generic,
         "brand": row.brand,
+        "strength": row.strength,
+        "dosage_form": row.dosage_form,
+        "route": row.route,
         "company": row.company,
         "category": row.category,
         "stock": row.stock,
@@ -1795,11 +1839,11 @@ def get_customer_audit_events(
 
 @app.post("/api/customer/activate")
 def activate_customer_account(
-    user: Annotated[AuthenticatedUser, Depends(get_verified_user)],
+    user: Annotated[AuthenticatedUser, Depends(get_customer_activation_user)],
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     require_staging_synthetic_identity(user)
-    if user.role != "owner":
+    if user.role != "unassigned":
         raise HTTPException(status_code=409, detail="This account already has a role assignment.")
     actor_uid = user.actor_uid or user.uid
     db.execute(
@@ -1810,12 +1854,12 @@ def activate_customer_account(
         raise HTTPException(status_code=409, detail="A store-owner account cannot be converted to a customer account.")
     firebase_user = firebase_admin_auth.get_user(actor_uid, app=get_identity_platform_app())
     claims = dict(firebase_user.custom_claims or {})
-    if claims.get("store_role") not in (None, "owner"):
+    if claims.get("store_role") is not None:
         raise HTTPException(status_code=409, detail="This account already has a role assignment.")
     claims["store_role"] = "customer"
     claims.pop("store_owner_id", None)
     firebase_admin_auth.set_custom_user_claims(actor_uid, claims, app=get_identity_platform_app())
-    return {"status": "activated", "message": "Customer account enabled. Sign in again to continue."}
+    return {"status": "activated", "message": "Customer account enabled."}
 
 
 @app.get("/api/storefront/settings")
@@ -1826,7 +1870,7 @@ def get_storefront_settings(
     store = _ensure_store(db, user)
     db.commit()
     return {
-        "enabled": store.public_storefront_enabled,
+        "enabled": _public_storefront_is_available(store),
         "store_name": store.store_name,
         "store_address": store.store_address or "",
         "region": store.region or "",
@@ -1849,6 +1893,7 @@ def search_public_catalog(
         query=body.query,
         region=body.region,
         postal_code=body.postal_code,
+        category=body.category,
         ai_assist=body.ai_assist,
         db=db,
         user=user,
@@ -1882,10 +1927,44 @@ def suggest_public_medicines(
     return _rank_public_medicine_suggestions(body.query, medicines)
 
 
+@app.post("/api/public/catalog/categories")
+def get_public_catalog_categories(
+    body: PublicCatalogCategoriesInput,
+    db: Session = Depends(get_db),
+) -> list[str]:
+    stores = _public_stores_for_search(
+        db=db,
+        region=body.region,
+        postal_code="",
+        latitude=body.latitude,
+        longitude=body.longitude,
+    )
+    if not stores:
+        return []
+
+    categories = db.scalars(
+        select(Medicine.category)
+        .where(
+            Medicine.owner_id.in_([store.id for store in stores]),
+            Medicine.public_listed.is_(True),
+        )
+        .distinct()
+    ).all()
+    normalized_categories = sorted(
+        {category.strip() for category in categories if category and category.strip()},
+        key=lambda category: (category.casefold(), category),
+    )
+    unique_categories: dict[str, str] = {}
+    for category in normalized_categories:
+        unique_categories.setdefault(category.casefold(), category)
+    return list(unique_categories.values())
+
+
 def get_public_catalog(
     query: str = "",
     region: str = "",
     postal_code: str = "",
+    category: str = "",
     ai_assist: bool = False,
     db: Session = Depends(get_db),
     user: AuthenticatedUser | None = Depends(get_optional_verified_user),
@@ -1894,6 +1973,7 @@ def get_public_catalog(
         query=query,
         region=region,
         postal_code=postal_code,
+        category=category,
         ai_assist=ai_assist,
         db=db,
         user=user,
@@ -1910,6 +1990,7 @@ def get_nearby_public_catalog(
         query=body.query,
         region="",
         postal_code="",
+        category=body.category,
         ai_assist=body.ai_assist,
         db=db,
         user=user,
@@ -1939,6 +2020,10 @@ def _public_stores_for_search(
     longitude: float | None,
 ) -> list[Store]:
     stores_query = select(Store).where(Store.public_storefront_enabled.is_(True))
+    if APP_ENV == "production":
+        if not VERIFIED_PUBLIC_STORE_IDS:
+            return []
+        stores_query = stores_query.where(Store.id.in_(VERIFIED_PUBLIC_STORE_IDS))
     nearby = latitude is not None and longitude is not None
     if nearby:
         latitude_radians = func.radians(latitude)
@@ -1957,7 +2042,7 @@ def _public_stores_for_search(
             Store.longitude.is_not(None),
             distance <= 25,
         ).order_by(distance, Store.store_name)
-        stores = db.scalars(stores_query.limit(100)).all()
+        stores = db.scalars(stores_query).all()
         stores = [
             store
             for store in stores
@@ -1987,7 +2072,7 @@ def _public_stores_for_search(
         stores_query = stores_query.where(func.lower(Store.region) == region.casefold())
     if postal_code:
         stores_query = stores_query.where(Store.postal_code == postal_code)
-    return db.scalars(stores_query.order_by(Store.store_name).limit(100)).all()
+    return db.scalars(stores_query.order_by(Store.store_name)).all()
 
 
 def _normalize_medicine_match(value: str) -> str:
@@ -2083,6 +2168,7 @@ def _search_public_catalog(
     query: str,
     region: str,
     postal_code: str,
+    category: str,
     ai_assist: bool,
     db: Session,
     user: AuthenticatedUser | None,
@@ -2092,6 +2178,7 @@ def _search_public_catalog(
     nearby = latitude is not None and longitude is not None
     normalized_region = region.strip()
     normalized_postal_code = postal_code.strip()
+    normalized_category = category.strip()
     if normalized_region and len(normalized_region) < 2:
         raise HTTPException(status_code=422, detail="Enter a city, locality, or region name.")
     if normalized_postal_code and not re.fullmatch(r"[1-9][0-9]{5}", normalized_postal_code):
@@ -2118,6 +2205,10 @@ def _search_public_catalog(
         Medicine.owner_id.in_(store_ids),
         Medicine.public_listed.is_(True),
     )
+    if normalized_category:
+        medicines_query = medicines_query.where(
+            func.lower(Medicine.category) == normalized_category.casefold()
+        )
     if search:
         pattern = f"%{search}%"
         medicines_query = medicines_query.where(
@@ -2128,19 +2219,21 @@ def _search_public_catalog(
         )
     medicines = (
         db.scalars(medicines_query.order_by(Medicine.name).limit(1000)).all()
-        if search
+        if search or normalized_category
         else []
     )
     ai_matched_ids: set[int] = set()
     if search and ai_assist and not medicines and not _is_medical_advice_request(search):
-        candidate_medicines = db.scalars(
-            select(Medicine)
-            .where(
-                Medicine.owner_id.in_(store_ids),
-                Medicine.public_listed.is_(True),
+        candidate_query = select(Medicine).where(
+            Medicine.owner_id.in_(store_ids),
+            Medicine.public_listed.is_(True),
+        )
+        if normalized_category:
+            candidate_query = candidate_query.where(
+                func.lower(Medicine.category) == normalized_category.casefold()
             )
-            .order_by(Medicine.name)
-            .limit(251)
+        candidate_medicines = db.scalars(
+            candidate_query.order_by(Medicine.name).limit(251)
         ).all()
         if len(candidate_medicines) > 250:
             raise HTTPException(
@@ -2244,6 +2337,14 @@ def update_storefront_settings(
     db: Session = Depends(get_tenant_db),
 ) -> dict[str, Any]:
     store = _ensure_store(db, user)
+    if body.enabled and APP_ENV == "production" and store.id not in VERIFIED_PUBLIC_STORE_IDS:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Public listing is disabled until the platform independently verifies "
+                "this pharmacy and its responsible pharmacist. Contact the marketplace operator."
+            ),
+        )
     store.public_storefront_enabled = body.enabled
     store.store_name = body.store_name
     store.store_address = body.store_address
@@ -2257,7 +2358,7 @@ def update_storefront_settings(
     _audit(db, user.uid, user.actor_uid or user.uid, "storefront.settings.updated")
     db.commit()
     return {
-        "enabled": store.public_storefront_enabled,
+        "enabled": _public_storefront_is_available(store),
         "store_name": store.store_name,
         "store_address": store.store_address or "",
         "region": store.region or "",
@@ -2581,7 +2682,7 @@ def create_public_order(
 ) -> dict[str, Any]:
     require_staging_synthetic_identity(user)
     store = db.get(Store, body.store_id)
-    if store is None or not store.public_storefront_enabled:
+    if not _public_storefront_is_available(store):
         raise HTTPException(status_code=404, detail="This store is not accepting online requests.")
     if (
         (store.region or "").casefold() != body.region.casefold()
@@ -2734,7 +2835,7 @@ def create_sourcing_request(
     db: Session = Depends(get_customer_db),
 ) -> dict[str, Any]:
     store = db.get(Store, body.store_id)
-    if store is None or not store.public_storefront_enabled:
+    if not _public_storefront_is_available(store):
         raise HTTPException(status_code=404, detail="This store is not accepting online requests.")
     if (
         (store.region or "").casefold() != body.region.casefold()
@@ -2926,7 +3027,7 @@ def scan_prescription(
             detail="Explicit prescription-scan consent is required before upload.",
         )
     store = db.get(Store, body.store_id)
-    if store is None or not store.public_storefront_enabled:
+    if not _public_storefront_is_available(store):
         raise HTTPException(status_code=404, detail="This pharmacy is not available.")
     match = re.fullmatch(
         r"data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})",
@@ -3735,7 +3836,7 @@ def check_medicine_interactions(
     if consent is None or not consent.consented:
         raise HTTPException(status_code=403, detail="Explicit interaction-check consent is required.")
     store = db.get(Store, body.store_id)
-    if store is None or not store.public_storefront_enabled:
+    if not _public_storefront_is_available(store):
         raise HTTPException(status_code=404, detail="This pharmacy is not available.")
     unique_ids = set(body.medicine_ids)
     if len(unique_ids) != len(body.medicine_ids):
@@ -3892,46 +3993,85 @@ def start_agent_run(
     db: Session = Depends(get_customer_db),
 ) -> dict[str, Any]:
     require_feature("agent_platform")
-    if is_emergency_query(body.message):
+    message = body.message.strip()
+    if is_emergency_query(message):
         return {
             "route": "handoff",
             "confidence": 1.0,
             "status": "awaiting_human",
             "reply": "Call emergency services now",
             "trace_id": None,
+            "specialists": ["intent_router", "emergency_safety"],
+            "actions_taken": [],
         }
     consume_action_limit(user.uid, body.session_id)
-    route = route_request(body.message)
+    route = route_request(message)
     trace_id, span_id = new_trace()
+    subject_uid = user.actor_uid or user.uid
+    specialists = ["intent_router", "safety_gate"]
+    sources: list[dict[str, Any]] = []
+    order_summary: dict[str, Any] | None = None
+    if _is_medical_advice_request(message) or route.route in {"clinical_safety", "pharmacist", "handoff"}:
+        route.route = "handoff"
+        route.confidence = max(route.confidence, 0.9)
+        specialists.append("human_pharmacist_handoff")
+        reply = "I can’t provide medical guidance. Contact a licensed pharmacist or clinician. If this may be an emergency, call local emergency services now."
+    elif route.route in {"orders", "delivery"}:
+        specialists.append("customer_scoped_order_status")
+        order = db.scalar(
+            select(OnlineOrder)
+            .where(OnlineOrder.customer_uid == subject_uid)
+            .order_by(OnlineOrder.created_at.desc())
+            .limit(1)
+        )
+        if order is None:
+            reply = "I couldn’t find a request on this account. Open My requests or contact the pharmacy that received it."
+        else:
+            order_summary = {
+                "order_id": order.id,
+                "status": order.status,
+                "store_name": order.store_name,
+                "updated_at": order.updated_at.isoformat(),
+                "pharmacist_review_required": order.requires_pharmacist_review,
+                "bill_available": bool(order.bill),
+                "delivery_tracking_available": False,
+            }
+            reply = (
+                f"Your latest pharmacy request is {order.status} at {order.store_name or 'the selected pharmacy'}. "
+                "This app does not have live courier tracking or change the request."
+            )
+    elif route.route == "inventory":
+        specialists.append("public_catalog_tool")
+        reply = "I can search listed products and availability. Confirm current stock and strength with the pharmacy; I won’t recommend or choose a substitute."
+    else:
+        specialists.append("app_help_retrieval")
+        retrieved = retrieve_support_documents(message, limit=2)
+        sources = [
+            {key: document[key] for key in ("source_id", "source", "section", "date", "version", "text", "score")}
+            for document in retrieved
+        ]
+        if sources:
+            reply = "App help: " + " ".join(source["text"] for source in sources)
+        else:
+            route.route = "handoff"
+            route.confidence = min(route.confidence, 0.4)
+            specialists.append("human_support_handoff")
+            reply = "I couldn’t find a reliable answer. Contact customer support or the selected pharmacy."
     run = AgentRun(
-        subject_uid=user.actor_uid or user.uid,
+        subject_uid=subject_uid,
         session_id=body.session_id,
         agent_name="orchestrator",
         status="awaiting_human" if route.route == "handoff" or route.confidence < 0.6 else "completed",
         route=route.route,
         trace_id=trace_id,
         span_id=span_id,
-        model_name="claude-haiku-5-5",
+        model_name="deterministic-support-coordinator-v1",
         completed_at=datetime.now(timezone.utc)
         if route.route != "handoff" and route.confidence >= 0.6
         else None,
     )
     db.add(run)
     db.flush()
-    if route.route == "handoff" or route.confidence < 0.6:
-        reply = "I could not resolve this safely. I am stopping and handing you to a pharmacist."
-    elif route.route == "inventory":
-        reply = "I can check catalog availability and alternatives. A substitute requires pharmacist approval."
-    elif route.route == "orders":
-        reply = "I can review order status or prepare an editable plan. No order is changed until approved."
-    elif route.route == "delivery":
-        reply = "I can retrieve delivery status or prepare a slot-change request."
-    elif route.route == "payments":
-        reply = "I can estimate totals or explain policy, but payment actions require approval."
-    elif route.route == "clinical_safety":
-        reply = "I can prepare a safety handoff. I cannot diagnose or give dosage advice."
-    else:
-        reply = "I can help with catalog or store support. If confidence is low, I stop and hand off."
     db.commit()
     return {
         "run_id": run.id,
@@ -3940,6 +4080,11 @@ def start_agent_run(
         "status": run.status,
         "reply": reply,
         "trace_id": trace_id,
+        "specialists": specialists,
+        "sources": sources,
+        "order": order_summary,
+        "actions_taken": ["read_customer_order_status"] if order_summary else [],
+        "processing": "deterministic_coordinator_no_external_model",
     }
 
 
@@ -3953,7 +4098,12 @@ def list_agent_mcp_tools(
             {
                 "name": server,
                 "tools": [
-                    {"name": name, "tier": spec["tier"], "description": spec["description"]}
+                    {
+                        "name": name,
+                        "tier": spec["tier"],
+                        "description": spec["description"],
+                        "available": (server, name) in IMPLEMENTED_MCP_TOOLS,
+                    }
                     for name, spec in TOOLS[server].items()
                 ],
             }
@@ -3975,6 +4125,11 @@ def call_agent_mcp_tool(
     tool = TOOLS[server].get(body.tool)
     if tool is None:
         raise HTTPException(status_code=404, detail="Unknown MCP tool.")
+    if (server, body.tool) not in IMPLEMENTED_MCP_TOOLS:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail="This tool is registered for planning but has no live provider integration yet.",
+        )
     subject_uid = user.actor_uid or user.uid
     consume_action_limit(subject_uid, body.arguments.get("session_id", "default"))
     tier = tool["tier"]
@@ -3990,16 +4145,28 @@ def call_agent_mcp_tool(
                 status_code=409,
                 detail="This reversible tool call requires customer approval.",
             )
-    if server == "catalog_inventory" and body.tool in {"search", "alternatives"}:
+    if server == "catalog_inventory" and body.tool == "search":
         store_id = body.arguments.get("store_id")
         if not isinstance(store_id, str):
             raise HTTPException(status_code=422, detail="A store_id is required.")
-        medicines = db.scalars(
-            select(Medicine)
-            .where(Medicine.owner_id == store_id, Medicine.public_listed.is_(True))
-            .order_by(Medicine.name)
-            .limit(100)
-        ).all()
+        query = body.arguments.get("query", "")
+        if not isinstance(query, str) or len(query) > 160:
+            raise HTTPException(status_code=422, detail="A search query up to 160 characters is required.")
+        store = db.get(Store, store_id)
+        if not _public_storefront_is_available(store):
+            raise HTTPException(status_code=404, detail="This pharmacy is not available.")
+        medicines_query = select(Medicine).where(
+            Medicine.owner_id == store_id,
+            Medicine.public_listed.is_(True),
+        )
+        if query.strip():
+            pattern = f"%{query.strip()}%"
+            medicines_query = medicines_query.where(
+                Medicine.name.ilike(pattern)
+                | Medicine.generic.ilike(pattern)
+                | Medicine.brand.ilike(pattern)
+            )
+        medicines = db.scalars(medicines_query.order_by(Medicine.name).limit(100)).all()
         output = {
             "products": [
                 {"id": medicine.id, "name": medicine.name, "price": str(medicine.price), "stock": medicine.stock}
@@ -4007,29 +4174,30 @@ def call_agent_mcp_tool(
             ],
             "source": "catalog_inventory",
         }
-    elif server == "patient_profile" and body.tool == "get_consent_scoped_profile":
-        profile_id = body.arguments.get("family_profile_id")
-        if not isinstance(profile_id, int):
-            raise HTTPException(status_code=422, detail="A family_profile_id is required.")
-        profile = db.scalar(
-            select(FamilyProfile).where(
-                FamilyProfile.id == profile_id,
-                FamilyProfile.subject_uid == subject_uid,
+    elif server == "orders" and body.tool == "get_status":
+        order_id = body.arguments.get("order_id")
+        if not isinstance(order_id, int) or isinstance(order_id, bool) or order_id < 1:
+            raise HTTPException(status_code=422, detail="A valid order_id is required.")
+        order = db.scalar(
+            select(OnlineOrder).where(
+                OnlineOrder.id == order_id,
+                OnlineOrder.customer_uid == subject_uid,
             )
         )
-        if profile is None:
-            raise HTTPException(status_code=404, detail="Profile not found or consent scope unavailable.")
+        if order is None:
+            raise HTTPException(status_code=404, detail="Order not found.")
         output = {
-            "name": profile.name,
-            "allergies": profile.allergies,
-            "conditions": profile.conditions,
-            "current_medicines": profile.current_medicines,
+            "order_id": order.id,
+            "store_name": order.store_name,
+            "status": order.status,
+            "created_at": order.created_at.isoformat() if order.created_at else None,
+            "updated_at": order.updated_at.isoformat() if order.updated_at else None,
+            "pharmacist_review_required": order.requires_pharmacist_review,
+            "bill_available": order.bill is not None,
+            "payment_or_delivery_scheduled": False,
         }
     else:
-        output = {
-            "status": "tool_ready",
-            "message": "This MCP tool is registered but provider integration has not been enabled.",
-        }
+        raise HTTPException(status_code=501, detail="This MCP tool is not available.")
     trace_id, _ = new_trace()
     db.add(
         AgentToolAudit(
@@ -4161,6 +4329,9 @@ def run_availability_agent(
     db: Session = Depends(get_customer_db),
 ) -> dict[str, Any]:
     require_feature("availability_agent")
+    store = db.get(Store, body.store_id)
+    if not _public_storefront_is_available(store):
+        raise HTTPException(status_code=404, detail="This pharmacy is not available.")
     source = db.scalar(
         select(Medicine).where(
             Medicine.owner_id == body.store_id,
@@ -4170,36 +4341,12 @@ def run_availability_agent(
     )
     if source is None:
         raise HTTPException(status_code=404, detail="The medicine is not currently listed.")
-    alternatives = db.scalars(
-        select(Medicine)
-        .where(
-            Medicine.owner_id == body.store_id,
-            Medicine.public_listed.is_(True),
-            Medicine.id != source.id,
-            func.lower(Medicine.generic) == func.lower(source.generic),
-            Medicine.stock > 0,
-        )
-        .order_by(Medicine.price.asc())
-        .limit(5)
-    ).all()
-    best = alternatives[0] if alternatives else None
     return {
-        "status": ["Done: checked this store", "Done: checked catalog alternatives", "Next: pharmacy substitute approval"],
-        "best_option": (
-            {
-                "id": best.id,
-                "name": best.name,
-                "price": str(best.price),
-                "ready_today": best.stock > 0,
-                "why": "Same recorded generic and strength, sorted by catalog price.",
-            }
-            if best is not None
-            else None
-        ),
-        "alternatives": [
-            {"id": item.id, "name": item.name, "price": str(item.price), "stock": item.stock}
-            for item in alternatives
-        ],
+        "status": ["Done: checked listed product", "Substitute match not available"],
+        "best_option": None,
+        "alternatives": [],
+        "message": "This catalog does not store verified strength, dosage form and route for safe substitute matching. Ask a pharmacist.",
+        "substitute_matching_available": False,
         "back_in_stock_alert": source.stock == 0,
         "pharmacist_required": True,
     }
@@ -4212,40 +4359,93 @@ def answer_with_sources(
     db: Session = Depends(get_customer_db),
 ) -> dict[str, Any]:
     require_feature("rag_answers")
-    terms = [term.casefold() for term in re.findall(r"[a-zA-Z]{3,}", body.query)]
-    chunks = db.scalars(select(RagChunk).order_by(RagChunk.created_at.desc()).limit(500)).all()
-    scored = []
-    for chunk in chunks:
-        text = chunk.chunk_text.casefold()
-        lexical = sum(text.count(term) for term in terms)
-        if lexical:
-            scored.append((lexical, chunk))
-    scored.sort(key=lambda item: item[0], reverse=True)
-    weak = len(scored) == 0 or scored[0][0] < 1
-    if weak:
+    trace_id, _ = new_trace()
+    if is_emergency_query(body.query):
         return {
-            "answer": "I could not find a trusted source.",
+            "answer": "This may be an emergency. Call your local emergency service now. Do not wait for an app reply.",
             "sources": [],
             "handoff": True,
+            "handoff_reason": "emergency",
+            "trace_id": trace_id,
         }
-    sources = []
-    citations = []
-    for score, chunk in scored[:5]:
-        source = db.get(RagSource, chunk.source_id)
-        if source is None or not source.verified:
-            continue
-        sources.append({
-            "source": source.title,
-            "section": chunk.section,
-            "date": source.source_date,
-            "version": source.version,
-            "text": chunk.chunk_text,
-        })
-        citations.append({"source_id": source.id, "chunk_id": chunk.id, "score": score})
-    if not sources:
-        return {"answer": "I could not find a trusted source.", "sources": [], "handoff": True}
-    answer = "Trusted sources indicate: " + " ".join(source["text"][:280] for source in sources[:2])
-    return {"answer": answer, "sources": sources, "citations": citations, "handoff": False}
+    if _is_medical_advice_request(body.query):
+        return {
+            "answer": "I can help with app use, pharmacy availability, and request status, but I cannot answer health or medicine questions. Ask the pharmacy to connect you with a licensed pharmacist, or contact a clinician.",
+            "sources": [],
+            "handoff": True,
+            "handoff_reason": "clinical_question",
+            "trace_id": trace_id,
+        }
+
+    additional_documents: list[dict[str, Any]] = []
+    curated_sources = db.scalars(
+        select(RagSource).where(
+            RagSource.owner_id.is_(None),
+            RagSource.verified.is_(True),
+        )
+    ).all()
+    source_by_id = {source.id: source for source in curated_sources}
+    if source_by_id:
+        chunks = db.scalars(
+            select(RagChunk)
+            .where(RagChunk.source_id.in_(source_by_id))
+            .order_by(RagChunk.created_at.desc())
+            .limit(500)
+        ).all()
+        for chunk in chunks:
+            source = source_by_id.get(chunk.source_id)
+            if source is None:
+                continue
+            additional_documents.append({
+                "source_id": source.id,
+                "source": source.title,
+                "section": chunk.section,
+                "date": source.source_date,
+                "version": source.version,
+                "text": chunk.chunk_text,
+            })
+
+    ranked_sources = retrieve_support_documents(
+        body.query,
+        additional_documents=additional_documents,
+    )
+    if not ranked_sources:
+        return {
+            "answer": "I could not find a reliable app-help answer for that question. Contact the selected pharmacy or customer support, and do not rely on this assistant for medical advice.",
+            "sources": [],
+            "citations": [],
+            "handoff": True,
+            "handoff_reason": "no_reliable_match",
+            "trace_id": trace_id,
+        }
+
+    sources = [
+        {
+            key: document[key]
+            for key in ("source_id", "source", "section", "date", "version", "text", "score")
+        }
+        for document in ranked_sources
+    ]
+    answer = "Most relevant app-help guidance: " + " ".join(
+        source["text"] for source in sources[:2]
+    )
+    citations = [
+        {
+            "source_id": source["source_id"],
+            "section": source["section"],
+            "version": source["version"],
+            "score": source["score"],
+        }
+        for source in sources
+    ]
+    return {
+        "answer": answer,
+        "sources": sources,
+        "citations": citations,
+        "handoff": False,
+        "trace_id": trace_id,
+        "processing": "on_server_retrieval_only",
+    }
 
 
 @app.post("/api/rag/feedback")
@@ -4381,6 +4581,9 @@ def find_cheaper_alternatives(
     db: Session = Depends(get_customer_db),
 ) -> dict[str, Any]:
     require_feature("alternatives")
+    store = db.get(Store, body.store_id)
+    if not _public_storefront_is_available(store):
+        raise HTTPException(status_code=404, detail="This pharmacy is not available.")
     source = db.scalar(
         select(Medicine).where(
             Medicine.owner_id == body.store_id,
@@ -4390,30 +4593,11 @@ def find_cheaper_alternatives(
     )
     if source is None:
         raise HTTPException(status_code=404, detail="The selected medicine is no longer listed.")
-    alternatives = db.scalars(
-        select(Medicine)
-        .where(
-            Medicine.owner_id == body.store_id,
-            Medicine.public_listed.is_(True),
-            Medicine.id != source.id,
-            func.lower(Medicine.generic) == func.lower(source.generic),
-        )
-        .order_by(Medicine.price.asc())
-        .limit(20)
-    ).all()
     return {
         "source": {"id": source.id, "name": source.name, "price": str(source.price)},
-        "alternatives": [
-            {
-                "id": medicine.id,
-                "name": medicine.name,
-                "price": str(medicine.price),
-                "stock": medicine.stock,
-            }
-            for medicine in alternatives
-            if medicine.generic and source.generic
-        ],
-        "why": "Matched only by recorded generic ingredient and sorted by catalog price.",
+        "alternatives": [],
+        "why": "The catalog does not have verified strength, dosage form and route fields for safe comparison.",
+        "substitute_matching_available": False,
         "notice": "Never switch a prescribed brand without asking your doctor or pharmacist.",
     }
 
@@ -5124,7 +5308,7 @@ def create_medication_reminder(
     if consent is None or not consent.consented:
         raise HTTPException(status_code=403, detail="Explicit reminder consent is required.")
     store = db.get(Store, body.store_id)
-    if store is None or not store.public_storefront_enabled:
+    if not _public_storefront_is_available(store):
         raise HTTPException(status_code=404, detail="This pharmacy is not available.")
     medicine = db.scalar(
         select(Medicine).where(
@@ -5349,7 +5533,7 @@ def customer_ai_chat(
         )
 
     store = db.get(Store, body.store_id)
-    if store is None or not store.public_storefront_enabled:
+    if not _public_storefront_is_available(store):
         raise HTTPException(status_code=404, detail="This pharmacy is not available.")
 
     medicines = db.scalars(
@@ -5435,7 +5619,7 @@ def send_customer_chat(
     db: Session = Depends(get_customer_db),
 ) -> dict[str, Any]:
     store = db.get(Store, body.store_id)
-    if store is None or not store.public_storefront_enabled:
+    if not _public_storefront_is_available(store):
         raise HTTPException(status_code=404, detail="This store is not accepting messages.")
     customer_uid = user.actor_uid or user.uid
     thread_id = body.thread_id or str(uuid4())

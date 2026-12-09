@@ -121,7 +121,7 @@ export const workspaceUiMessageKeys = [
   'Continue as local development sales staff',
   'Continue as mock platform admin',
   'Continue as local development platform admin',
-  '© 2026 Venkateswara Medical Store',
+  '© 2026 MedVaidya',
   'Close',
   'Venkateswara Medical Store',
   'Refresh workspace data',
@@ -190,7 +190,7 @@ export const workspaceUiMessageKeys = [
   'Continue as local development sales staff',
   'Continue as mock platform admin',
   'Continue as local development platform admin',
-  '© 2026 Venkateswara Medical Store',
+  '© 2026 MedVaidya',
   'Add a medicine',
   'Close',
   'Medicine name',
@@ -642,7 +642,7 @@ const uniqueSourceKeys = [...new Set(workspaceUiMessageKeys)]
 export const workspaceUiUniqueSourceKeyCount = uniqueSourceKeys.length
 export const preservedEnglishKeys = [
   'Venkateswara Medical Store',
-  '© 2026 Venkateswara Medical Store',
+  '© 2026 MedVaidya',
 ]
 const preservedEnglishValues = new Set(preservedEnglishKeys)
 

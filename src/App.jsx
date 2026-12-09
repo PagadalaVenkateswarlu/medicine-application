@@ -11,9 +11,9 @@ import PageGuideDialog from './PageGuide'
 import { StoreFeatureAvailability } from './FeatureAvailability'
 import ProviderMockWorkspace from './ProviderMockWorkspace'
 import PlatformAdmin from './PlatformAdmin'
-import PhoneVerification, { PhoneOtpSignIn } from './PhoneVerification'
 import { formatLocalizedDate, formatLocalizedDateTime, translateTemplate, useLocalization } from './lib/localization'
-import LanguageSelector, { QuickLanguageStrip } from './LanguageSelector'
+import LanguageSelector from './LanguageSelector'
+import MedVBrand from './MedVBrand'
 import ReadAloudButton from './ReadAloudButton'
 import { StorefrontAdmin, StorefrontChatInbox, StorefrontProfile } from './Storefront'
 import VoiceInputButton from './VoiceInputButton'
@@ -67,7 +67,7 @@ const staffPermissionChoices = [
   { key: 'sales', label: 'Sales entry', description: 'Current non-prescription sales' },
 ]
 const defaultStaffPermissions = staffPermissionChoices.map(({ key }) => key)
-const refreshIntervalMs = 5 * 60 * 1000
+const refreshIntervalMs = 60 * 1000
 
 function FilterSelect({ label, value, options, onChange, className = '', suggestion = null }) {
   const { t } = useLocalization()
@@ -280,10 +280,7 @@ function Icon({ name, size = 18 }) {
 }
 
 function Brand({ compact = false }) {
-  return <div className={`brand ${compact ? 'brand-compact' : ''}`}>
-    <div className="brand-mark"><span>V</span><i>+</i></div>
-    {!compact && <div className="brand-copy"><strong>VENKATESWARA</strong><span>MEDICAL STORE</span></div>}
-  </div>
+  return <MedVBrand className="brand" compact={compact} />
 }
 
 function TeamAccess() {
@@ -459,7 +456,6 @@ function App() {
   tRef.current = t
   const notificationsRef = useRef([])
   const notificationWriteQueue = useRef(Promise.resolve())
-  const workspaceRefreshRef = useRef(null)
   const allowUnverifiedSession = useRef(false)
   const verificationPendingRef = useRef(false)
   const authActionInProgress = useRef(false)
@@ -468,8 +464,6 @@ function App() {
   const [authRole, setAuthRole] = useState('owner')
   const [staffPermissions, setStaffPermissions] = useState([])
   const [authUser, setAuthUser] = useState(null)
-  const [phoneVerificationOpen, setPhoneVerificationOpen] = useState(false)
-  const [phoneOtpOpen, setPhoneOtpOpen] = useState(false)
   const [authReady, setAuthReady] = useState(() => !identityPlatformAuth)
   const [authMode, setAuthMode] = useState('sign-in')
   const [authBusy, setAuthBusy] = useState(false)
@@ -489,6 +483,10 @@ function App() {
   const [storeName, setStoreName] = useState('')
   const [theme, setTheme] = useState(() => localStorage.getItem('vm-theme') || 'light')
   const [palette, setPalette] = useState(() => localStorage.getItem('vm-palette') || 'sage')
+  const [idleLockMinutes, setIdleLockMinutes] = useState(() => {
+    const saved = Number(localStorage.getItem('vm-idle-lock-minutes'))
+    return [1, 2, 5, 10].includes(saved) ? saved : 5
+  })
   const [active, setActive] = useState('Overview')
   const [medicines, setMedicines] = useState([])
   const [query, setQuery] = useState('')
@@ -510,7 +508,7 @@ function App() {
   const [selectedSupplier, setSelectedSupplier] = useState('')
   const [calendarOffset, setCalendarOffset] = useState(0)
   const [notice, setNotice] = useState('')
-  const [form, setForm] = useState({ name: '', brand: '', company: '', category: 'Pain relief', stock: '', price: '', publicListed: false, prescriptionRequired: false })
+  const [form, setForm] = useState({ name: '', brand: '', strength: '', dosage_form: '', route: '', company: '', category: 'Pain relief', stock: '', price: '', publicListed: false, prescriptionRequired: false })
   const [savedNotes, setSavedNotes] = useState([])
 
   useEffect(() => {
@@ -592,7 +590,6 @@ function App() {
         setSignedIn(true)
         setWorkspaceLoading(!isPlatformAdmin)
         if (isPlatformAdmin) {
-          workspaceRefreshRef.current = null
           setMedicines([])
           setSales([])
           setPurchases([])
@@ -631,6 +628,24 @@ function App() {
         return
       }
 
+      const tokenResult = await getIdTokenResult(user)
+      const signInProvider = tokenResult.claims.firebase?.sign_in_provider
+      if (
+        signInProvider === 'phone'
+        && user.phoneNumber
+        && (tokenResult.claims.store_role == null || tokenResult.claims.store_role === 'customer')
+      ) {
+        window.location.replace('/shop')
+        return
+      }
+      if (signInProvider !== 'password') {
+        setAuthUser(null)
+        setSignedIn(false)
+        setAuthError(tRef.current('Store and administrator access requires email and password sign-in.'))
+        if (!authActionPending) setAuthReady(true)
+        void identityPlatformSignOut(identityPlatformAuth).catch(() => {})
+        return
+      }
       if (!user.emailVerified) {
         setAuthUser(null)
         setSignedIn(false)
@@ -643,7 +658,6 @@ function App() {
       verificationPendingRef.current = false
       setVerificationPending(false)
       setAuthUser(user)
-      const tokenResult = await getIdTokenResult(user)
       if (tokenResult.claims.platform_admin === true) {
         setAuthRole('platform_admin')
         setStaffPermissions([])
@@ -651,7 +665,6 @@ function App() {
         setStoreName('Platform administration')
         setSignedIn(true)
         setWorkspaceLoading(false)
-        workspaceRefreshRef.current = null
         setMedicines([])
         setSales([])
         setPurchases([])
@@ -698,6 +711,11 @@ function App() {
       const mode = url.searchParams.get('mode')
       const code = url.searchParams.get('oobCode')
       if (!mode || !code) return
+      if (mode === 'signIn') {
+        setAuthMessage(tRef.current('Store sign-in uses your email address and password.'))
+        window.history.replaceState({}, document.title, url.pathname)
+        return
+      }
       try {
         if (mode === 'verifyEmail') {
           await applyActionCode(identityPlatformAuth, code)
@@ -715,8 +733,6 @@ function App() {
         setAuthError(tRef.current('This email action link is invalid or has expired. Request a new link and try again.'))
         setAuthMode('sign-in')
       } finally {
-        url.search = ''
-        url.hash = ''
         window.history.replaceState({}, document.title, url.pathname)
       }
     }
@@ -785,7 +801,6 @@ function App() {
       }
     }
 
-    workspaceRefreshRef.current = () => loadWorkspace(true)
     const refreshWhenActive = () => {
       if (document.visibilityState === 'visible') void loadWorkspace()
     }
@@ -798,9 +813,26 @@ function App() {
       window.clearInterval(timer)
       window.removeEventListener('focus', refreshWhenActive)
       document.removeEventListener('visibilitychange', refreshWhenActive)
-      workspaceRefreshRef.current = null
     }
   }, [signedIn, authUser, authRole])
+
+  useEffect(() => {
+    if (!signedIn) return undefined
+    let timer
+    const resetIdleTimer = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        void signOut(t('Session locked after inactivity. Sign in to continue.'))
+      }, idleLockMinutes * 60 * 1000)
+    }
+    const activityEvents = ['pointerdown', 'keydown', 'touchstart', 'scroll']
+    activityEvents.forEach((eventName) => window.addEventListener(eventName, resetIdleTimer, { passive: true }))
+    resetIdleTimer()
+    return () => {
+      window.clearTimeout(timer)
+      activityEvents.forEach((eventName) => window.removeEventListener(eventName, resetIdleTimer))
+    }
+  }, [signedIn, idleLockMinutes])
 
   useEffect(() => {
     if (authRole !== 'staff' || staffPermissions.length === 0) return
@@ -1118,16 +1150,6 @@ function App() {
     }
   }
 
-  async function resetMockData() {
-    if (!window.confirm(t('Reset all synthetic demo data saved on this device?'))) return
-    try {
-      await apiRequest('/api/demo/reset', { method: 'POST', body: {} })
-      window.location.reload()
-    } catch (error) {
-      setNotice(translateTemplate(t, 'Could not reset mock data: {message}', { message: error instanceof Error ? error.message : t('Unexpected error') }))
-    }
-  }
-
   function toggleTheme() {
     const next = theme === 'light' ? 'dark' : 'light'
     setTheme(next)
@@ -1275,6 +1297,9 @@ function App() {
       name: form.name.trim(),
       generic: form.name.trim(),
       brand: form.brand || '—',
+      strength: form.strength.trim() || null,
+      dosage_form: form.dosage_form.trim() || null,
+      route: form.route.trim() || null,
       company: form.company,
       category: form.category,
       stock: Number(form.stock) || 0,
@@ -1296,7 +1321,7 @@ function App() {
     }
     setMedicines([savedMedicine, ...medicines])
     setModal(false)
-    setForm({ name: '', brand: '', company: '', category: 'Pain relief', stock: '', price: '', publicListed: false, prescriptionRequired: false })
+    setForm({ name: '', brand: '', strength: '', dosage_form: '', route: '', company: '', category: 'Pain relief', stock: '', price: '', publicListed: false, prescriptionRequired: false })
     setNotice(translateTemplate(t, '{medicine} added to inventory', { medicine: item.name }))
     window.setTimeout(() => setNotice(''), 2800)
   }
@@ -1309,6 +1334,9 @@ function App() {
           name: medicine.name,
           generic: medicine.generic || '',
           brand: medicine.brand || '',
+          strength: medicine.strength || null,
+          dosage_form: medicine.dosage_form || null,
+          route: medicine.route || null,
           company: medicine.company || '',
           category: medicine.category || 'Other',
           stock: medicine.stock,
@@ -1353,6 +1381,9 @@ function App() {
           name: medicine.name,
           generic: medicine.generic || '',
           brand: medicine.brand || '',
+          strength: medicine.strength || null,
+          dosage_form: medicine.dosage_form || null,
+          route: medicine.route || null,
           company: medicine.company || '',
           category: medicine.category || 'Other',
           stock: medicine.stock,
@@ -1520,7 +1551,7 @@ function App() {
 
   if (!signedIn) return <main className={`auth-page ${theme === 'dark' ? 'dark-theme' : ''} palette-${palette}`}>
     <section className="auth-story">
-      <div className="auth-top"><Brand /><div className="auth-top-actions"><span className="secure-label"><span className="secure-dot" /> {t('YOUR STORE, IN GOOD HEALTH')}</span><LanguageSelector compact /><button className="icon-button theme-toggle" aria-label={t(theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode')} title={t(theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode')} onClick={toggleTheme}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} /></button></div></div>
+      <div className="auth-top"><Brand /></div>
       <div className="auth-message">
         <div className="eyebrow"><span className="eyebrow-line" /> {t('A BETTER WAY TO CARE')}</div>
         <h1>{t('Good health')}<br /><em>{t('starts here.')}</em></h1>
@@ -1539,33 +1570,19 @@ function App() {
       </div>
       <div className="auth-bottom"><span>{t('CAREFULLY RUN. THOUGHTFULLY STOCKED.')}</span><span>{t('EST. WITH CARE · HYDERABAD')}</span></div>
     </section>
+    <div className="auth-global-actions"><LanguageSelector compact /><div className="palette-wrap auth-palette-wrap" ref={paletteRef}><button className="icon-button" aria-label={t('Choose color palette')} aria-expanded={paletteOpen} title={t('Choose color palette')} onClick={() => setPaletteOpen(!paletteOpen)}><Icon name="palette" size={18} /></button>{paletteOpen && <div className="palette-menu"><strong>{t('Workspace colors')}</strong><span>{t('Choose an accent palette')}</span>{paletteOptions.map(([value, label, color]) => <button key={value} className={palette === value ? 'selected' : ''} onClick={() => choosePalette(value)}><i style={{ background: color }} />{t(label)}{palette === value && <Icon name="check" size={14} />}</button>)}</div>}</div><button className="icon-button theme-toggle" aria-label={t(theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode')} title={t(theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode')} onClick={toggleTheme}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} /></button></div>
     <section className="auth-panel">
       <div className="auth-form-wrap">
         <div className="mobile-brand"><Brand /></div>
-        <QuickLanguageStrip className="auth-quick-language" />
-        {!verificationPending && <div className="customer-entry-banner">
-          <div className="customer-entry-banner-head">
-            <div>
-              <span className="form-kicker">{t('FOR CUSTOMERS & PATIENTS')}</span>
-              <strong>{t('Looking for medicines near you?')}</strong>
-            </div>
-            <ReadAloudButton compact text={`${t('Looking for medicines near you?')} ${t('Browse nearby pharmacies, check listed medicines, and message a store in your language.')}`} />
+        {authMode !== 'sign-in' && <>
+          <span className="form-kicker">{t('WELCOME TO YOUR WORKSPACE')}</span>
+          <div className="auth-heading-row">
+            <h2>{t(authMode === 'sign-up' ? 'Create your store account' : authMode === 'recovery' ? 'Reset your password' : 'Choose a new password')}</h2>
           </div>
-          <p>{t('Browse nearby pharmacies, check listed medicines, and message a store in your language.')}</p>
-          <a className="primary-button customer-entry-cta" href="/shop"><Icon name="store" size={16} /> <span>{t('Find medicines & pharmacies')}</span> <Icon name="arrow" size={15} /></a>
-        </div>}
-        <span className="form-kicker">{t('WELCOME TO YOUR WORKSPACE')}</span>
-        <div className="auth-heading-row">
-          <h2>{t(authMode === 'sign-up' ? 'Create your store account' : authMode === 'recovery' ? 'Reset your password' : authMode === 'update-password' ? 'Choose a new password' : 'Store owner and staff sign in')}</h2>
-          <ReadAloudButton compact text={t(authMode === 'sign-up' ? 'Create a private workspace for your store.' : 'Sign in with your assigned account. Your verified role determines which store pages and records you can access.')} />
-        </div>
-        <p className="form-description">{t(authMode === 'sign-up' ? 'Create a private workspace for your store.' : 'Sign in with your assigned account. Your verified role determines which store pages and records you can access.')}</p>
-        <div className="auth-palette-picker" aria-label={t('Choose your color theme')}>
-          <span>{t('Choose your color theme')}</span>
-          <div>{paletteOptions.map(([value, label, color]) => <button key={value} type="button" className={palette === value ? 'selected' : ''} aria-label={translateTemplate(t, '{label} color theme', { label: t(label) })} aria-pressed={palette === value} onClick={() => choosePalette(value)}><i style={{ background: color }} />{t(label)}{palette === value && <Icon name="check" size={13} />}</button>)}</div>
-        </div>
+          <p className="form-description">{t('Create a private workspace for your store.')}</p>
+        </>}
         {!isIdentityPlatformConfigured && !devAuthEnabled && <p className="auth-alert auth-alert-error">{t('Secure sign-in is unavailable until the Google Identity Platform web API key, auth domain, project ID, and app ID are configured. Copy .env.example to .env.local and set all four values.')}</p>}
-        {devAuthEnabled && <p className="auth-alert" role="note">{t(isLocalDemoBuild() ? 'Mock demo mode is enabled. These are synthetic roles and local-only records; do not enter real information.' : 'Local development sign-in is enabled. It is not a real account and must only be used with a local development API and test data.')}</p>}
+        {devAuthEnabled && !isLocalDemoBuild() && <p className="auth-alert" role="note">{t('Local development sign-in is enabled. It is not a real account and must only be used with a local development API and test data.')}</p>}
         {authError && <p className="auth-alert auth-alert-error" role="alert">{authError}</p>}
         {accountAlreadyExists && <div className="auth-existing-account-actions">
           <button type="button" onClick={() => { setAuthMode('sign-in'); setAuthError(''); setAccountAlreadyExists(false); setAuthMessage(t('Sign in with the email already registered to your account.')) }}>{t('Go to sign in')}</button>
@@ -1581,19 +1598,13 @@ function App() {
           {authMode !== 'recovery' && <><div className="password-label"><label htmlFor="password">{t(authMode === 'update-password' ? 'New password' : 'Password')}</label>{authMode === 'sign-in' && <button type="button" onClick={() => { setAuthMode('recovery'); setAuthError(''); setAuthMessage('') }}>{t('Forgot password?')}</button>}</div><input id="password" name="password" type="password" autoComplete={authMode === 'sign-in' ? 'current-password' : 'new-password'} minLength="12" required />{(authMode === 'sign-up' || authMode === 'update-password') && <small className="auth-password-hint">{t('Use at least 12 characters. Choose a unique password.')}</small>}</>}
           <button className="primary-button auth-submit" type="submit" disabled={authBusy || !isIdentityPlatformConfigured || (authMode === 'update-password' && !passwordResetCode)}>{t(authBusy ? 'Please wait…' : authMode === 'sign-up' ? 'Create account' : authMode === 'recovery' ? 'Send reset link' : authMode === 'update-password' ? 'Update password' : 'Sign in')} <Icon name="arrow" size={17} /></button>
         </form>}
-        {!verificationPending && authMode === 'sign-in' && <button className="phone-otp-signin-link" type="button" onClick={() => setPhoneOtpOpen(true)} disabled={!isIdentityPlatformConfigured}>{t('Sign in with phone OTP')}</button>}
         {!verificationPending && <div className="signup-prompt">{authMode === 'sign-in' ? <>{t('New to Venkateswara?')} <button type="button" onClick={() => { setAuthMode('sign-up'); setAuthError(''); setAuthMessage('') }}>{t('Create account')}</button></> : <button type="button" onClick={() => { setAuthMode('sign-in'); setAuthError(''); setAuthMessage('') }}>{t('Back to sign in')}</button>}</div>}
         {devAuthEnabled && !verificationPending && <div className="dev-auth-actions"><button className="text-button" type="button" onClick={() => continueAsDevelopmentRole('owner')}>{t(isLocalDemoBuild() ? 'Continue as mock store owner' : 'Continue as local development store owner')}</button><button className="text-button" type="button" onClick={() => continueAsDevelopmentRole('staff')}>{t(isLocalDemoBuild() ? 'Continue as mock sales staff' : 'Continue as local development sales staff')}</button><button className="text-button" type="button" onClick={() => continueAsDevelopmentRole('platform_admin')}>{t(isLocalDemoBuild() ? 'Continue as mock platform admin' : 'Continue as local development platform admin')}</button></div>}
         {!verificationPending && <a className="customer-store-link" href="/shop">{t('Customer store: browse pharmacies and medicines')}</a>}
         <div className="auth-trust"><Icon name="check" size={15} /> {t('A calmer way to run your medical store.')}</div>
       </div>
-      <footer className="auth-footer"><span>{t('© 2026 Venkateswara Medical Store')}</span><a href="mailto:support@venkateswaramedical.com">{t('Need a hand?')}</a></footer>
+      <footer className="auth-footer"><span>{t('© 2026 MedVaidya')}</span><a href="mailto:support@venkateswaramedical.com">{t('Need a hand?')}</a></footer>
     </section>
-    {phoneOtpOpen && <PhoneOtpSignIn
-      onAuthAttempt={(pending) => { allowUnverifiedSession.current = pending }}
-      onClose={() => setPhoneOtpOpen(false)}
-      onSuccess={() => setPhoneOtpOpen(false)}
-    />}
     {notice && <div className="toast"><span className="toast-check"><Icon name="check" size={15} /></span>{notice}</div>}
   </main>
 
@@ -1623,16 +1634,11 @@ function App() {
     </aside>
 
     <main className="main-panel">
-      {syntheticEnvironmentState === 'synthetic' && <div className="synthetic-test-banner" role="status">{t('SYNTHETIC TEST ENVIRONMENT — use dummy customer, order, and medical data only. Review and completion actions are simulations; they do not authorize dispensing.')}</div>}
-      {syntheticEnvironmentState === 'unavailable' && <div className="synthetic-test-banner is-error" role="alert">{t('Cannot verify this environment’s test-data status. Do not enter real or sensitive customer/medical data until the API status is available.')}</div>}
       <header className="topbar">
         <div className="breadcrumb"><span>{t('Workspace')}</span><span className="crumb-slash">/</span><strong>{t(active)}</strong></div>
         <div className="topbar-actions">
-          <LanguageSelector compact />
           <span className="today-label">{formatLocalizedDate(new Date(), language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
-          {authRole !== 'platform_admin' && <button className="icon-button" aria-label={t('Refresh workspace data')} title={t('Refresh workspace data')} onClick={() => void workspaceRefreshRef.current?.()}><Icon name="refresh" size={18} /></button>}
           {authRole !== 'platform_admin' && <button className="tour-button" onClick={startTour} aria-label={`${t('Tour section')}: ${t(active)}`} aria-expanded={tourOpen}><span className="tour-button-icon"><Icon name="compass" size={16} /><i><Icon name="spark" size={9} /></i></span><span className="tour-button-copy"><strong>{t('Tour section')}</strong></span><Icon name="arrow" size={14} /></button>}
-          {isDevAuthUser(authUser) && isLocalDemoMode() && <button className="text-button" type="button" onClick={() => void resetMockData()}>{t('Reset mock data')}</button>}
           <button className="icon-button theme-toggle" aria-label={t('Toggle color theme')} title={t('Toggle color theme')} onClick={toggleTheme}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} /></button>
           <div className="palette-wrap" ref={paletteRef}>
             <button className="icon-button" aria-label={t('Choose color palette')} aria-expanded={paletteOpen} title={t('Choose color palette')} onClick={() => setPaletteOpen(!paletteOpen)}><Icon name="palette" size={18} /></button>
@@ -1644,20 +1650,14 @@ function App() {
           </div>}
           <div className="profile-wrap" ref={profileRef}>
             <button className="profile-button" aria-expanded={profileOpen} onClick={() => setProfileOpen(!profileOpen)} aria-label={t('Open profile menu')}><span className="profile-avatar">{(authUser?.email || 'S').slice(0, 1).toUpperCase()}</span><span className="profile-copy"><strong>{storeName}</strong><small>{t(authRole === 'staff' ? 'Sales staff' : authRole === 'platform_admin' ? 'Platform admin' : 'Store owner')}</small></span></button>
-            {profileOpen && <div className="profile-menu"><strong>{storeName}</strong><span>{authUser?.email}</span>{authRole !== 'platform_admin' && <button onClick={() => { setProfileOpen(false); setPhoneVerificationOpen(true) }}>{t('Phone verification')}</button>}{authRole === 'owner' && <button onClick={() => { setProfileOpen(false); navigateToSection('Privacy & data') }}><Icon name="users" size={15} /> {t('Privacy & data')}</button>}<button onClick={() => { setProfileOpen(false); void signOut() }}><Icon name="logout" size={15} /> {t('Sign out')}</button></div>}
+            {profileOpen && <div className="profile-menu"><strong>{storeName}</strong><span>{authUser?.email}</span><label className="idle-lock-setting">{t('Auto-lock after inactivity')}<select value={idleLockMinutes} onChange={(event) => { const minutes = Number(event.target.value); setIdleLockMinutes(minutes); localStorage.setItem('vm-idle-lock-minutes', String(minutes)) }}><option value={1}>1 {t('minute')}</option><option value={2}>2 {t('minutes')}</option><option value={5}>5 {t('minutes')}</option><option value={10}>10 {t('minutes')}</option></select></label>{authRole === 'owner' && <button onClick={() => { setProfileOpen(false); navigateToSection('Privacy & data') }}><Icon name="users" size={15} /> {t('Privacy & data')}</button>}<button onClick={() => { setProfileOpen(false); void signOut() }}><Icon name="logout" size={15} /> {t('Sign out')}</button></div>}
           </div>
         </div>
       </header>
 
       <div className="page-content">
-        {isDevAuthUser(authUser) && <div className="demo-data-banner" role="note">
-          <strong>{t(isLocalDemoMode() ? 'MOCK DEMO ONLY' : 'LOCAL TEST DATA')}</strong>
-          <span>{t(isLocalDemoMode()
-            ? 'Records and changes are synthetic and saved only on this device. No order, SMS, push, payment, or AI provider is contacted. Do not enter real information or fulfill demo requests.'
-            : 'Use synthetic records only. Do not enter real customer information or fulfill test requests.')}</span>
-        </div>}
         {active === 'Overview' && <Overview medicines={medicines} sales={sales} stockCount={stockCount} lowStock={lowStock} outOfStock={outOfStock} orderCount={onlineOrders.length} setActive={navigateToSection} onNewSale={() => openTransaction('sale')} canRecordSale={authRole === 'owner' || staffPermissions.includes('sales')} isStaff={authRole === 'staff'} />}
-        {(active === 'Inventory' || active === 'Out of stock') && <Inventory medicines={filteredMedicines} query={query} setQuery={setQuery} onSearch={() => setInventorySearchQuery(query)} category={category} setCategory={setCategory} sort={sort} setSort={setSort} isOut={active === 'Out of stock'} isDemoMode={isDevAuthUser(authUser)} onAdd={() => setModal(true)} onDelete={deleteMedicine} onTogglePublic={toggleMedicineListing} onUploadImage={uploadMedicinePhoto} onRemoveImage={removeMedicinePhoto} onEditLabelInformation={setLabelInfoMedicine} canManageInventory={authRole === 'owner'} canManagePublic={authRole === 'owner'} />}
+        {(active === 'Inventory' || active === 'Out of stock') && <Inventory medicines={filteredMedicines} allMedicines={medicines} query={query} setQuery={setQuery} onSearch={(value = query) => setInventorySearchQuery(value)} category={category} setCategory={setCategory} sort={sort} setSort={setSort} isOut={active === 'Out of stock'} isDemoMode={isDevAuthUser(authUser)} onAdd={() => setModal(true)} onDelete={deleteMedicine} onTogglePublic={toggleMedicineListing} onUploadImage={uploadMedicinePhoto} onRemoveImage={removeMedicinePhoto} onEditLabelInformation={setLabelInfoMedicine} canManageInventory={authRole === 'owner'} canManagePublic={authRole === 'owner'} />}
         {active === 'Sales' && authRole === 'owner' && <Transactions kind="Sales" records={sales} onRecord={() => openTransaction('sale')} />}
         {active === 'Sales' && authRole === 'staff' && <StaffSales medicines={medicines} canViewInventory={staffPermissions.includes('inventory')} onRecord={() => openTransaction('sale')} onSearchInventory={() => navigateToSection('Inventory')} onViewOutOfStock={() => navigateToSection('Out of stock')} />}
         {active === 'Bills' && authRole === 'owner' && <Bills sales={sales} purchases={purchases} onPrintBill={printBill} onRecordSale={() => openTransaction('sale')} onRecordPurchase={() => openTransaction('purchase')} />}
@@ -1688,7 +1688,6 @@ function App() {
         {active === 'Recall registry' && authRole === 'platform_admin' && <PlatformAdmin />}
       </div>
     </main>
-    {phoneVerificationOpen && <PhoneVerification user={authUser} onClose={() => setPhoneVerificationOpen(false)} />}
     {modal && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setModal(false) }}><form className="medicine-modal" onSubmit={addMedicine}>
       <div className="modal-heading"><div><span className="section-eyebrow">{t('INVENTORY')}</span><h2>{t('Add a medicine')}</h2></div><button type="button" className="icon-button" onClick={() => setModal(false)} aria-label={t('Close')}><Icon name="close" /></button></div>
       <label>{t('Medicine name')}<div className="medicine-name-voice-control"><input autoFocus required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder={translateTemplate(t, 'e.g. {medicine}', { medicine: 'Paracetamol 500mg' })} /><VoiceInputButton lang={language} purpose="medicine name" onTranscript={(value) => setForm((current) => ({ ...current, name: value }))} /></div></label>
@@ -1782,13 +1781,6 @@ function Overview({ medicines, sales, stockCount, lowStock, outOfStock, orderCou
         <StatCard label="Online orders" value={String(orderCount).padStart(2, '0')} change="Connected provider data" caption="no channel connected" icon="globe" tone="lavender" onClick={() => setActive('Online orders')} />
       </>}
     </div>
-    {!isStaff && <section className="panel prescription-review-dashboard-card">
-      <div><span className="panel-kicker">{t('SYNTHETIC TESTS · NOT CLINICAL REVIEW')}</span><h2>{t('Prescription review simulation')}</h2><p>{isLocalDemoBuild() ? t('Open Online orders to view synthetic review records and test local-only mock decisions. No prescription image is uploaded, extracted, or clinically reviewed.') : <>{t('Open Online orders to simulate test-only prescription workflow states. Development and allowlisted staging only; mock decisions do not verify a pharmacist or authorize dispensing. Production keeps this workflow disabled via')} <code>FEATURE_PRESCRIPTION_SCAN</code>.</>}</p></div>
-      <div className="prescription-review-dashboard-actions">
-        <button type="button" className="secondary-button" onClick={() => setActive('Online orders')}>{t('Open Online orders')} <Icon name="arrow" size={14} /></button>
-        <button type="button" className="secondary-button" onClick={() => setActive('Feature status')}>{t('View feature status')} <Icon name="arrow" size={14} /></button>
-      </div>
-    </section>}
     <div className={`overview-grid ${isStaff ? 'overview-grid-staff' : ''}`}>
       {!isStaff && <section className="panel sales-panel">
         <div className="panel-heading"><div><span className="panel-kicker">{t('A LITTLE PERSPECTIVE')}</span><h2>{t('Sales at a glance')}</h2></div><FilterSelect label={t('Filter dashboard sales by date range')} value={salesRange} options={rangeOptions.map((option) => ({ ...option, label: t(option.label), description: t(option.description) }))} onChange={setSalesRange} className="sales-range-filter" /></div>
@@ -1858,7 +1850,7 @@ function StaffSales({ medicines, canViewInventory, onRecord, onSearchInventory, 
   </>
 }
 
-function Inventory({ medicines, query, setQuery, onSearch, category, setCategory, sort, setSort, isOut, isDemoMode, onAdd, onDelete, onTogglePublic, onUploadImage, onRemoveImage, onEditLabelInformation, canManageInventory, canManagePublic }) {
+function Inventory({ medicines, allMedicines = medicines, query, setQuery, onSearch, category, setCategory, sort, setSort, isOut, isDemoMode, onAdd, onDelete, onTogglePublic, onUploadImage, onRemoveImage, onEditLabelInformation, canManageInventory, canManagePublic }) {
   const { language, t } = useLocalization()
   const categories = ['All categories', 'Pain relief', 'Antibiotic', 'Vitamin', 'Allergy', 'Diabetes', 'Other']
   const categoryOptions = categories.map((value) => {
@@ -1884,13 +1876,14 @@ function Inventory({ medicines, query, setQuery, onSearch, category, setCategory
     { value: 'name', label: t('Name A–Z'), description: t('Sort alphabetically by medicine name') },
     { value: 'stock', label: t('Lowest stock'), description: t('Show the fewest units first') },
   ]
+  const inventorySuggestions = [...new Set(allMedicines.flatMap((item) => [item.name, item.generic, item.brand, item.company].filter(Boolean)))].slice(0, 100)
   return <>
     <PageHeading eyebrow={isOut ? 'INVENTORY · RESTOCKING' : 'YOUR SHELVES, AT A GLANCE'} title={isOut ? 'Out of stock' : 'Medicine inventory'} description={isOut ? 'A list of essentials that could use a restock.' : canManageInventory ? 'Search and manage your medicine catalog, quantities, listed prices, and product photos.' : 'Search medicines and check current stock and listed customer prices.'} action={canManageInventory && <button className="primary-button" onClick={onAdd}><Icon name="plus" size={16} /> {t('Add medicine')}</button>} />
     <div className="inventory-summary"><div><span className="inventory-summary-icon"><Icon name="box" size={18} /></span><strong>{medicines.length}</strong><span>{t(isOut ? 'medicines to restock' : 'medicines shown')}</span></div><span className="summary-separator"></span><div><span className="inventory-summary-icon summary-attention"><Icon name="alert" size={18} /></span><strong>{medicines.filter((item) => item.stock <= 20).length}</strong><span>{t('Needs attention')}</span></div><span className="inventory-updated"><i className="live-dot"></i> {t('Updated just now')}</span></div>
     <section className="panel inventory-panel">
       <div className="inventory-toolbar" data-tour-target={isOut ? 'Out of stock' : 'Inventory'}>
         <form className="search-field inventory-search" onSubmit={(event) => { event.preventDefault(); onSearch() }}>
-          <span className="inventory-search-input"><Icon name="search" size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t('Search store medicines')} placeholder={t('Search store medicines')} /><VoiceInputButton lang={language} purpose="inventory medicine search" onTranscript={setQuery} /></span>
+          <span className="inventory-search-input"><Icon name="search" size={17} /><input list="inventory-medicine-suggestions" value={query} onChange={(event) => { setQuery(event.target.value); onSearch(event.target.value) }} aria-label={t('Search store medicines')} placeholder={t('Search store medicines')} /><datalist id="inventory-medicine-suggestions">{inventorySuggestions.map((suggestion) => <option value={suggestion} key={suggestion} />)}</datalist></span>
           <button type="submit" className="search-submit-button">{t('Search')}</button>
         </form>
         <div className="toolbar-filters">
@@ -1903,7 +1896,6 @@ function Inventory({ medicines, query, setQuery, onSearch, category, setCategory
       {medicines.length === 0 && <div className="empty-state"><span className="empty-icon"><Icon name="search" size={22} /></span><strong>{t('No medicines found')}</strong><p>{t('Try changing your search or category filter.')}</p></div>}</div>
       <div className="table-footer"><span>{t('Showing')} <strong>{medicines.length}</strong> {t('medicines')}</span><span>{canManageInventory ? t('Sales ranked by units sold') : t('Select a medicine to record its current sale')}</span></div>
     </section>
-    <div className="footnote-card"><span className="footnote-icon"><Icon name="spark" size={17} /></span><p><strong>{t('A note on keeping things fresh')}</strong><br />{t('Review stock and expiry dates regularly to help your customers find what they need.')}</p></div>
   </>
 }
 
@@ -2194,7 +2186,7 @@ function Customers({ sales, onStartNewSale }) {
     <section ref={historyPanelRef} className="panel transaction-panel customer-history-panel">
       <div className="panel-heading" data-tour-target="Customer history">
         <div><span className="panel-kicker">{t('OWNER-ONLY CUSTOMER DETAILS')}</span><h2>{t('Search customers')}</h2></div>
-        <label className="customer-search"><Icon name="search" size={15} /><input ref={customerSearchRef} type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('Name or phone number')} aria-label={t('Search customer name or phone')} /><VoiceInputButton lang={language} purpose="search" onTranscript={setSearch} /></label>
+        <label className="customer-search"><Icon name="search" size={15} /><input ref={customerSearchRef} type="search" list="customer-search-suggestions" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('Name or phone number')} aria-label={t('Search customer name or phone')} /><datalist id="customer-search-suggestions">{groupedCustomers.flatMap((person) => [<option value={person.name} label={person.phone || t('Customer name')} key={`${person.key}-name`} />, person.phone && <option value={person.phone} label={person.name} key={`${person.key}-phone`} />]).filter(Boolean)}</datalist></label>
       </div>
       {groupedCustomers.length ? matchingCustomers.length
         ? <table className="data-table">

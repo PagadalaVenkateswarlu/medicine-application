@@ -140,8 +140,88 @@ def _get_authenticated_user(
     if local_user is not None:
         return local_user
 
+    claims = _verify_token_claims(credentials.credentials)
+    actor_uid = str(claims["uid"])
+    email_claim = claims.get("email")
+    email = email_claim if isinstance(email_claim, str) else ""
+    firebase_claims = claims.get("firebase")
+    sign_in_provider = (
+        firebase_claims.get("sign_in_provider")
+        if isinstance(firebase_claims, dict)
+        else None
+    )
+    role = claims.get("store_role")
+    if claims.get("platform_admin") is True:
+        if sign_in_provider != "password":
+            raise HTTPException(
+                status_code=403,
+                detail="Platform administrator access requires email and password sign-in.",
+            )
+        if claims.get("email_verified") is not True:
+            raise HTTPException(status_code=403, detail="Verify your email address before continuing.")
+        if not _mfa_claim_present(claims):
+            raise HTTPException(
+                status_code=403,
+                detail="Multi-factor authentication is required for platform administrators.",
+            )
+        return AuthenticatedUser(
+            uid=actor_uid,
+            email=email,
+            name=claims.get("name"),
+            actor_uid=actor_uid,
+            role="platform_admin",
+        )
+    if role == "customer":
+        if (
+            sign_in_provider != "phone"
+            or not isinstance(claims.get("phone_number"), str)
+            or not claims["phone_number"].strip()
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Customer access requires a verified phone sign-in.",
+            )
+        store_uid = actor_uid
+    elif role in (None, "owner", "staff"):
+        if role is None and sign_in_provider == "phone":
+            raise HTTPException(
+                status_code=403,
+                detail="This phone account must be activated as a customer before continuing.",
+            )
+        if sign_in_provider != "password":
+            raise HTTPException(
+                status_code=403,
+                detail="Store access requires email and password sign-in.",
+            )
+        if claims.get("email_verified") is not True:
+            raise HTTPException(status_code=403, detail="Verify your email address before continuing.")
+        if role == "staff":
+            store_uid = claims.get("store_owner_id")
+            if not isinstance(store_uid, str) or not store_uid.strip():
+                raise HTTPException(status_code=403, detail="Staff account is missing its store assignment.")
+        else:
+            store_uid = actor_uid
+            role = "owner"
+    else:
+        raise HTTPException(status_code=403, detail="This account is not authorized for store access.")
+
+    if _advanced_security_mfa_required(role) and not _mfa_claim_present(claims):
+        raise HTTPException(
+            status_code=403,
+            detail="Multi-factor authentication is required for this privileged account.",
+        )
+    return AuthenticatedUser(
+        uid=store_uid,
+        email=email,
+        name=claims.get("name"),
+        actor_uid=actor_uid,
+        role=role,
+    )
+
+
+def _verify_token_claims(token: str) -> dict[str, Any]:
     try:
-        claims = verify_id_token(credentials.credentials)
+        claims = verify_id_token(token)
     except (ValueError, firebase_admin.auth.InvalidIdTokenError, firebase_admin.auth.ExpiredIdTokenError) as error:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -160,46 +240,13 @@ def _get_authenticated_user(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Identity verification is temporarily unavailable.",
         ) from error
-
-    if claims.get("email_verified") is not True:
-        raise HTTPException(status_code=403, detail="Verify your email address before continuing.")
-    actor_uid = str(claims["uid"])
-    if claims.get("platform_admin") is True:
-        if not _mfa_claim_present(claims):
-            raise HTTPException(
-                status_code=403,
-                detail="Multi-factor authentication is required for platform administrators.",
-            )
-        return AuthenticatedUser(
-            uid=actor_uid,
-            email=str(claims.get("email", "")),
-            name=claims.get("name"),
-            actor_uid=actor_uid,
-            role="platform_admin",
-        )
-    role = claims.get("store_role", "owner")
-    if role == "owner":
-        store_uid = actor_uid
-    elif role == "staff":
-        store_uid = claims.get("store_owner_id")
-        if not isinstance(store_uid, str) or not store_uid.strip():
-            raise HTTPException(status_code=403, detail="Staff account is missing its store assignment.")
-    elif role == "customer":
-        store_uid = actor_uid
-    else:
-        raise HTTPException(status_code=403, detail="This account is not authorized for store access.")
-    if _advanced_security_mfa_required(role) and not _mfa_claim_present(claims):
+    if not isinstance(claims.get("uid"), str) or not claims["uid"].strip():
         raise HTTPException(
-            status_code=403,
-            detail="Multi-factor authentication is required for this privileged account.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired sign-in token.",
+            headers={"WWW-Authenticate": "Bearer"},
         )
-    return AuthenticatedUser(
-        uid=store_uid,
-        email=str(claims.get("email", "")),
-        name=claims.get("name"),
-        actor_uid=actor_uid,
-        role=role,
-    )
+    return claims
 
 
 def get_current_user(
@@ -212,6 +259,43 @@ def get_verified_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> AuthenticatedUser:
     return _get_authenticated_user(credentials)
+
+
+def get_customer_activation_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+) -> AuthenticatedUser:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sign in with a verified phone number.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    local_user = _local_development_user(credentials.credentials)
+    if local_user is not None:
+        return local_user
+    claims = _verify_token_claims(credentials.credentials)
+    firebase_claims = claims.get("firebase")
+    if (
+        not isinstance(firebase_claims, dict)
+        or firebase_claims.get("sign_in_provider") != "phone"
+        or not isinstance(claims.get("phone_number"), str)
+        or not claims["phone_number"].strip()
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Customer activation requires a verified phone sign-in.",
+        )
+    role = claims.get("store_role")
+    if claims.get("platform_admin") is True or role not in (None, "customer"):
+        raise HTTPException(status_code=409, detail="This account already has a role assignment.")
+    email_claim = claims.get("email")
+    return AuthenticatedUser(
+        uid=claims["uid"],
+        email=email_claim if isinstance(email_claim, str) else "",
+        name=claims.get("name"),
+        actor_uid=claims["uid"],
+        role="unassigned" if role is None else "customer",
+    )
 
 
 def get_optional_verified_user(

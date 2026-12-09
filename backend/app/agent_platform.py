@@ -74,6 +74,13 @@ TOOLS: dict[str, dict[str, dict[str, Any]]] = {
     },
 }
 
+# Read-only tools with working, tenant-scoped implementations. Registered tools
+# outside this set remain unavailable until a provider and approval flow exist.
+IMPLEMENTED_MCP_TOOLS = frozenset({
+    ("catalog_inventory", "search"),
+    ("orders", "get_status"),
+})
+
 
 def new_trace() -> tuple[str, str]:
     return secrets.token_hex(16), secrets.token_hex(8)

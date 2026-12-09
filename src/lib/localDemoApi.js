@@ -130,8 +130,9 @@ function nextId(state) {
   return state.nextId
 }
 
-function listCatalog(state, query = '') {
+function listCatalog(state, query = '', category = '') {
   const normalizedQuery = query.trim().toLocaleLowerCase()
+  const normalizedCategory = category.trim().toLocaleLowerCase()
   const stores = clone(localDemoPublicCatalog).map((store) => ({
     ...store,
     medicines: store.medicines.map((medicine) => ({
@@ -161,9 +162,11 @@ function listCatalog(state, query = '') {
   }
   return stores.map((store) => ({
     ...store,
-    medicines: store.medicines.filter((medicine) => !normalizedQuery
-      || `${medicine.name} ${medicine.generic} ${medicine.brand}`.toLocaleLowerCase().includes(normalizedQuery)),
-  })).filter((store) => !normalizedQuery || store.medicines.length > 0)
+    medicines: store.medicines.filter((medicine) =>
+      (!normalizedQuery || `${medicine.name} ${medicine.generic} ${medicine.brand}`.toLocaleLowerCase().includes(normalizedQuery))
+      && (!normalizedCategory || medicine.category?.toLocaleLowerCase() === normalizedCategory)
+    ),
+  })).filter((store) => (!normalizedQuery && !normalizedCategory) || store.medicines.length > 0)
 }
 
 function requireDemoConsent(state, purpose) {
@@ -362,8 +365,13 @@ async function responseFor(method, url, body, state, role) {
   const query = url.searchParams
   if (path === '/api/demo/reset' && method === 'POST') return { reset: true }
   if (path === '/api/features' && method === 'GET') return { features: clone(state.features), synthetic_test_mode: true, offline_demo: true, mock_providers: true }
-  if (path === '/api/public/catalog' && method === 'POST') return listCatalog(state, body?.query || '')
-  if (path === '/api/public/catalog/nearby' && method === 'POST') return listCatalog(state, body?.query || '')
+  if (path === '/api/public/catalog' && method === 'POST') return listCatalog(state, body?.query || '', body?.category || '')
+  if (path === '/api/public/catalog/nearby' && method === 'POST') return listCatalog(state, body?.query || '', body?.category || '')
+  if (path === '/api/public/catalog/categories' && method === 'POST') {
+    return [...new Set(listCatalog(state).flatMap((store) =>
+      store.medicines.map((medicine) => medicine.category).filter(Boolean)
+    ))].sort((left, right) => left.localeCompare(right, undefined, { sensitivity: 'base' }))
+  }
   if (path === '/api/public/catalog/suggestions' && method === 'POST') {
     const queryText = typeof body?.query === 'string' ? body.query.trim() : ''
     const suggestions = [...new Set(listCatalog(state).flatMap((store) => store.medicines.map((item) => item.name)))]
@@ -911,6 +919,26 @@ async function responseFor(method, url, body, state, role) {
     requireDemoConsent(state, 'ai_chat')
     return { reply: 'Mock mode: search the exact listed product and confirm details with the pharmacy. This is not medical advice.', why: 'No AI provider was contacted.', products: [], emergency_stop: false, mock_only: true }
   }
+  if (path === '/api/rag/answers' && method === 'POST' && role === 'customer') {
+    const queryText = String(body.query || '').toLowerCase()
+    const guides = [
+      { id: 'help-search-v1', section: 'Finding a medicine', terms: ['search', 'stock', 'available', 'medicine', 'strength', 'pharmacy'], text: 'Search by medicine name or strength, choose a city or nearby area, and compare listed pharmacies. Stock and prices can change; confirm the exact product, strength, price, and availability with the pharmacy. The app does not choose a substitute medicine.' },
+      { id: 'help-requests-v1', section: 'Requests and order status', terms: ['request', 'order', 'confirmed', 'status', 'payment', 'delivery'], text: 'A request is not a confirmed purchase. The pharmacy must check stock and prescription requirements, then reply with its decision and any bill. The app does not collect payment or schedule delivery in this release. Open My requests to read the latest status.' },
+      { id: 'help-contact-v1', section: 'Contacting a pharmacy', terms: ['message', 'contact', 'chat', 'pharmacy', 'question'], text: 'Open Message a pharmacy, choose a pharmacy, and send a question about listed availability or store details. It is not a medical consultation. Contact a licensed pharmacist or clinician for health advice.' },
+      { id: 'help-account-v1', section: 'Account access', terms: ['login', 'sign', 'password', 'otp', 'phone', 'email'], text: 'Customers sign in with a mobile number and one-time code. Store accounts use a verified email address and password. Contact support if you cannot access your account.' },
+      { id: 'help-privacy-v1', section: 'Privacy and shared information', terms: ['privacy', 'personal', 'address', 'share', 'data'], text: 'When you submit a request, the selected pharmacy receives the contact and delivery details needed to respond. Do not put symptoms, diagnoses, passwords, one-time codes, or payment card details in messages or screenshots.' },
+    ]
+    const ranked = guides.map((guide) => ({ ...guide, score: guide.terms.filter((term) => queryText.includes(term)).length })).filter((guide) => guide.score > 0).sort((a, b) => b.score - a.score).slice(0, 3)
+    const emergency = /\b(chest pain|trouble breathing|can't breathe|cannot breathe|not breathing|sudden weakness|severe bleeding|overdose|poison(?:ed|ing)?|took too much (?:medicine|medication|drug)|unconscious|seizure|anaphylaxis|severe allergic reaction|heart attack|stroke)\b/i.test(queryText)
+    const sensitive = /symptom|dosage|dose|side effect|diagnos|treatment|safe to take|can i take|should i take|interact|pregnan|overdose|allergic reaction|headache|fever|pain|cough|rash|nausea|vomit|diarrh|breath|chest pain|bleed|swelling|dizz|blood pressure|blood sugar|my child/i.test(queryText)
+    const traceId = `DEMO-HELP-${nextId(state)}`
+    if (emergency) return { answer: 'This may be an emergency. Call your local emergency service now. Do not wait for an app reply.', sources: [], citations: [], handoff: true, handoff_reason: 'emergency', trace_id: traceId, mock_only: true }
+    if (sensitive) return { answer: 'I can help with app use, pharmacy availability, and request status, but I cannot answer health or medicine questions. Ask the pharmacy to connect you with a licensed pharmacist, or contact a clinician.', sources: [], citations: [], handoff: true, handoff_reason: 'clinical_question', trace_id: traceId, mock_only: true }
+    return ranked.length
+      ? { answer: `Most relevant app-help guidance: ${ranked.map((item) => item.text).slice(0, 2).join(' ')}`, sources: ranked.map((item) => ({ source_id: item.id, source: 'Customer help guide', section: item.section, date: '2026-12-08', version: '1.0', text: item.text, score: item.score })), citations: [], handoff: false, trace_id: traceId, processing: 'local_mock_retrieval', mock_only: true }
+      : { answer: 'I could not find a reliable app-help answer for that question. Contact the selected pharmacy or customer support. Do not rely on this assistant for medical advice.', sources: [], citations: [], handoff: true, handoff_reason: 'no_reliable_match', trace_id: traceId, mock_only: true }
+  }
+  if (path === '/api/rag/feedback' && method === 'POST' && role === 'customer') return { recorded: true, mock_only: true }
   if (path === '/api/customer/chat' && method === 'POST' && role === 'customer') {
     const threadId = body.thread_id || `DEMO-THREAD-${nextId(state)}`
     const sent = { id: `DEMO-MESSAGE-${nextId(state)}`, thread_id: threadId, store_id: body.store_id, sender: 'customer', body: body.body, created_at: new Date().toISOString() }
@@ -933,7 +961,24 @@ async function responseFor(method, url, body, state, role) {
     const messages = clone(state.chats)
     return messages.length ? [{ thread_id: messages[0].thread_id, customer_email: 'demo-customer@local.test', customer_name: 'DEMO Customer', messages }] : []
   }
-  if (path === '/api/agent/runs' && method === 'POST') return { run_id: `DEMO-RUN-${nextId(state)}`, status: 'mock_complete', steps: [], mock_only: true }
+  if (path === '/api/agent/runs' && method === 'POST') {
+    const query = String(body.message || '').trim().toLowerCase()
+    const traceId = `DEMO-TRACE-${nextId(state)}`
+    if (/chest pain|trouble breathing|severe bleeding|sudden weakness|dosage|side effect|diagnos|treatment|symptom|safe to take|can i take/.test(query)) {
+      return { run_id: `DEMO-RUN-${nextId(state)}`, route: 'handoff', confidence: 1, status: 'awaiting_human', reply: 'I can’t provide medical guidance. Contact a licensed pharmacist or clinician. If this may be an emergency, call local emergency services now.', specialists: ['intent_router', 'safety_gate', 'human_pharmacist_handoff'], sources: [], trace_id: traceId, actions_taken: [], processing: 'deterministic_local_demo', mock_only: true }
+    }
+    if (/order|request|delivery|courier|track/.test(query)) {
+      const latest = state.orders?.[0]
+      return {
+        run_id: `DEMO-RUN-${nextId(state)}`, route: /delivery|courier|track/.test(query) ? 'delivery' : 'orders', confidence: 0.9, status: 'mock_complete',
+        reply: latest ? `DEMO request #${latest.id} is ${latest.status} at ${latest.store_name}. No live courier tracking is configured.` : 'No demo request is recorded in this browser yet. Open My requests or contact the selected pharmacy.',
+        specialists: ['intent_router', 'safety_gate', 'customer_scoped_order_status'],
+        order: latest ? { order_id: latest.id, status: latest.status, store_name: latest.store_name, delivery_tracking_available: false } : null,
+        sources: [], trace_id: traceId, actions_taken: latest ? ['read_local_demo_order_status'] : [], processing: 'deterministic_local_demo', mock_only: true,
+      }
+    }
+    return { run_id: `DEMO-RUN-${nextId(state)}`, route: 'general', confidence: 0.8, status: 'mock_complete', reply: 'Use Find medicines to search listed products. Availability and prices can change; confirm details with the pharmacy. This local demo does not provide medical advice.', specialists: ['intent_router', 'safety_gate', 'local_demo_help'], sources: [], trace_id: traceId, actions_taken: [], processing: 'deterministic_local_demo', mock_only: true }
+  }
   if (path === '/api/agent/workflows' && method === 'GET') return { workflows: [], mock_only: true }
   if (path === '/api/agent/workflows' && method === 'POST') return { workflow_id: `DEMO-WORKFLOW-${nextId(state)}`, status: 'awaiting_approval', actions: [], mock_only: true }
   const workflowApprovalMatch = path.match(/^\/api\/agent\/workflows\/([^/]+)\/approve$/)

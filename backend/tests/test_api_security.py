@@ -17,12 +17,13 @@ from fastapi import HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import ValidationError
 
-from app.auth import AuthenticatedUser, _local_development_user, get_current_user, get_verified_user, require_customer, require_owner, require_platform_admin
+from app.auth import AuthenticatedUser, _local_development_user, get_current_user, get_customer_activation_user, get_verified_user, require_customer, require_owner, require_platform_admin
 from app.database import get_customer_db, get_platform_admin_db, get_tenant_db
 from app.main import (
     CustomerChatInput,
     ClinicVerificationApplicationInput,
     ClinicVerificationReviewInput,
+    PublicCatalogCategoriesInput,
     PublicCatalogSearchInput,
     CustomerRequestInput,
     NearbyCatalogSearchInput,
@@ -49,6 +50,7 @@ from app.main import (
     _rank_public_medicine_suggestions,
     _store_support_intent,
     get_public_catalog,
+    get_public_catalog_categories,
     get_nearby_public_catalog,
     send_customer_chat,
     _haversine_km,
@@ -59,6 +61,7 @@ from app.main import (
     require_staff_permission,
     _validate_order_transition,
     app,
+    activate_customer_account,
     create_public_order,
     disable_api_response_caching,
     suggest_public_medicines,
@@ -208,6 +211,25 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertEqual(user.actor_uid, "store-1")
 
     @patch("app.auth.verify_id_token")
+    def test_store_account_rejects_phone_authentication(self, verify):
+        verify.return_value = {
+            "uid": "store-1",
+            "email": "owner@example.test",
+            "email_verified": True,
+            "phone_number": "+919876543210",
+            "firebase": {"sign_in_provider": "phone"},
+            "store_role": "owner",
+        }
+        credentials = HTTPAuthorizationCredentials(
+            scheme="Bearer", credentials="phone-token"
+        )
+
+        with self.assertRaises(HTTPException) as raised:
+            get_current_user(credentials)
+
+        self.assertEqual(raised.exception.status_code, 403)
+
+    @patch("app.auth.verify_id_token")
     def test_platform_admin_claim_requires_mfa_and_maps_to_separate_role(self, verify):
         credentials = HTTPAuthorizationCredentials(
             scheme="Bearer", credentials="admin-token"
@@ -217,7 +239,10 @@ class ApiSecurityTests(unittest.TestCase):
             "email": "admin@example.test",
             "email_verified": True,
             "platform_admin": True,
-            "firebase": {"sign_in_second_factor": "phone"},
+            "firebase": {
+                "sign_in_provider": "password",
+                "sign_in_second_factor": "phone",
+            },
         }
 
         user = get_current_user(credentials)
@@ -557,6 +582,7 @@ class ApiSecurityTests(unittest.TestCase):
             "uid": "staff-1",
             "email": "staff@example.test",
             "email_verified": True,
+            "firebase": {"sign_in_provider": "password"},
             "store_role": "staff",
             "store_owner_id": "store-1",
         }
@@ -569,11 +595,12 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertEqual(user.role, "staff")
 
     @patch("app.auth.verify_id_token")
-    def test_customer_account_needs_verified_email_but_not_mfa(self, verify):
+    def test_customer_account_uses_verified_phone_without_email(self, verify):
         verify.return_value = {
             "uid": "customer-1",
-            "email": "customer@example.test",
-            "email_verified": True,
+            "email": None,
+            "phone_number": "+919876543210",
+            "firebase": {"sign_in_provider": "phone"},
             "store_role": "customer",
         }
         credentials = HTTPAuthorizationCredentials(
@@ -584,7 +611,142 @@ class ApiSecurityTests(unittest.TestCase):
 
         self.assertEqual(user.role, "customer")
         self.assertEqual(user.uid, "customer-1")
+        self.assertEqual(user.email, "")
         self.assertIs(require_customer(user), user)
+
+    @patch("app.auth.verify_id_token")
+    def test_customer_account_rejects_non_phone_authentication(self, verify):
+        verify.return_value = {
+            "uid": "customer-1",
+            "email": "customer@example.test",
+            "email_verified": True,
+            "firebase": {"sign_in_provider": "password"},
+            "store_role": "customer",
+        }
+        credentials = HTTPAuthorizationCredentials(
+            scheme="Bearer", credentials="customer-token"
+        )
+
+        with self.assertRaises(HTTPException) as raised:
+            get_verified_user(credentials)
+
+        self.assertEqual(raised.exception.status_code, 403)
+
+    @patch("app.auth.verify_id_token")
+    def test_unassigned_phone_account_is_not_defaulted_to_store_owner(self, verify):
+        verify.return_value = {
+            "uid": "customer-1",
+            "phone_number": "+919876543210",
+            "firebase": {"sign_in_provider": "phone"},
+        }
+        credentials = HTTPAuthorizationCredentials(
+            scheme="Bearer", credentials="phone-token"
+        )
+
+        with self.assertRaises(HTTPException) as raised:
+            get_current_user(credentials)
+
+        self.assertEqual(raised.exception.status_code, 403)
+
+    @patch("app.auth.verify_id_token")
+    def test_customer_activation_accepts_unassigned_phone_identity(self, verify):
+        verify.return_value = {
+            "uid": "customer-1",
+            "phone_number": "+919876543210",
+            "firebase": {"sign_in_provider": "phone"},
+        }
+        credentials = HTTPAuthorizationCredentials(
+            scheme="Bearer", credentials="phone-token"
+        )
+
+        user = get_customer_activation_user(credentials)
+
+        self.assertEqual(user.role, "unassigned")
+        self.assertEqual(user.uid, "customer-1")
+        self.assertEqual(user.email, "")
+
+    @patch("app.auth.verify_id_token")
+    def test_customer_activation_rejects_email_password_identity(self, verify):
+        verify.return_value = {
+            "uid": "customer-1",
+            "email": "customer@example.test",
+            "email_verified": True,
+            "firebase": {"sign_in_provider": "password"},
+        }
+        credentials = HTTPAuthorizationCredentials(
+            scheme="Bearer", credentials="email-token"
+        )
+
+        with self.assertRaises(HTTPException) as raised:
+            get_customer_activation_user(credentials)
+
+        self.assertEqual(raised.exception.status_code, 403)
+
+    @patch("app.auth.verify_id_token")
+    def test_customer_activation_rejects_existing_store_role(self, verify):
+        verify.return_value = {
+            "uid": "store-1",
+            "phone_number": "+919876543210",
+            "firebase": {"sign_in_provider": "phone"},
+            "store_role": "owner",
+        }
+        credentials = HTTPAuthorizationCredentials(
+            scheme="Bearer", credentials="phone-token"
+        )
+
+        with self.assertRaises(HTTPException) as raised:
+            get_customer_activation_user(credentials)
+
+        self.assertEqual(raised.exception.status_code, 409)
+
+    def test_customer_activation_assigns_server_owned_customer_role(self):
+        user = AuthenticatedUser(
+            uid="customer-1",
+            email="",
+            name=None,
+            actor_uid="customer-1",
+            role="unassigned",
+        )
+        db = Mock()
+        db.get.return_value = None
+        firebase_user = SimpleNamespace(custom_claims=None)
+        identity_app = object()
+
+        with (
+            patch("app.main.require_staging_synthetic_identity"),
+            patch("app.main.firebase_admin_auth.get_user", return_value=firebase_user),
+            patch("app.main.firebase_admin_auth.set_custom_user_claims") as set_claims,
+            patch("app.main.get_identity_platform_app", return_value=identity_app),
+        ):
+            result = activate_customer_account(user, db)
+
+        self.assertEqual(result["status"], "activated")
+        set_claims.assert_called_once_with(
+            "customer-1",
+            {"store_role": "customer"},
+            app=identity_app,
+        )
+
+    def test_customer_activation_rejects_an_existing_store_owner(self):
+        user = AuthenticatedUser(
+            uid="store-1",
+            email="",
+            name=None,
+            actor_uid="store-1",
+            role="unassigned",
+        )
+        db = Mock()
+        db.get.return_value = object()
+
+        with (
+            patch("app.main.require_staging_synthetic_identity"),
+            patch("app.main.firebase_admin_auth.set_custom_user_claims") as set_claims,
+        ):
+            with self.assertRaises(HTTPException) as raised:
+                activate_customer_account(user, db)
+
+        self.assertEqual(raised.exception.status_code, 409)
+        set_claims.assert_not_called()
 
     @patch("app.auth.verify_id_token")
     def test_rejects_unrecognized_store_role(self, verify):
@@ -1010,11 +1172,70 @@ class ApiSecurityTests(unittest.TestCase):
             query="  Sample medicine  ",
             region="  Hyderabad  ",
             postal_code=" 500001 ",
+            category="  First Aid  ",
         )
 
         self.assertEqual(search.query, "Sample medicine")
         self.assertEqual(search.region, "Hyderabad")
         self.assertEqual(search.postal_code, "500001")
+        self.assertEqual(search.category, "First Aid")
+
+    def test_public_catalog_categories_are_location_scoped_to_public_listings(self):
+        store = SimpleNamespace(id="store-1", store_name="Local Pharmacy")
+        db = Mock()
+        db.scalars.side_effect = [
+            Mock(all=Mock(return_value=[store])),
+            Mock(all=Mock(return_value=["First Aid", "Pain Relief", "first aid", " "])),
+        ]
+
+        categories = get_public_catalog_categories(
+            PublicCatalogCategoriesInput(region=" Hyderabad "),
+            db,
+        )
+
+        self.assertEqual(categories, ["First Aid", "Pain Relief"])
+        category_query = str(db.scalars.call_args_list[1].args[0]).lower()
+        self.assertIn("medicines.owner_id", category_query)
+        self.assertIn("medicines.public_listed is true", category_query)
+
+    def test_public_catalog_category_filter_returns_only_matching_listings(self):
+        store = SimpleNamespace(
+            id="store-1",
+            store_name="Local Pharmacy",
+            store_address="123 Example Road",
+            region="Hyderabad",
+            postal_code="500001",
+            contact_phone=None,
+            contact_email=None,
+        )
+        medicine = SimpleNamespace(
+            id=5,
+            owner_id="store-1",
+            name="Gauze pads",
+            generic="",
+            brand="",
+            company="",
+            category="First Aid",
+            price=Decimal("10.00"),
+            stock=3,
+            prescription_required=False,
+        )
+        db = Mock()
+        db.scalars.side_effect = [
+            Mock(all=Mock(return_value=[store])),
+            Mock(all=Mock(return_value=[medicine])),
+        ]
+
+        result = get_public_catalog(
+            query="",
+            region="Hyderabad",
+            category="First Aid",
+            db=db,
+        )
+
+        self.assertEqual([item["name"] for item in result[0]["medicines"]], ["Gauze pads"])
+        medicine_query = str(db.scalars.call_args_list[1].args[0]).lower()
+        self.assertIn("lower(medicines.category)", medicine_query)
 
     def test_privacy_inputs_reject_invalid_email_and_unverified_requests(self):
         with self.assertRaises(ValidationError):

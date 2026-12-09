@@ -46,7 +46,7 @@ export default function ReadAloudButton({ text, compact = false, className = '' 
     onClick={toggleSpeech}
     aria-pressed={speaking}
     aria-label={label}
-    title={label}
+    title={compact ? label : undefined}
   >
     <svg aria-hidden="true" viewBox="0 0 24 24">
       <path d="M11 5 6 9H3v6h3l5 4V5Z" />

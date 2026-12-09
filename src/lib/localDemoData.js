@@ -400,6 +400,22 @@ export const localDemoMedicineCabinet = [
   },
 ]
 
+const localDemoCategorySamples = [
+  { category: 'Allergy', slug: 'allergy' },
+  { category: 'Baby care', slug: 'baby-care' },
+  { category: 'Cold and cough', slug: 'cold-and-cough' },
+  { category: 'Digestive care', slug: 'digestive-care' },
+  { category: 'Eye care', slug: 'eye-care' },
+  { category: 'First aid and wound care', slug: 'first-aid' },
+  { category: 'Health devices', slug: 'health-devices' },
+  { category: 'Nutrition', slug: 'nutrition' },
+  { category: 'Other', slug: 'other' },
+  { category: 'Pain relief', slug: 'pain-relief' },
+  { category: 'Personal care', slug: 'personal-care' },
+  { category: 'Skin care', slug: 'skin-care' },
+  { category: 'Vitamin', slug: 'vitamins' },
+]
+
 export const localDemoPublicCatalog = [
   {
     id: 'demo-pharmacy-1',
@@ -459,5 +475,32 @@ export const localDemoPublicCatalog = [
         label_information: null,
       },
     ],
+  },
+  {
+    id: 'demo-category-samples',
+    name: 'DEMO ONLY - Category Sample Pharmacy',
+    demo_only: true,
+    address: 'Synthetic demo catalog only',
+    region: 'Hyderabad',
+    phone: '',
+    email: '',
+    medicines: localDemoCategorySamples.flatMap(({ category, slug }, categoryIndex) =>
+      [1, 2].map((sampleIndex) => ({
+        id: 1000 + categoryIndex * 2 + sampleIndex,
+        name: `DEMO ONLY - ${category} sample product ${sampleIndex}`,
+        generic: `Synthetic ${category.toLocaleLowerCase()} demonstration item`,
+        brand: 'DEMO Sample',
+        company: 'DEMO Supplier',
+        category,
+        price: (15 + categoryIndex + sampleIndex).toFixed(2),
+        available: true,
+        prescription_required: false,
+        ai_assisted: false,
+        image_available: true,
+        image_url: `demo-category:${slug}`,
+        label_information: null,
+        demo_only: true,
+      }))
+    ),
   },
 ]
