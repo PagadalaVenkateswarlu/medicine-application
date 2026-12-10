@@ -1,5 +1,6 @@
 import {
   localDemoFeatures,
+  localDemoKnowledgeSources,
   localDemoMedicineCabinet,
   localDemoMedicalReports,
   localDemoPrivacy,
@@ -7,9 +8,23 @@ import {
   localDemoPublicCatalog,
   localDemoProviderWorkflows,
   localDemoProviderNames,
+  localDemoReadinessChecks,
+  localDemoDisposalPoints,
+  localDemoShareRecipients,
   localDemoStorefrontSettings,
   localDemoWorkspace,
 } from './localDemoData.js'
+import {
+  buildApprovedKnowledgeAnswer,
+  buildBatchAlert,
+  buildCabinetDigest,
+  buildDisposalGuidance,
+  classifyMedicineItem,
+  detectMockAbuse,
+  findCrisisSignal,
+  parseBatchCsv,
+  rankMockRecipients,
+} from './medicineShareRules.js'
 
 const storageKey = 'medicine-application-local-demo-v2'
 const photoDatabase = 'medicine-application-local-demo-photos'
@@ -19,6 +34,15 @@ const maximumPhotoBytes = 5 * 1024 * 1024
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value))
+}
+
+function createShareRecipients() {
+  const verifiedAt = new Date()
+  const reverifyDue = new Date(verifiedAt)
+  reverifyDue.setUTCFullYear(reverifyDue.getUTCFullYear() + 1)
+  return localDemoShareRecipients.map((recipient) => recipient.status === 'mock_verified'
+    ? { ...clone(recipient), verified_at: verifiedAt.toISOString(), reverify_due_at: reverifyDue.toISOString() }
+    : clone(recipient))
 }
 
 function createInitialState() {
@@ -43,6 +67,10 @@ function createInitialState() {
       { purpose: 'subscriptions', granted: false, notice_version: 'demo-v1' },
       { purpose: 'delivery_tracking', granted: false, notice_version: 'demo-v1' },
       { purpose: 'compliance_workflows', granted: false, notice_version: 'demo-v1' },
+      { purpose: 'medicine_share', granted: false, notice_version: 'medicine-share-demo-v1' },
+      { purpose: 'medicine_share_photo', granted: false, notice_version: 'medicine-share-photo-demo-v1' },
+      { purpose: 'caregiver_alerts', granted: false, notice_version: 'caregiver-alerts-demo-v1' },
+      { purpose: 'medicine_share_assistant', granted: false, notice_version: 'medicine-share-assistant-demo-v1' },
     ],
     orders: [],
     reminders: [],
@@ -52,6 +80,7 @@ function createInitialState() {
     providerWorkflows: clone(localDemoProviderWorkflows),
     providerWorkflowsSeeded: true,
     providerWorkflowAudit: [],
+    readinessChecks: {},
     prescriptionScans: clone(localDemoPrescriptionScans),
     chats: [],
     verification: null,
@@ -71,6 +100,30 @@ function createInitialState() {
     clinicApplications: [],
     clinicAudit: [],
     invitations: [],
+    medicineShare: {
+      policy: { minimum_shelf_life_months: null, otc_household_sharing_enabled: false },
+      expiryAlertDays: [90, 30, 0],
+      weeklyReviewAt: null,
+      seasonalReviewAt: null,
+      items: [],
+      guidedRequests: [],
+      appeals: [],
+      householdMembers: [
+        { id: 'DEMO-HOUSEHOLD-MEMBER-001', label: 'DEMO ONLY · Me', role: 'owner', mock_only: true },
+        { id: 'DEMO-HOUSEHOLD-MEMBER-002', label: 'DEMO ONLY · Caregiver-managed member', role: 'caregiver', mock_only: true },
+      ],
+      recipients: createShareRecipients(),
+      requests: [],
+      handovers: [],
+      disputes: [],
+      batchImports: [],
+      batchRecords: [],
+      alerts: [],
+      caregiverAlerts: [],
+      audit: [],
+      ledger: [],
+      reviewFlags: [],
+    },
     nextId: 100,
   }
   const sampleCabinetItem = state.cabinet[0]
@@ -112,13 +165,138 @@ function readState() {
     state.providerWorkflowsSeeded = true
   }
   if (!Array.isArray(state.providerWorkflowAudit)) state.providerWorkflowAudit = []
+  if (!state.readinessChecks || typeof state.readinessChecks !== 'object' || Array.isArray(state.readinessChecks)) {
+    state.readinessChecks = {}
+  }
   if (!Array.isArray(state.consents)) state.consents = []
+  if (!state.medicineShare || typeof state.medicineShare !== 'object') {
+    state.medicineShare = {
+      policy: { minimum_shelf_life_months: null, otc_household_sharing_enabled: false },
+      expiryAlertDays: [90, 30, 0],
+      weeklyReviewAt: null,
+      seasonalReviewAt: null,
+      items: [],
+      guidedRequests: [],
+      appeals: [],
+      householdMembers: [
+        { id: 'DEMO-HOUSEHOLD-MEMBER-001', label: 'DEMO ONLY · Me', role: 'owner', mock_only: true },
+        { id: 'DEMO-HOUSEHOLD-MEMBER-002', label: 'DEMO ONLY · Caregiver-managed member', role: 'caregiver', mock_only: true },
+      ],
+      recipients: createShareRecipients(),
+      requests: [],
+      handovers: [],
+      disputes: [],
+      batchImports: [],
+      batchRecords: [],
+      alerts: [],
+      caregiverAlerts: [],
+      audit: [],
+      ledger: [],
+      reviewFlags: [],
+    }
+  }
+  for (const [key, fallback] of Object.entries({
+    expiryAlertDays: [90, 30, 0],
+    items: [],
+    guidedRequests: [],
+    appeals: [],
+    householdMembers: [
+      { id: 'DEMO-HOUSEHOLD-MEMBER-001', label: 'DEMO ONLY · Me', role: 'owner', mock_only: true },
+      { id: 'DEMO-HOUSEHOLD-MEMBER-002', label: 'DEMO ONLY · Caregiver-managed member', role: 'caregiver', mock_only: true },
+    ],
+    recipients: createShareRecipients(),
+    requests: [],
+    handovers: [],
+    disputes: [],
+    batchImports: [],
+    batchRecords: [],
+    alerts: [],
+    caregiverAlerts: [],
+    audit: [],
+    ledger: [],
+    reviewFlags: [],
+  })) {
+    if (!Array.isArray(state.medicineShare[key])) state.medicineShare[key] = fallback
+  }
+  if (state.medicineShare.expiryAlertDays.some((day) => ![0, 30, 90].includes(day))
+    || new Set(state.medicineShare.expiryAlertDays).size !== state.medicineShare.expiryAlertDays.length) {
+    state.medicineShare.expiryAlertDays = [90, 30, 0]
+  }
+  state.medicineShare.expiryAlertDays.sort((left, right) => right - left)
+  for (const key of ['weeklyReviewAt', 'seasonalReviewAt']) {
+    if (typeof state.medicineShare[key] !== 'string' || Number.isNaN(Date.parse(state.medicineShare[key]))) {
+      state.medicineShare[key] = null
+    }
+  }
+  if (!Object.hasOwn(state.medicineShare, 'weeklyReviewAt')) state.medicineShare.weeklyReviewAt = null
+  if (!Object.hasOwn(state.medicineShare, 'seasonalReviewAt')) state.medicineShare.seasonalReviewAt = null
+  if (!state.medicineShare.policy || typeof state.medicineShare.policy !== 'object') {
+    state.medicineShare.policy = { minimum_shelf_life_months: null, otc_household_sharing_enabled: false }
+  }
   for (const purpose of ['teleconsultation', 'lab_requests', 'health_records', 'payments', 'subscriptions', 'delivery_tracking', 'compliance_workflows']) {
     if (!state.consents.some((item) => item.purpose === purpose)) {
       state.consents.push({ purpose, granted: false, notice_version: 'provider-mock-v1' })
     }
   }
+  for (const purpose of ['medicine_share', 'medicine_share_photo', 'caregiver_alerts', 'medicine_share_assistant']) {
+    if (!state.consents.some((item) => item.purpose === purpose)) {
+      state.consents.push({ purpose, granted: false, notice_version: 'medicine-share-demo-v1' })
+    }
+  }
   return state
+}
+
+function requireShareConsent(state, purpose = 'medicine_share') {
+  requireDemoConsent(state, purpose)
+}
+
+function appendShareAudit(share, action, details = {}) {
+  share.audit.unshift({
+    id: `DEMO-SHARE-AUDIT-${Date.now()}-${share.audit.length + 1}`,
+    action,
+    details: clone(details),
+    created_at: new Date().toISOString(),
+    mock_only: true,
+  })
+}
+
+function evaluateShareItem(share, item) {
+  const result = classifyMedicineItem({
+    ...item,
+    product_name: item.product_name,
+  }, {
+    today: new Date().toISOString().slice(0, 10),
+    minimumShelfLifeMonths: share.policy.minimum_shelf_life_months,
+    otcSharingEnabled: share.policy.otc_household_sharing_enabled,
+    batchRecords: share.batchRecords,
+    coldChainPickupAvailable: share.recipients.some((recipient) =>
+      recipient.status === 'mock_verified' && recipient.cold_chain_pickup === true
+    ),
+  })
+  item.assessment = result
+  item.status = result.status
+  item.updated_at = new Date().toISOString()
+  return result
+}
+
+function findShareItem(share, itemId) {
+  const item = share.items.find((entry) => entry.id === itemId)
+  if (!item) throw new Error('The local mock medicine-share item was not found.')
+  return item
+}
+
+function applyShareDeadlines(state) {
+  const now = Date.now()
+  let changed = false
+  for (const request of [...state.medicineShare.requests, ...state.medicineShare.guidedRequests]) {
+    if (request.status !== 'owner_review_pending_mock' || Date.parse(request.deadline_at) > now) continue
+    request.status = 'fallback_referral_mock'
+    request.next_step = 'The 24-hour mock deadline passed; route to the synthetic partner referral and human support path.'
+    request.timeline.unshift({ event: 'deadline_fallback_referral_mock', created_at: new Date().toISOString() })
+    appendShareAudit(state.medicineShare, 'request_deadline_fallback_mock', { request_id: request.id })
+    changed = true
+  }
+  if (changed) writeState(state)
 }
 
 function writeState(state) {
@@ -130,9 +308,10 @@ function nextId(state) {
   return state.nextId
 }
 
-function listCatalog(state, query = '', category = '') {
+function listCatalog(state, query = '', category = '', region = '') {
   const normalizedQuery = query.trim().toLocaleLowerCase()
   const normalizedCategory = category.trim().toLocaleLowerCase()
+  const normalizedRegions = region.split(',').map((part) => part.trim().toLocaleLowerCase()).filter(Boolean)
   const stores = clone(localDemoPublicCatalog).map((store) => ({
     ...store,
     medicines: store.medicines.map((medicine) => ({
@@ -160,13 +339,125 @@ function listCatalog(state, query = '', category = '') {
         label_information: medicine.label_information || null,
       }))
   }
-  return stores.map((store) => ({
+  return stores.filter((store) =>
+    !normalizedRegions.length || normalizedRegions.includes(store.region?.trim().toLocaleLowerCase())
+  ).map((store) => ({
     ...store,
     medicines: store.medicines.filter((medicine) =>
       (!normalizedQuery || `${medicine.name} ${medicine.generic} ${medicine.brand}`.toLocaleLowerCase().includes(normalizedQuery))
       && (!normalizedCategory || medicine.category?.toLocaleLowerCase() === normalizedCategory)
     ),
   })).filter((store) => (!normalizedQuery && !normalizedCategory) || store.medicines.length > 0)
+}
+
+function catalogTokens(value) {
+  return String(value || '')
+    .normalize('NFKC')
+    .toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter((token) => token && !['demo', 'only', 'sample'].includes(token))
+}
+
+function transpositionDistance(left, right) {
+  if (left === right) return 0
+  const matrix = Array.from({ length: left.length + 1 }, () => [])
+  for (let row = 0; row <= left.length; row += 1) matrix[row][0] = row
+  for (let column = 0; column <= right.length; column += 1) matrix[0][column] = column
+  for (let row = 1; row <= left.length; row += 1) {
+    for (let column = 1; column <= right.length; column += 1) {
+      const cost = left[row - 1] === right[column - 1] ? 0 : 1
+      matrix[row][column] = Math.min(
+        matrix[row - 1][column] + 1,
+        matrix[row][column - 1] + 1,
+        matrix[row - 1][column - 1] + cost,
+      )
+      if (
+        row > 1
+        && column > 1
+        && left[row - 1] === right[column - 2]
+        && left[row - 2] === right[column - 1]
+      ) {
+        matrix[row][column] = Math.min(matrix[row][column], matrix[row - 2][column - 2] + cost)
+      }
+    }
+  }
+  return matrix[left.length][right.length]
+}
+
+function localDemoCatalogMatchScore(query, medicine) {
+  const queryTokens = catalogTokens(query)
+  const identityTokens = catalogTokens(`${medicine.name} ${medicine.generic} ${medicine.brand}`)
+  const productTokens = queryTokens.filter((token) => !/^\d+(?:\.\d+)?$/.test(token) && !['mg', 'mcg', 'g', 'ml', 'iu'].includes(token))
+  if (!productTokens.length || !identityTokens.length) return null
+
+  let score = 0
+  let matchedProductToken = false
+  for (const token of queryTokens) {
+    const isStrength = /^\d+(?:\.\d+)?$/.test(token) || ['mg', 'mcg', 'g', 'ml', 'iu'].includes(token)
+    const exactMatch = identityTokens.includes(token)
+    if (exactMatch) {
+      score += 2
+      if (!isStrength) matchedProductToken = true
+      continue
+    }
+    if (isStrength || token.length < 5) return null
+    const nearMatch = identityTokens.some((candidate) =>
+      Math.abs(candidate.length - token.length) <= 1
+      && transpositionDistance(token, candidate) <= 1
+    )
+    if (!nearMatch) return null
+    score += 1
+    matchedProductToken = true
+  }
+  if (!matchedProductToken) return null
+  const normalizedQuery = queryTokens.join(' ')
+  const normalizedIdentity = identityTokens.join(' ')
+  if (normalizedIdentity.includes(normalizedQuery)) score += 4
+  return score + (medicine.available ? 0.1 : 0)
+}
+
+function addLocalDemoCatalogMatches(state, query, category, region, exactStores) {
+  const search = String(query || '').trim()
+  if (
+    !search
+    || findCrisisSignal(search)
+    || /\b(symptom\w*|diagnos\w*|treat\w*|dosage\w*|dose\w*|side effects?|pregnan\w*|interact\w*|safe to take|can i take|should i take|what should i|how much should|medical advice|overdose\w*|allergic reactions?|headache\w*|fever\w*|pain\w*|cough\w*|rash\w*|nausea\w*|vomit\w*|diarrh\w*|breath\w*|chest pain|bleed\w*|swelling|dizz\w*|blood pressure|blood sugar|pregnant|my child)\b/i.test(search)
+  ) return exactStores
+
+  const candidates = listCatalog(state, '', category, region)
+    .flatMap((store) => store.medicines.map((medicine) => ({
+      store,
+      medicine,
+      score: localDemoCatalogMatchScore(search, medicine),
+    })))
+    .filter((candidate) => candidate.score !== null)
+    .sort((left, right) =>
+      right.score - left.score
+      || left.medicine.name.localeCompare(right.medicine.name)
+      || left.store.name.localeCompare(right.store.name)
+    )
+    .slice(0, 3)
+
+  const stores = new Map(exactStores.map((store) => [
+    store.id,
+    { ...store, medicines: store.medicines.map((medicine) => ({ ...medicine })) },
+  ]))
+  candidates.forEach(({ store, medicine }, index) => {
+    const target = stores.get(store.id) || { ...store, medicines: [] }
+    const existingIndex = target.medicines.findIndex((item) => item.id === medicine.id)
+    const match = {
+      ...(existingIndex >= 0 ? target.medicines[existingIndex] : medicine),
+      ai_assisted: true,
+      ai_match_rank: index + 1,
+      ai_match_reason: 'Product name and requested strength matched this public demo listing.',
+    }
+    if (existingIndex >= 0) target.medicines[existingIndex] = match
+    else target.medicines.push(match)
+    stores.set(store.id, target)
+  })
+  return [...stores.values()].filter((store) => store.medicines.length > 0)
 }
 
 function requireDemoConsent(state, purpose) {
@@ -365,16 +656,31 @@ async function responseFor(method, url, body, state, role) {
   const query = url.searchParams
   if (path === '/api/demo/reset' && method === 'POST') return { reset: true }
   if (path === '/api/features' && method === 'GET') return { features: clone(state.features), synthetic_test_mode: true, offline_demo: true, mock_providers: true }
-  if (path === '/api/public/catalog' && method === 'POST') return listCatalog(state, body?.query || '', body?.category || '')
-  if (path === '/api/public/catalog/nearby' && method === 'POST') return listCatalog(state, body?.query || '', body?.category || '')
+  if (path === '/api/public/catalog' && method === 'POST') {
+    const queryText = body?.query || ''
+    const category = body?.category || ''
+    const region = body?.region || ''
+    const results = listCatalog(state, queryText, category, region)
+    return body?.ai_assist === true
+      ? addLocalDemoCatalogMatches(state, queryText, category, region, results)
+      : results
+  }
+  if (path === '/api/public/catalog/nearby' && method === 'POST') {
+    const queryText = body?.query || ''
+    const category = body?.category || ''
+    const results = listCatalog(state, queryText, category)
+    return body?.ai_assist === true
+      ? addLocalDemoCatalogMatches(state, queryText, category, '', results)
+      : results
+  }
   if (path === '/api/public/catalog/categories' && method === 'POST') {
-    return [...new Set(listCatalog(state).flatMap((store) =>
+    return [...new Set(listCatalog(state, '', '', body?.region || '').flatMap((store) =>
       store.medicines.map((medicine) => medicine.category).filter(Boolean)
     ))].sort((left, right) => left.localeCompare(right, undefined, { sensitivity: 'base' }))
   }
   if (path === '/api/public/catalog/suggestions' && method === 'POST') {
     const queryText = typeof body?.query === 'string' ? body.query.trim() : ''
-    const suggestions = [...new Set(listCatalog(state).flatMap((store) => store.medicines.map((item) => item.name)))]
+    const suggestions = [...new Set(listCatalog(state, '', '', body?.region || '').flatMap((store) => store.medicines.map((item) => item.name)))]
       .filter((name) => !queryText || name.toLocaleLowerCase().includes(queryText.toLocaleLowerCase()))
       .slice(0, 8)
     return { suggestions, correction: null, offline_demo: true }
@@ -523,6 +829,24 @@ async function responseFor(method, url, body, state, role) {
     state.consultations.unshift(request)
     return clone(request)
   }
+  if (path === '/api/store/readiness-lab' && method === 'GET') {
+    if (role !== 'owner') throw new Error('The local readiness lab requires the mock store-owner role.')
+    return { checks: clone(state.readinessChecks), mock_only: true, offline_demo: true }
+  }
+  if (path === '/api/store/readiness-lab' && method === 'PUT') {
+    if (role !== 'owner') throw new Error('The local readiness lab requires the mock store-owner role.')
+    if (Object.keys(body).some((key) => !['check_id', 'status'].includes(key))) {
+      throw new Error('Only a readiness check ID and mock status may be saved.')
+    }
+    const checkIds = new Set(localDemoReadinessChecks.map((item) => item.id))
+    if (!checkIds.has(body.check_id)) throw new Error('Choose a supported local readiness check.')
+    if (!['mock_complete', 'follow_up_needed', 'not_tested'].includes(body.status)) {
+      throw new Error('Choose a supported mock readiness status.')
+    }
+    if (body.status === 'not_tested') delete state.readinessChecks[body.check_id]
+    else state.readinessChecks[body.check_id] = body.status
+    return { checks: clone(state.readinessChecks), mock_only: true, offline_demo: true }
+  }
   const workflowKinds = new Set(['teleconsultation', 'lab_request', 'health_record', 'payment_request', 'subscription', 'delivery_tracking', 'compliance'])
   const workflowConsents = {
     teleconsultation: 'teleconsultation',
@@ -548,6 +872,18 @@ async function responseFor(method, url, body, state, role) {
       ...collectForbiddenKeys(item),
     ])
   }
+  const validatePaymentPayload = (payload) => {
+    const allowedKeys = new Set(['amount_inr', 'purpose', 'test_mode', 'outcome'])
+    if (!payload || Object.keys(payload).some((key) => !allowedKeys.has(key))) {
+      throw new Error('Payment simulations accept only an amount, sample purpose, test flag, and mock outcome.')
+    }
+    if (![99, 499, 999].includes(payload.amount_inr)
+      || payload.purpose !== 'sample_order'
+      || payload.test_mode !== true
+      || !['success', 'failure'].includes(payload.outcome)) {
+      throw new Error('Choose a supported synthetic payment scenario.')
+    }
+  }
   if (path === '/api/customer/provider-workflows' && method === 'GET' && role === 'customer') {
     const kind = url.searchParams.get('kind')
     if (kind && !workflowKinds.has(kind)) throw new Error('Unsupported provider workflow.')
@@ -566,6 +902,7 @@ async function responseFor(method, url, body, state, role) {
     if (collectForbiddenKeys(body?.payload).length) {
       throw new Error('Payment credentials and secrets must not be submitted to this demo.')
     }
+    if (body.kind === 'payment_request') validatePaymentPayload(body.payload)
     const consentPurpose = workflowConsents[body.kind]
     if (consentPurpose && !state.consents.some((item) => item.purpose === consentPurpose && item.granted === true)) {
       throw new Error(`Accept ${consentPurpose} consent before creating this mock request.`)
@@ -593,12 +930,13 @@ async function responseFor(method, url, body, state, role) {
     return clone(request)
   }
   if (path === '/api/store/provider-workflows' && method === 'POST' && role === 'owner') {
-    if (!['subscription', 'compliance'].includes(body?.kind)) {
-      throw new Error('Store owners can create only subscription or compliance mock workflows.')
+    if (!['payment_request', 'subscription', 'compliance'].includes(body?.kind)) {
+      throw new Error('Store owners can create only payment, subscription, or compliance mock workflows.')
     }
     if (collectForbiddenKeys(body?.payload).length) {
       throw new Error('Payment credentials and secrets must not be submitted to this demo.')
     }
+    if (body.kind === 'payment_request') validatePaymentPayload(body.payload)
     if (body.provider !== providerNames[body.kind]) throw new Error('Choose the configured synthetic provider for this workflow.')
     const request = {
       id: `DEMO-WORKFLOW-${nextId(state)}`,
@@ -627,7 +965,15 @@ async function responseFor(method, url, body, state, role) {
     if (!workflow) throw new Error('The mock provider workflow was not found.')
     const sequence = workflowSequences[workflow.kind] || []
     const currentIndex = sequence.indexOf(workflow.status)
-    if (body?.status !== sequence[currentIndex + 1]) {
+    let expectedStatus = sequence[currentIndex + 1]
+    if (workflow.kind === 'payment_request') {
+      if (workflow.status === 'checkout_created_mock') {
+        expectedStatus = workflow.payload?.outcome === 'failure' ? 'payment_failed_mock' : 'payment_succeeded_mock'
+      } else if (workflow.status === 'payment_failed_mock') {
+        expectedStatus = undefined
+      }
+    }
+    if (body?.status !== expectedStatus) {
       throw new Error('Mock workflow status must advance by exactly one valid step.')
     }
     workflow.status = body.status
@@ -656,7 +1002,786 @@ async function responseFor(method, url, body, state, role) {
       state.cabinet = state.cabinet.map((item) => ({ ...item, photo_available: false }))
       await clearPhotos()
     }
+    if (body.purpose === 'medicine_share_photo' && body.granted === false) {
+      for (const item of state.medicineShare.items) {
+        await deletePhoto(`share-${item.id}`)
+        item.photo_available = false
+        item.photo_confirmed = false
+        evaluateShareItem(state.medicineShare, item)
+      }
+    }
+    if (body.purpose === 'medicine_share' && body.granted === false) {
+      for (const item of state.medicineShare.items) await deletePhoto(`share-${item.id}`)
+      state.medicineShare = {
+        policy: { minimum_shelf_life_months: null, otc_household_sharing_enabled: false },
+        items: [],
+        householdMembers: [
+          { id: 'DEMO-HOUSEHOLD-MEMBER-001', label: 'DEMO ONLY · Me', role: 'owner', mock_only: true },
+          { id: 'DEMO-HOUSEHOLD-MEMBER-002', label: 'DEMO ONLY · Caregiver-managed member', role: 'caregiver', mock_only: true },
+        ],
+        recipients: createShareRecipients(),
+        requests: [],
+        handovers: [],
+        disputes: [],
+        batchImports: [],
+        batchRecords: [],
+        alerts: [],
+        caregiverAlerts: [],
+        audit: [],
+        ledger: [],
+        reviewFlags: [],
+      }
+      state.consents = state.consents.map((item) =>
+        ['medicine_share_photo', 'caregiver_alerts', 'medicine_share_assistant'].includes(item.purpose)
+          ? { ...item, granted: false }
+          : item
+      )
+    }
     return { purpose: body.purpose, granted: body.granted, offline_demo: true }
+  }
+  if (path === '/api/customer/medicine-share' && method === 'GET' && role === 'customer') {
+    applyShareDeadlines(state)
+    const share = state.medicineShare
+    const consented = state.consents.some((item) => item.purpose === 'medicine_share' && item.granted === true)
+    if (!consented) {
+      return {
+        consent_required: true,
+        mock_only: true,
+        notice: 'This local synthetic tracker is optional and stores its test records only in this browser.',
+      }
+    }
+    const items = share.items.map((item) => {
+      const assessment = evaluateShareItem(share, item)
+      const clinicOnlyItemHasPassedOtherChecks = item.prescription_required === true
+        && assessment.status === 'RX_RESTRICTED'
+        && assessment.blockers.length === 1
+        && assessment.blockers[0] === 'Prescription-only items cannot be listed person-to-person.'
+      const recommendations = assessment.can_list || clinicOnlyItemHasPassedOtherChecks
+        ? rankMockRecipients(item, share.recipients, {
+          region: 'DEMO NORTH',
+          urgency: 'standard',
+        }).map(({ recipient, reasons }) => ({
+          id: recipient.id,
+          name: recipient.name,
+          distance_km: recipient.distance_km,
+          reasons,
+        }))
+        : []
+      const alertDay = share.expiryAlertDays
+        .filter((days) => assessment.days_to_expiry >= 0 && assessment.days_to_expiry <= days)
+        .sort((left, right) => left - right)[0]
+      return {
+        ...clone(item),
+        assessment: clone(assessment),
+        recommended_recipients: recommendations,
+        expiry_alert_day: alertDay ?? null,
+        review_flags: clone(share.reviewFlags.filter((flag) => flag.item_id === item.id)),
+        appeals: clone(share.appeals.filter((appeal) => appeal.item_id === item.id)),
+      }
+    })
+    const digest = buildCabinetDigest(share.items, share.householdMembers, new Date().toISOString().slice(0, 10), 90)
+    const alerts = share.alerts.filter((alert) => ['owner', 'owner_and_mock_recipient'].includes(alert.audience))
+    return {
+      consent_required: false,
+      policy: clone(share.policy),
+      items,
+      expiry_alert_days: clone(share.expiryAlertDays),
+      weekly_review_at: share.weeklyReviewAt,
+      seasonal_review_at: share.seasonalReviewAt,
+      household_members: clone(share.householdMembers),
+      requests: clone(share.requests),
+      guided_requests: clone(share.guidedRequests),
+      handovers: clone(share.handovers),
+      alerts: clone(alerts),
+      recipients: clone(share.recipients),
+      disposal_points: clone(localDemoDisposalPoints),
+      digest,
+      caregiver_alerts_enabled: state.consents.some((item) => item.purpose === 'caregiver_alerts' && item.granted === true),
+      photo_consent_enabled: state.consents.some((item) => item.purpose === 'medicine_share_photo' && item.granted === true),
+      assistant_consent_enabled: state.consents.some((item) => item.purpose === 'medicine_share_assistant' && item.granted === true),
+      mock_only: true,
+      offline_demo: true,
+    }
+  }
+  if (path === '/api/customer/medicine-share/settings' && method === 'PUT' && role === 'customer') {
+    requireShareConsent(state)
+    if (Object.keys(body || {}).some((key) => key !== 'expiry_alert_days')
+      || !Array.isArray(body?.expiry_alert_days)
+      || body.expiry_alert_days.some((day) => ![0, 30, 90].includes(day))
+      || new Set(body.expiry_alert_days).size !== body.expiry_alert_days.length) {
+      throw new Error('Choose unique expiry alert days from the local demo options: 90, 30, and 0.')
+    }
+    state.medicineShare.expiryAlertDays = [...body.expiry_alert_days].sort((left, right) => right - left)
+    appendShareAudit(state.medicineShare, 'expiry_alert_preferences_changed_mock', {
+      days: state.medicineShare.expiryAlertDays,
+    })
+    return { expiry_alert_days: clone(state.medicineShare.expiryAlertDays), mock_only: true }
+  }
+  if (path === '/api/customer/medicine-share/review' && method === 'POST' && role === 'customer') {
+    requireShareConsent(state)
+    if (!['weekly', 'seasonal'].includes(body?.review_type)) {
+      throw new Error('Choose a supported local review type.')
+    }
+    const completedAt = new Date().toISOString()
+    const key = body.review_type === 'weekly' ? 'weeklyReviewAt' : 'seasonalReviewAt'
+    state.medicineShare[key] = completedAt
+    appendShareAudit(state.medicineShare, `${body.review_type}_cabinet_review_completed_mock`, {})
+    return { review_type: body.review_type, completed_at: completedAt, mock_only: true }
+  }
+  if (path === '/api/customer/medicine-share/items' && method === 'POST' && role === 'customer') {
+    requireShareConsent(state)
+    const allowedKeys = new Set([
+      'product_name', 'strength', 'form', 'pack_size', 'quantity', 'batch_number',
+      'manufacturer', 'expiry_date', 'pack_condition', 'seal_intact',
+      'prescription_required', 'storage_type', 'item_type', 'estimated_waste_value_inr', 'household_member_id',
+    ])
+    if (!body || Object.keys(body).some((key) => !allowedKeys.has(key))) {
+      throw new Error('Only synthetic medicine label fields may be saved; do not enter names, contact details, addresses, diagnoses, or notes.')
+    }
+    for (const key of ['product_name', 'manufacturer', 'batch_number']) {
+      if (!String(body[key] || '').toLocaleLowerCase().includes('demo')) {
+        throw new Error(`Use DEMO ONLY synthetic text for ${key.replaceAll('_', ' ')}.`)
+      }
+    }
+    const textFields = ['product_name', 'strength', 'form', 'pack_size', 'batch_number', 'manufacturer']
+    if (textFields.some((key) => String(body[key] || '').length > 100
+      || /[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(String(body[key] || ''))
+      || /(?:\+?\d[\s().-]*){10,}/.test(String(body[key] || '')))) {
+      throw new Error('Use short synthetic label text only; personal contact details are not accepted.')
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.expiry_date || ''))
+      || Number.isNaN(new Date(`${body.expiry_date}T00:00:00Z`).getTime())
+      || new Date(`${body.expiry_date}T00:00:00Z`).toISOString().slice(0, 10) !== body.expiry_date) {
+      throw new Error('Enter a valid synthetic expiry date.')
+    }
+    if (!['sealed', 'opened', 'damaged'].includes(body.pack_condition)
+      || !['ambient', 'cool', 'cold_chain'].includes(body.storage_type)
+      || typeof body.seal_intact !== 'boolean'
+      || typeof body.prescription_required !== 'boolean') {
+      throw new Error('Choose a supported pack, storage, seal, and prescription test value.')
+    }
+    if (!state.medicineShare.householdMembers.some((member) => member.id === body.household_member_id)) {
+      throw new Error('Choose one of the synthetic household members.')
+    }
+    const quantity = Number(body.quantity)
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
+      throw new Error('Enter a synthetic pack count from 1 to 100.')
+    }
+    const estimatedWasteValue = Number(body.estimated_waste_value_inr || 0)
+    if (!Number.isFinite(estimatedWasteValue) || estimatedWasteValue < 0 || estimatedWasteValue > 100000) {
+      throw new Error('Enter a non-negative synthetic value no greater than ₹100,000.')
+    }
+    const item = {
+      ...clone(body),
+      estimated_waste_value_inr: estimatedWasteValue,
+      id: `DEMO-SHARE-${nextId(state)}`,
+      owner_id: 'DEMO-CUSTOMER-001',
+      household_member_id: body.household_member_id,
+      source: 'manual_mock_entry',
+      photo_confirmed: false,
+      photo_available: false,
+      listing_status: 'private',
+      timeline: [{ event: 'item_logged_mock', created_at: new Date().toISOString() }],
+      created_at: new Date().toISOString(),
+      mock_only: true,
+    }
+    const assessment = evaluateShareItem(state.medicineShare, item)
+    state.medicineShare.items.unshift(item)
+    const flags = detectMockAbuse({ item, recentItems: state.medicineShare.items })
+    for (const flag of flags) {
+      state.medicineShare.reviewFlags.unshift({
+        ...flag,
+        id: `DEMO-REVIEW-${nextId(state)}`,
+        item_id: item.id,
+        status: 'needs_human_review',
+        created_at: new Date().toISOString(),
+        mock_only: true,
+      })
+    }
+    appendShareAudit(state.medicineShare, 'item_logged_mock', { item_id: item.id, decision: assessment.status })
+    return clone(item)
+  }
+  const shareItemMatch = path.match(/^\/api\/customer\/medicine-share\/items\/([^/]+)(?:\/(photo|list|disposal))?$/)
+  if (shareItemMatch && role === 'customer') {
+    requireShareConsent(state)
+    const item = findShareItem(state.medicineShare, decodeURIComponent(shareItemMatch[1]))
+    const action = shareItemMatch[2]
+    if (action === 'photo' && method === 'PUT') {
+      requireShareConsent(state, 'medicine_share_photo')
+      await writePhoto(`share-${item.id}`, body)
+      item.photo_confirmed = true
+      item.photo_available = true
+      item.timeline.unshift({ event: 'synthetic_pack_photo_added', created_at: new Date().toISOString() })
+      evaluateShareItem(state.medicineShare, item)
+      appendShareAudit(state.medicineShare, 'synthetic_pack_photo_added', { item_id: item.id })
+      return { photo_available: true, assessment: clone(item.assessment), mock_only: true }
+    }
+    if (action === 'photo' && method === 'GET') {
+      requireShareConsent(state, 'medicine_share_photo')
+      return readPhoto(`share-${item.id}`)
+    }
+    if (action === 'photo' && method === 'DELETE') {
+      await deletePhoto(`share-${item.id}`)
+      item.photo_confirmed = false
+      item.photo_available = false
+      evaluateShareItem(state.medicineShare, item)
+      return { deleted: true, mock_only: true }
+    }
+    if (action === 'list' && method === 'POST') {
+      const assessment = evaluateShareItem(state.medicineShare, item)
+      if (!assessment.can_list) {
+        throw new Error(`This item cannot be listed in the mock workflow: ${assessment.blockers.join(' ')}`)
+      }
+      item.listing_status = 'listed_mock'
+      item.timeline.unshift({ event: 'listed_mock', created_at: new Date().toISOString() })
+      appendShareAudit(state.medicineShare, 'listing_created_mock', { item_id: item.id, status: assessment.status })
+      return clone(item)
+    }
+    if (action === 'disposal' && method === 'GET') {
+      return buildDisposalGuidance(item, localDemoDisposalPoints, 'DEMO NORTH')
+    }
+  }
+  if (path === '/api/customer/medicine-share/requests' && method === 'POST' && role === 'customer') {
+    requireShareConsent(state)
+    const share = state.medicineShare
+    const item = findShareItem(share, String(body?.item_id || ''))
+    const recipient = share.recipients.find((entry) => entry.id === body?.recipient_id)
+    if (!recipient) throw new Error('Choose a synthetic recipient fixture.')
+    const assessment = evaluateShareItem(share, item)
+    if (!item.prescription_required && (item.listing_status !== 'listed_mock' || !assessment.can_list)) {
+      throw new Error('List an eligible synthetic OTC item before creating a request.')
+    }
+    if (item.prescription_required && item.listing_status === 'listed_mock') {
+      throw new Error('Prescription-only items cannot be publicly listed.')
+    }
+    if (item.prescription_required) {
+      const rxBlockers = assessment.blockers.filter((reason) =>
+        !reason.startsWith('Prescription-only items cannot be listed person-to-person.')
+        && !reason.startsWith('Household OTC sharing is disabled')
+      )
+      if (rxBlockers.length) {
+        throw new Error(`This prescription-only request is blocked by quality checks: ${rxBlockers.join(' ')}`)
+      }
+    }
+    const matches = rankMockRecipients(item, share.recipients, {
+      region: recipient.region,
+      radiusKm: 50,
+    })
+    if (!matches.some((match) => match.recipient.id === recipient.id)) {
+      const flags = detectMockAbuse({ item, request: { recipient_id: recipient.id }, recipients: share.recipients })
+      for (const flag of flags) {
+        share.reviewFlags.unshift({
+          ...flag,
+          id: `DEMO-REVIEW-${nextId(state)}`,
+          item_id: item.id,
+          status: 'needs_human_review',
+          created_at: new Date().toISOString(),
+          mock_only: true,
+        })
+      }
+      appendShareAudit(share, 'recipient_check_blocked', { item_id: item.id, recipient_id: recipient.id })
+      writeState(state)
+      throw new Error('Recipient checks did not pass. Prescription items require a verified licensed recipient and an exact matching synthetic prescription.')
+    }
+    const id = nextId(state)
+    const request = {
+      id: `DEMO-REQ-${id}`,
+      anonymous_id: `ANON-${String(id).padStart(6, '0')}`,
+      item_id: item.id,
+      recipient_id: recipient.id,
+      recipient_name: recipient.name,
+      status: 'owner_review_pending_mock',
+      assigned_owner: 'DEMO-OWNER-001',
+      deadline_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      next_step: 'A mock store owner must review this request within 24 hours.',
+      fallback: 'If no action is recorded by the deadline, route to a synthetic partner referral.',
+      urgency: ['standard', 'urgent'].includes(body?.urgency) ? body.urgency : 'standard',
+      patient_identity_exposed: false,
+      timeline: [{ event: 'request_created_mock', created_at: new Date().toISOString() }],
+      created_at: new Date().toISOString(),
+      mock_only: true,
+    }
+    share.requests.unshift(request)
+    item.timeline.unshift({ event: 'anonymous_request_created_mock', request_id: request.id, created_at: request.created_at })
+    const flags = detectMockAbuse({
+      item,
+      request: { ...request, prescription_required: item.prescription_required },
+      recipients: share.recipients,
+      recentRequests: share.requests.slice(1),
+    })
+    for (const flag of flags) {
+      share.reviewFlags.unshift({
+        ...flag,
+        id: `DEMO-REVIEW-${nextId(state)}`,
+        request_id: request.id,
+        status: 'needs_human_review',
+        created_at: new Date().toISOString(),
+        mock_only: true,
+      })
+    }
+    appendShareAudit(share, 'request_created_mock', {
+      request_id: request.id,
+      anonymous_id: request.anonymous_id,
+      item_id: item.id,
+      recipient_id: recipient.id,
+    })
+    return clone(request)
+  }
+  if (path === '/api/customer/medicine-share' && method === 'POST' && role === 'customer') {
+    if (body?.action === 'create_guided_request') {
+      requireShareConsent(state)
+      const requestText = String(body?.text || '').trim()
+      if (findCrisisSignal(requestText)) {
+        appendShareAudit(state.medicineShare, 'guided_request_crisis_routed_mock', { signal_detected: true })
+        return {
+          stopped: true,
+          crisis: true,
+          message: 'This request flow is paused. If there is immediate danger in India, call 112. For mental health support, call Tele-MANAS on 14416. Verify both numbers before launch.',
+          emergency_number: '112',
+          tele_manas_number: '14416',
+          verify_numbers_before_launch: true,
+          mock_only: true,
+        }
+      }
+      if (!requestText.toLocaleLowerCase().includes('demo')
+        || /[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(requestText)
+        || /(?:\+?\d[\s().-]*){10,}/.test(requestText)) {
+        throw new Error('Use synthetic DEMO ONLY request text; personal contact details are not accepted or stored.')
+      }
+      const fields = body?.fields
+      if (!fields || !['patient', 'clinic'].includes(fields.requester_type)
+        || typeof fields.prescription_required !== 'boolean'
+        || typeof fields.prescription_attached !== 'boolean'
+        || !['standard', 'urgent'].includes(fields.urgency)) {
+        throw new Error('Choose the structured synthetic requester, prescription, and urgency fields.')
+      }
+      const quantity = Number(fields.quantity)
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+        throw new Error('Choose a synthetic requested quantity from 1 to 10.')
+      }
+      for (const key of ['product_name', 'strength']) {
+        const value = String(fields[key] || '').trim()
+        if ((key === 'product_name' && !value.toLocaleLowerCase().includes('demo'))
+          || value.length > 100
+          || /[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(value)
+          || /(?:\+?\d[\s().-]*){10,}/.test(value)) {
+          throw new Error(`Use short DEMO ONLY text for the requested ${key.replaceAll('_', ' ')}.`)
+        }
+      }
+      const id = nextId(state)
+      const prescriptionReferral = fields.prescription_required
+      const request = {
+        id: `DEMO-GUIDED-REQ-${id}`,
+        anonymous_id: `ANON-${String(id).padStart(6, '0')}`,
+        product_name: String(fields.product_name).trim(),
+        strength: String(fields.strength).trim(),
+        quantity,
+        urgency: fields.urgency,
+        requester_type: fields.requester_type,
+        prescription_required: fields.prescription_required,
+        prescription_attached: fields.prescription_attached,
+        status: prescriptionReferral ? 'clinic_referral_required_mock' : 'owner_review_pending_mock',
+        assigned_owner: 'DEMO-OWNER-001',
+        deadline_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        next_step: prescriptionReferral
+          ? fields.prescription_attached
+            ? 'The synthetic attachment marker is not a verified prescription. A licensed clinic must verify the prescription and recipient; use the referral path.'
+            : 'A prescription-only request cannot proceed without a matching prescription; use the synthetic clinic-referral path.'
+          : 'A mock human reviewer must check this structured request within 24 hours.',
+        fallback: 'If no review is recorded by the deadline, use the synthetic partner referral and human-support path.',
+        patient_identity_exposed: false,
+        timeline: [{ event: 'guided_request_created_mock', created_at: new Date().toISOString() }],
+        created_at: new Date().toISOString(),
+        mock_only: true,
+      }
+      state.medicineShare.guidedRequests.unshift(request)
+      appendShareAudit(state.medicineShare, 'guided_request_created_mock', {
+        request_id: request.id,
+        anonymous_id: request.anonymous_id,
+        prescription_referral_required: prescriptionReferral,
+      })
+      return clone(request)
+    }
+    if (body?.action === 'human_escalation') {
+      requireShareConsent(state)
+      requireShareConsent(state, 'medicine_share_assistant')
+      const requestRecord = body.request_id
+        ? [...state.medicineShare.requests, ...state.medicineShare.guidedRequests].find((item) => item.id === body.request_id)
+        : null
+      if (body.request_id && !requestRecord) throw new Error('Choose a mock request from this household to attach a summary.')
+      const summary = requestRecord
+        ? `${requestRecord.anonymous_id}: ${requestRecord.status}. Next step: ${requestRecord.next_step}`
+        : 'Workflow question escalated. The original question text was not retained.'
+      const ticket = {
+        id: `DEMO-SUPPORT-${nextId(state)}`,
+        issue: 'DEMO ONLY · workflow question escalated to human review',
+        request_id: requestRecord?.id || null,
+        summary,
+        status: 'human_follow_up_required',
+        contact_path: 'Local demo human-review queue; no external message sent.',
+        created_at: new Date().toISOString(),
+        mock_only: true,
+      }
+      state.medicineShare.disputes.unshift(ticket)
+      appendShareAudit(state.medicineShare, 'assistant_human_escalation_mock', { ticket_id: ticket.id })
+      return clone(ticket)
+    }
+    if (body?.action === 'assistant') {
+      requireShareConsent(state, 'medicine_share_assistant')
+      const text = String(body?.text || '').trim()
+      if (!text) throw new Error('Enter a synthetic test message.')
+      if (findCrisisSignal(text)) {
+        appendShareAudit(state.medicineShare, 'assistant_crisis_routed', { signal_detected: true })
+        return {
+          stopped: true,
+          crisis: true,
+          message: body.language === 'hi'
+            ? 'यह अनुरोध रोक दिया गया है। भारत में तत्काल खतरे के लिए 112 पर कॉल करें। मानसिक स्वास्थ्य सहायता के लिए Tele-MANAS 14416 पर कॉल करें। लॉन्च से पहले दोनों नंबरों की पुष्टि करें।'
+            : 'This request flow is paused. If there is immediate danger in India, call 112. For mental health support, call Tele-MANAS on 14416. Verify both numbers before launch.',
+          emergency_number: '112',
+          tele_manas_number: '14416',
+          verify_numbers_before_launch: true,
+          mock_only: true,
+        }
+      }
+      const answer = buildApprovedKnowledgeAnswer(text, localDemoKnowledgeSources, body.language === 'hi' ? 'hi' : 'en')
+      appendShareAudit(state.medicineShare, 'assistant_reply_mock', { referral_required: answer.referral_required })
+      return { ...answer, human_help_available: true, mock_only: true }
+    }
+    if (body?.action === 'simulate_alert') {
+      requireShareConsent(state, 'caregiver_alerts')
+      if (!['sms', 'whatsapp', 'in_app'].includes(body.channel) || body.recipient_id !== 'DEMO-CAREGIVER-001') {
+        throw new Error('Choose the opted-in synthetic caregiver and a supported simulation channel.')
+      }
+      const alert = {
+        id: `DEMO-ALERT-${nextId(state)}`,
+        recipient_id: 'DEMO-CAREGIVER-001',
+        channel: body.channel,
+        message: 'DEMO ONLY: Your household medicine tracker has an update. Reply STOP to opt out. No message was sent.',
+        sent: false,
+        simulated: true,
+        created_at: new Date().toISOString(),
+      }
+      state.medicineShare.caregiverAlerts.unshift(alert)
+      appendShareAudit(state.medicineShare, 'caregiver_alert_simulated', { channel: body.channel })
+      return clone(alert)
+    }
+    throw new Error('Choose a supported local medicine-share action.')
+  }
+  if (path === '/api/store/medicine-share/operations' && method === 'GET' && role === 'owner') {
+    applyShareDeadlines(state)
+    const share = state.medicineShare
+    const ledger = [...share.ledger].sort((left, right) =>
+      left.expiry_date.localeCompare(right.expiry_date) || left.created_at.localeCompare(right.created_at)
+    )
+    return {
+      policy: clone(share.policy),
+      recipients: clone(share.recipients),
+      requests: clone(share.requests),
+      guided_requests: clone(share.guidedRequests),
+      handovers: clone(share.handovers),
+      disputes: clone(share.disputes),
+      review_flags: clone(share.reviewFlags),
+      appeals: clone(share.appeals),
+      ledger,
+      batch_imports: clone(share.batchImports),
+      audit: clone(share.audit),
+      monthly_report: {
+        month: new Date().toISOString().slice(0, 7),
+        completed_handovers: share.handovers.filter((item) => item.status === 'both_confirmed_mock').length,
+        item_count: ledger.length,
+        estimated_waste_value_inr: ledger.reduce((sum, item) => sum + Number(item.estimated_waste_value_inr || 0), 0),
+        mock_only: true,
+      },
+      mock_only: true,
+      offline_demo: true,
+    }
+  }
+  const guidedRequestReviewMatch = path.match(/^\/api\/store\/medicine-share\/guided-requests\/([^/]+)$/)
+  if (guidedRequestReviewMatch && method === 'PATCH' && role === 'owner') {
+    const request = state.medicineShare.guidedRequests.find((entry) => entry.id === decodeURIComponent(guidedRequestReviewMatch[1]))
+    if (!request) throw new Error('The local guided request was not found.')
+    const decision = body?.decision
+    if (!['referral_recorded_mock', 'follow_up_plan_recorded_mock'].includes(decision)) {
+      throw new Error('Choose a supported local referral or follow-up decision.')
+    }
+    request.review_status = 'reviewed_mock'
+    request.review_decision = decision
+    request.reviewed_by = 'DEMO-OWNER-001'
+    request.reviewed_at = new Date().toISOString()
+    request.next_step = decision === 'referral_recorded_mock'
+      ? 'A synthetic referral plan was recorded locally; no external referral was sent.'
+      : 'A synthetic human follow-up plan was recorded locally; no external contact was sent.'
+    request.timeline.unshift({ event: decision, created_at: request.reviewed_at })
+    appendShareAudit(state.medicineShare, 'guided_request_reviewed_mock', {
+      request_id: request.id,
+      decision,
+    })
+    return clone(request)
+  }
+  if (path === '/api/store/medicine-share/policy' && method === 'PUT' && role === 'owner') {
+    if (Object.keys(body || {}).some((key) => !['minimum_shelf_life_months', 'otc_household_sharing_enabled'].includes(key))) {
+      throw new Error('Only local synthetic policy test values may be configured.')
+    }
+    const months = body.minimum_shelf_life_months
+    if (months !== null && (!Number.isInteger(months) || months < 1 || months > 36)) {
+      throw new Error('Choose no threshold or a synthetic test threshold from 1 to 36 months.')
+    }
+    if (typeof body.otc_household_sharing_enabled !== 'boolean') {
+      throw new Error('Choose a boolean OTC test flag.')
+    }
+    state.medicineShare.policy = {
+      minimum_shelf_life_months: months,
+      otc_household_sharing_enabled: body.otc_household_sharing_enabled,
+      mock_policy_only: true,
+    }
+    state.medicineShare.items.forEach((item) => evaluateShareItem(state.medicineShare, item))
+    appendShareAudit(state.medicineShare, 'mock_policy_changed', { minimum_shelf_life_months: months, otc_household_sharing_enabled: body.otc_household_sharing_enabled })
+    return clone(state.medicineShare.policy)
+  }
+  const recipientReviewMatch = path.match(/^\/api\/store\/medicine-share\/recipients\/([^/]+)$/)
+  if (recipientReviewMatch && method === 'PATCH' && role === 'owner') {
+    const recipient = state.medicineShare.recipients.find((entry) => entry.id === decodeURIComponent(recipientReviewMatch[1]))
+    if (!recipient) throw new Error('The synthetic recipient fixture was not found.')
+    if (Object.keys(body || {}).some((key) => !['status', 'registration_verified', 'license_verified'].includes(key))
+      || !['mock_verified', 'pending_review'].includes(body?.status)) {
+      throw new Error('Choose an explicit synthetic recipient review state.')
+    }
+    if (body.status === 'mock_verified'
+      && (body.registration_verified !== true || (recipient.license_required && body.license_verified !== true))) {
+      throw new Error('The synthetic review fixture must mark required registration and licence checks before approval.')
+    }
+    Object.assign(recipient, {
+      status: body.status,
+      registration_verified: body.registration_verified === true,
+      license_verified: body.license_verified === true,
+      reviewed_at: new Date().toISOString(),
+      reviewed_by: 'DEMO-OWNER-001',
+      verified_at: body.status === 'mock_verified' ? new Date().toISOString() : null,
+      reverify_due_at: body.status === 'mock_verified'
+        ? (() => {
+          const due = new Date()
+          due.setUTCFullYear(due.getUTCFullYear() + 1)
+          return due.toISOString()
+        })()
+        : null,
+    })
+    appendShareAudit(state.medicineShare, 'recipient_reviewed_mock', { recipient_id: recipient.id, status: recipient.status })
+    return clone(recipient)
+  }
+  const disputeReviewMatch = path.match(/^\/api\/store\/medicine-share\/disputes\/([^/]+)$/)
+  if (disputeReviewMatch && method === 'PATCH' && role === 'owner') {
+    const dispute = state.medicineShare.disputes.find((entry) => entry.id === decodeURIComponent(disputeReviewMatch[1]))
+    if (!dispute) throw new Error('The local mock dispute was not found.')
+    if (body?.status !== 'resolved_mock' || !String(body?.resolution || '').toLocaleLowerCase().includes('demo')) {
+      throw new Error('Use an explicit synthetic resolution note; no real dispute may be resolved here.')
+    }
+    dispute.status = 'resolved_mock'
+    dispute.resolution = String(body.resolution).slice(0, 160)
+    dispute.reviewed_by = 'DEMO-OWNER-001'
+    dispute.resolved_at = new Date().toISOString()
+    appendShareAudit(state.medicineShare, 'dispute_reviewed_mock', { dispute_id: dispute.id })
+    return clone(dispute)
+  }
+  const reviewFlagMatch = path.match(/^\/api\/store\/medicine-share\/review-flags\/([^/]+)$/)
+  if (reviewFlagMatch && method === 'PATCH' && role === 'owner') {
+    const flag = state.medicineShare.reviewFlags.find((entry) => entry.id === decodeURIComponent(reviewFlagMatch[1]))
+    if (!flag) throw new Error('The local mock review flag was not found.')
+    if (body?.status !== 'reviewed_mock' || !String(body?.decision || '').toLocaleLowerCase().includes('demo')) {
+      throw new Error('Choose a human review action with a synthetic decision note.')
+    }
+    flag.status = 'reviewed_mock'
+    flag.decision = String(body.decision).slice(0, 160)
+    flag.reviewed_by = 'DEMO-OWNER-001'
+    flag.reviewed_at = new Date().toISOString()
+    appendShareAudit(state.medicineShare, 'abuse_flag_reviewed_mock', { flag_id: flag.id, code: flag.code })
+    return clone(flag)
+  }
+  const appealReviewMatch = path.match(/^\/api\/store\/medicine-share\/appeals\/([^/]+)$/)
+  if (appealReviewMatch && method === 'PATCH' && role === 'owner') {
+    const appeal = state.medicineShare.appeals.find((entry) => entry.id === decodeURIComponent(appealReviewMatch[1]))
+    if (!appeal) throw new Error('The local mock appeal was not found.')
+    if (body?.status !== 'reviewed_mock' || !String(body?.decision || '').toLocaleLowerCase().includes('demo')) {
+      throw new Error('Choose a human review action with a synthetic decision note.')
+    }
+    appeal.status = 'reviewed_mock'
+    appeal.decision = String(body.decision).slice(0, 160)
+    appeal.reviewed_by = 'DEMO-OWNER-001'
+    appeal.reviewed_at = new Date().toISOString()
+    appendShareAudit(state.medicineShare, 'appeal_reviewed_mock', { appeal_id: appeal.id, item_id: appeal.item_id })
+    return clone(appeal)
+  }
+  if (path === '/api/customer/medicine-share/appeals' && method === 'POST' && role === 'customer') {
+    requireShareConsent(state)
+    if (Object.keys(body || {}).some((key) => key !== 'item_id') || typeof body?.item_id !== 'string') {
+      throw new Error('Choose an item from this local tracker to appeal.')
+    }
+    const item = state.medicineShare.items.find((entry) => entry.id === body.item_id)
+    if (!item || item.owner_id !== 'DEMO-CUSTOMER-001') throw new Error('The local mock item was not found.')
+    const flag = state.medicineShare.reviewFlags.find((entry) =>
+      entry.item_id === item.id && entry.status !== 'reviewed_mock'
+    )
+    if (!flag) throw new Error('There is no open mock review decision to appeal for this item.')
+    const existing = state.medicineShare.appeals.find((entry) =>
+      entry.flag_id === flag.id && entry.status !== 'reviewed_mock'
+    )
+    if (existing) return { ...clone(existing), idempotent_replay: true }
+    const appeal = {
+      id: `DEMO-APPEAL-${nextId(state)}`,
+      item_id: item.id,
+      flag_id: flag.id,
+      reason: 'DEMO ONLY · customer requested human review of this item decision',
+      status: 'appeal_needs_human_review',
+      contact_path: 'Local demo human-review queue; no external message sent.',
+      created_at: new Date().toISOString(),
+      mock_only: true,
+    }
+    state.medicineShare.appeals.unshift(appeal)
+    item.timeline.unshift({ event: 'human_review_appeal_submitted_mock', appeal_id: appeal.id, created_at: appeal.created_at })
+    appendShareAudit(state.medicineShare, 'appeal_submitted_mock', { appeal_id: appeal.id, item_id: item.id, flag_id: flag.id })
+    return clone(appeal)
+  }
+  const requestReportMatch = path.match(/^\/api\/customer\/medicine-share\/requests\/([^/]+)\/report$/)
+  if (requestReportMatch && method === 'POST' && role === 'customer') {
+    requireShareConsent(state)
+    const request = [...state.medicineShare.requests, ...state.medicineShare.guidedRequests]
+      .find((entry) => entry.id === decodeURIComponent(requestReportMatch[1]))
+    if (!request) throw new Error('The local mock request was not found.')
+    const dispute = {
+      id: `DEMO-DISPUTE-${nextId(state)}`,
+      request_id: request.id,
+      issue: String(body?.issue || '').trim().slice(0, 160) || 'Synthetic issue reported',
+      status: 'human_follow_up_required',
+      contact_path: 'Local demo human-review queue; no external message sent.',
+      created_at: new Date().toISOString(),
+      mock_only: true,
+    }
+    state.medicineShare.disputes.unshift(dispute)
+    request.timeline.unshift({ event: 'problem_reported_mock', dispute_id: dispute.id, created_at: dispute.created_at })
+    appendShareAudit(state.medicineShare, 'request_problem_reported_mock', { request_id: request.id, dispute_id: dispute.id })
+    return clone(dispute)
+  }
+  if (path === '/api/store/medicine-share/batch-import' && method === 'POST' && role === 'owner') {
+    const records = parseBatchCsv(body?.csv)
+    const importKey = JSON.stringify(records
+      .map((record) => `${record.product_name}|${record.manufacturer}|${record.batch_number}|${record.list_month}|${record.reason}`)
+      .sort())
+    const existing = state.medicineShare.batchImports.find((entry) => entry.idempotency_key === importKey)
+    if (existing) return { ...clone(existing), idempotent_replay: true, mock_only: true }
+    const importRecord = {
+      id: `DEMO-BATCH-IMPORT-${nextId(state)}`,
+      idempotency_key: importKey,
+      imported_count: records.length,
+      list_months: [...new Set(records.map((record) => record.list_month))],
+      imported_at: new Date().toISOString(),
+      mock_only: true,
+    }
+    state.medicineShare.batchImports.unshift(importRecord)
+    state.medicineShare.batchRecords.push(...records.map((record) => ({ ...record, import_id: importRecord.id })))
+    let matchedCount = 0
+    for (const item of state.medicineShare.items) {
+      const assessment = evaluateShareItem(state.medicineShare, item)
+      if (!assessment.matched_batch) continue
+      matchedCount += 1
+      item.timeline.unshift({ event: 'synthetic_batch_match', import_id: importRecord.id, created_at: importRecord.imported_at })
+      for (const language of ['en', 'hi']) {
+        state.medicineShare.alerts.unshift({
+          id: `DEMO-BATCH-ALERT-${nextId(state)}`,
+          item_id: item.id,
+          import_id: importRecord.id,
+          audience: 'owner_and_mock_recipient',
+          language,
+          message: buildBatchAlert(item, assessment.matched_batch, language),
+          delivered: false,
+          simulated: true,
+          created_at: importRecord.imported_at,
+          mock_only: true,
+        })
+      }
+    }
+    importRecord.matched_items = matchedCount
+    appendShareAudit(state.medicineShare, 'synthetic_batch_list_imported', { import_id: importRecord.id, imported_count: records.length, matched_items: matchedCount })
+    return clone(importRecord)
+  }
+  const requestActionMatch = path.match(/^\/api\/store\/medicine-share\/requests\/([^/]+)$/)
+  if (requestActionMatch && method === 'PATCH' && role === 'owner') {
+    const share = state.medicineShare
+    const request = share.requests.find((entry) => entry.id === decodeURIComponent(requestActionMatch[1]))
+    if (!request) throw new Error('The local mock request was not found.')
+    if (!['accepted_mock', 'declined_mock', 'human_review_mock'].includes(body?.status)) {
+      throw new Error('Choose an explicit human review action.')
+    }
+    if (request.status !== 'owner_review_pending_mock') throw new Error('This mock request was already reviewed.')
+    request.status = body.status
+    request.next_step = body.status === 'accepted_mock'
+      ? 'Coordinate a synthetic handover; donor and recipient confirmations are both required.'
+      : body.status === 'declined_mock' ? 'No handover will be created; refer to a human support path.' : 'A human reviewer must resolve this request.'
+    request.timeline.unshift({ event: body.status, created_at: new Date().toISOString() })
+    if (body.status === 'accepted_mock') {
+      const item = findShareItem(share, request.item_id)
+      const handover = {
+        id: `DEMO-HANDOVER-${nextId(state)}`,
+        request_id: request.id,
+        item_id: item.id,
+        donor_confirmed: false,
+        recipient_confirmed: false,
+        status: 'awaiting_two_party_confirmation_mock',
+        timeline: [{ event: 'handover_created_mock', created_at: new Date().toISOString() }],
+        mock_only: true,
+      }
+      share.handovers.unshift(handover)
+      request.handover_id = handover.id
+      item.timeline.unshift({ event: 'approved_mock', request_id: request.id, created_at: new Date().toISOString() })
+    }
+    appendShareAudit(share, 'request_human_reviewed_mock', { request_id: request.id, status: request.status })
+    return clone(request)
+  }
+  const handoverMatch = path.match(/^\/api\/(?:customer|store)\/medicine-share\/handovers\/([^/]+)\/(confirm|report)$/)
+  if (handoverMatch && method === 'POST') {
+    const share = state.medicineShare
+    const handover = share.handovers.find((entry) => entry.id === decodeURIComponent(handoverMatch[1]))
+    if (!handover) throw new Error('The local mock handover was not found.')
+    if (handoverMatch[2] === 'report') {
+      if (!['customer', 'owner'].includes(role)) throw new Error('Sign in to report a mock handover problem.')
+      const dispute = {
+        id: `DEMO-DISPUTE-${nextId(state)}`,
+        handover_id: handover.id,
+        issue: String(body?.issue || '').trim().slice(0, 160) || 'Synthetic issue reported',
+        status: 'human_follow_up_required',
+        contact_path: 'Local demo human-review queue; no external message sent.',
+        created_at: new Date().toISOString(),
+        mock_only: true,
+      }
+      share.disputes.unshift(dispute)
+      handover.timeline.unshift({ event: 'problem_reported_mock', dispute_id: dispute.id, created_at: dispute.created_at })
+      appendShareAudit(share, 'handover_problem_reported_mock', { handover_id: handover.id, dispute_id: dispute.id })
+      return clone(dispute)
+    }
+    if (!['customer', 'owner'].includes(role)) throw new Error('Sign in to confirm a mock handover.')
+    if (handover.status === 'both_confirmed_mock') throw new Error('Both mock parties have already confirmed this handover.')
+    const party = role === 'customer' ? 'donor' : 'recipient'
+    handover[`${party}_confirmed`] = true
+    handover[`${party}_confirmed_at`] = new Date().toISOString()
+    handover.timeline.unshift({ event: `${party}_confirmed_mock`, created_at: new Date().toISOString() })
+    if (handover.donor_confirmed && handover.recipient_confirmed) {
+      handover.status = 'both_confirmed_mock'
+      const item = findShareItem(share, handover.item_id)
+      share.ledger.push({
+        id: `DEMO-LEDGER-${nextId(state)}`,
+        handover_id: handover.id,
+        item_id: item.id,
+        item_name: item.product_name,
+        expiry_date: item.expiry_date,
+        quantity: item.quantity,
+        estimated_waste_value_inr: item.estimated_waste_value_inr || 0,
+        created_at: new Date().toISOString(),
+        staff_id: 'DEMO-STAFF-001',
+        mock_only: true,
+      })
+      item.timeline.unshift({ event: 'received_and_confirmed_mock', handover_id: handover.id, created_at: new Date().toISOString() })
+    }
+    appendShareAudit(share, `${party}_handover_confirmation_mock`, { handover_id: handover.id })
+    return clone(handover)
   }
   if (path === '/api/medicine-cabinet/capabilities' && method === 'GET' && role === 'customer') {
     const photoConsent = state.consents.some((item) => item.purpose === 'medicine_cabinet_photo' && item.granted)

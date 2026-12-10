@@ -93,6 +93,9 @@ class MedicineSafetyTests(unittest.TestCase):
         self.assertFalse(opened["can_list"])
         self.assertIn("opened_pack", {reason["code"] for reason in opened["blocking_reasons"]})
         self.assertTrue(any(reason["code"] == "safe_disposal" for reason in opened["notices"]))
+        disposal_notice = next(reason["message"] for reason in opened["notices"] if reason["code"] == "safe_disposal")
+        self.assertIn("Never flush or pour medicines down drains.", disposal_notice)
+        self.assertNotIn("Do not flush it unless", disposal_notice)
         self.assertIn("expired", {reason["code"] for reason in expired["blocking_reasons"]})
         self.assertIn("expiry_too_soon", {reason["code"] for reason in too_soon["blocking_reasons"]})
 

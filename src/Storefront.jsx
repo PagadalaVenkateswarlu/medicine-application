@@ -13,6 +13,7 @@ import { useLocalization } from './lib/localization'
 import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
 import { followSystemTheme, getInitialTheme, saveThemePreference } from './lib/themePreference'
 import MedicineCabinet from './MedicineCabinet'
+import MedicineShareLab from './MedicineShareLab'
 import MedicineProductImage from './MedicineProductImage'
 import ProviderMockWorkspace from './ProviderMockWorkspace'
 import { DiagnosticServiceArtwork, HealthCategoryIllustration } from './HealthIllustration'
@@ -33,12 +34,10 @@ const privacyNoticeVersion = '2026-11-09-v1'
 const inboxRefreshIntervalMs = 60 * 1000
 const customerNavigationTabs = [
   { page: 'pharmacies', label: 'Pharmacy Directory', mobileLabel: 'Pharmacies', icon: '⌖' },
-  { page: 'home', label: 'Medicine Finder', mobileLabel: 'Medicines', icon: '⌕' },
-  { page: 'requests', label: 'My Requests', mobileLabel: 'Requests', icon: '▤' },
-  { page: 'account', label: 'My Account', mobileLabel: 'Account', icon: '◉' },
-  { page: 'care', label: 'Health Hub', mobileLabel: 'Health Hub', icon: '✦' },
+  { page: 'account', label: 'My MedVaidya', mobileLabel: 'My account', icon: '◉' },
 ]
-const customerNavigationPageIds = new Set([...customerNavigationTabs.map(({ page }) => page), 'quick-order'])
+const customerHubPageIds = new Set(['account', 'requests', 'care'])
+const customerNavigationPageIds = new Set([...customerNavigationTabs.map(({ page }) => page), ...customerHubPageIds, 'home', 'quick-order'])
 const diagnosticCategoryById = new Map(
   [...demoImagingCategories, ...demoConditionCategories].map((category) => [category.id, category]),
 )
@@ -456,6 +455,7 @@ function PharmacyDetailsPage({
   cart,
   cartStore,
   busy,
+  catalogAiAssist,
   syntheticTestMode,
   catalogQuery,
   error,
@@ -468,9 +468,33 @@ function PharmacyDetailsPage({
   onOpenSourcingRequest,
 }) {
   const { t } = useLocalization()
+  const [activeDetailTab, setActiveDetailTab] = useState('products')
+  const [selectedCategory, setSelectedCategory] = useState('')
   const titleId = `pharmacy-details-${store.id}`
   const demoOnlyStore = store.demo_only === true
   const availableMedicines = store.medicines.filter((medicine) => medicine.available)
+  const categories = [...new Set(store.medicines.map((medicine) => medicine.category?.trim()).filter(Boolean))]
+    .sort((left, right) => left.localeCompare(right, undefined, { sensitivity: 'base' }))
+  const visibleMedicines = activeDetailTab === 'categories' && selectedCategory
+    ? store.medicines.filter((medicine) => medicine.category === selectedCategory)
+    : store.medicines
+  const categoryCounts = categories.map((category) => ({
+    name: category,
+    count: store.medicines.filter((medicine) => medicine.category === category).length,
+  }))
+  const detailTabOrder = ['products', 'categories', 'labs']
+  const aiCatalogMatches = store.medicines
+    .filter((medicine) => medicine.ai_assisted)
+    .map((medicine) => ({ store, medicine }))
+  function moveDetailTab(event) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const currentIndex = detailTabOrder.indexOf(activeDetailTab)
+    const offset = event.key === 'ArrowRight' ? 1 : -1
+    const nextTab = detailTabOrder[(currentIndex + offset + detailTabOrder.length) % detailTabOrder.length]
+    setActiveDetailTab(nextTab)
+    document.getElementById(`${titleId}-${nextTab}-tab`)?.focus()
+  }
 
   return <section className="storefront-pharmacy-detail-page" aria-labelledby={titleId}>
     <nav className="storefront-pharmacy-detail-breadcrumbs" aria-label={t('Breadcrumb')}>
@@ -497,41 +521,137 @@ function PharmacyDetailsPage({
         <span><strong>{t('Email')}</strong>{store.email ? <a href={`mailto:${encodeURIComponent(store.email)}`}>{store.email}</a> : <span>{t('Not provided')}</span>}</span>
       </div>
     </div>
-    <section className="storefront-pharmacy-detail-listings" aria-labelledby={`${titleId}-listings`}>
-      <div className="storefront-pharmacy-detail-listings-heading">
-        <div>
-          <p className="storefront-eyebrow">{t('PUBLIC PHARMACY CATALOG')}</p>
-          <h2 id={`${titleId}-listings`}>{t('Listed medicines')}</h2>
-        </div>
-        <span>{store.medicines.length} {t(store.medicines.length === 1 ? 'listing' : 'listings')}</span>
-      </div>
-      {store.medicines.length ? <div className="storefront-medicines">{store.medicines.map((medicine) => <div className="storefront-medicine" key={medicine.id}>
-        <MedicineProductImage
-          medicineId={medicine.id}
-          name={medicine.name}
-          imageUrl={medicine.image_url}
-          imageAvailable={medicine.image_available}
-          category={medicine.category}
-          demoIllustration={store.name.startsWith('DEMO ONLY -')}
-          showCaption
+    <div className="storefront-pharmacy-detail-content">
+      <section className="storefront-pharmacy-detail-listings" aria-labelledby={`${titleId}-listings`}>
+        <nav className="storefront-store-detail-tabs" role="tablist" aria-label={t('Pharmacy services')}>
+          <button type="button" role="tab" id={`${titleId}-products-tab`} tabIndex={activeDetailTab === 'products' ? 0 : -1} aria-selected={activeDetailTab === 'products'} aria-controls={`${titleId}-products-panel`} className={activeDetailTab === 'products' ? 'active' : ''} onKeyDown={moveDetailTab} onClick={() => setActiveDetailTab('products')}>{t('All medicines')}</button>
+          <button type="button" role="tab" id={`${titleId}-categories-tab`} tabIndex={activeDetailTab === 'categories' ? 0 : -1} aria-selected={activeDetailTab === 'categories'} aria-controls={`${titleId}-products-panel`} className={activeDetailTab === 'categories' ? 'active' : ''} onKeyDown={moveDetailTab} onClick={() => setActiveDetailTab('categories')}>{t('Categories')}</button>
+          <button type="button" role="tab" id={`${titleId}-labs-tab`} tabIndex={activeDetailTab === 'labs' ? 0 : -1} aria-selected={activeDetailTab === 'labs'} aria-controls={`${titleId}-labs-panel`} className={activeDetailTab === 'labs' ? 'active' : ''} onKeyDown={moveDetailTab} onClick={() => setActiveDetailTab('labs')}>{t('Lab services')}</button>
+        </nav>
+        {activeDetailTab !== 'labs' ? <div id={`${titleId}-products-panel`} role="tabpanel" tabIndex={0} aria-labelledby={`${titleId}-${activeDetailTab === 'categories' ? 'categories' : 'products'}-tab`}>
+          {activeDetailTab === 'categories' && <div className="storefront-store-category-tabs" aria-label={t('Medicine categories')}>
+            <button type="button" className={!selectedCategory ? 'active' : ''} aria-pressed={!selectedCategory} onClick={() => setSelectedCategory('')}>{t('All categories')}</button>
+            {categories.map((category) => <button type="button" className={selectedCategory === category ? 'active' : ''} aria-pressed={selectedCategory === category} key={category} onClick={() => setSelectedCategory(category)}>{t(category)} <span>{categoryCounts.find((item) => item.name === category)?.count}</span></button>)}
+            {!categories.length && <p>{t('This pharmacy has not assigned categories to its listed medicines.')}</p>}
+          </div>}
+          <div className="storefront-pharmacy-detail-listings-heading">
+            <div>
+              <p className="storefront-eyebrow">{t('PUBLIC PHARMACY CATALOG')}</p>
+              <h2 id={`${titleId}-listings`}>{activeDetailTab === 'categories' && selectedCategory ? t(selectedCategory) : t('Listed medicines')}</h2>
+            </div>
+            <span>{visibleMedicines.length} {t(visibleMedicines.length === 1 ? 'listing' : 'listings')}</span>
+          </div>
+          {visibleMedicines.length ? <div className="storefront-medicines">{visibleMedicines.map((medicine) => <div className="storefront-medicine" key={medicine.id}>
+            <MedicineProductImage
+              medicineId={medicine.id}
+              name={medicine.name}
+              imageUrl={medicine.image_url}
+              imageAvailable={medicine.image_available}
+              category={medicine.category}
+              demoIllustration={store.name.startsWith('DEMO ONLY -')}
+              showCaption
+            />
+            <div className="storefront-medicine-info">
+              <strong>{medicine.name}</strong>
+              {medicine.generic && <span>{t('Generic name')}: {medicine.generic}</span>}
+              {medicine.brand && <span>{t('Brand')}: {medicine.brand}</span>}
+              {medicine.company && <span>{t('Manufacturer')}: {medicine.company}</span>}
+              {medicine.category && <span>{t('Category')}: {medicine.category}</span>}
+              {medicine.ai_assisted && <small className="storefront-ai-match">{t('Possible listing match · check the exact product name, strength, and form with the pharmacy before requesting.')}</small>}
+              <small>{medicine.available ? t('Availability reported') : t('Currently out of stock')}</small>
+              {medicine.image_available && <small>{t('Confirm the exact product and strength with the pharmacy; this image is store-supplied.')}</small>}
+              {medicine.prescription_required && <small className="prescription-note">{syntheticTestMode ? t('Prescription test · review simulation only') : t('Prescription required · pharmacist review')}</small>}
+              <MedicineLabelInformation information={medicine.label_information} medicineName={medicine.name} />
+            </div>
+            <div className="storefront-medicine-actions"><strong>₹{medicine.price}</strong>{demoOnlyStore ? <span className="storefront-demo-unavailable">{t('Demo sample · not orderable')}</span> : medicine.available ? account ? <button type="button" disabled={busy || cartStore !== store.id} onClick={() => onAddToCart(store.id, medicine.id)}>{cart[medicine.id] ? `Add another (${cart[medicine.id]})` : t('Add to request')}</button> : <button type="button" className="storefront-button secondary" onClick={onSignIn}>{t('Sign in to request')}</button> : account ? <button type="button" className="storefront-button secondary" disabled={busy} onClick={() => onOpenSourcingRequest(store.id, medicine.name)}>{t('Ask this pharmacy to source')}</button> : <button type="button" className="storefront-button secondary" onClick={onSignIn}>{t('Sign in to request')}</button>}</div>
+          </div>)}</div> : catalogQuery && activeDetailTab !== 'categories' && !error ? <div className="storefront-no-match">{t('No matching listing here. You can ask this pharmacy to source the medicine.')}
+            {account && <div className="storefront-store-order-actions"><a className="storefront-button secondary" href={webSearchUrl} target="_blank" rel="noopener noreferrer">{t('Search the web')}</a><button type="button" className="storefront-button" onClick={() => onOpenSourcingRequest(store.id)}>{t('Request from {storeName}').replace('{storeName}', store.name)}</button></div>}
+          </div> : <p className="storefront-no-match">{activeDetailTab === 'categories' ? t('No medicines match this category.') : t('This pharmacy has no listed medicines yet.')}</p>}
+        </div> : <section id={`${titleId}-labs-panel`} role="tabpanel" tabIndex={0} aria-labelledby={`${titleId}-labs-tab`} className="storefront-store-lab-empty">
+          <p className="storefront-eyebrow">{t('LOCAL SERVICE DIRECTORY')}</p>
+          <h2>{t('Lab services are not listed yet')}</h2>
+          <p>{t('This pharmacy has not provided verified lab or diagnostic service listings. No provider, test booking, price, or report service is connected here.')}</p>
+        </section>}
+      </section>
+      <aside className="storefront-store-insights" aria-label={t('Pharmacy catalog information')}>
+        <p className="storefront-eyebrow">{t('CATALOG GUIDE')}</p>
+        <h2>{t('Explore this pharmacy')}</h2>
+        <p>{t('This view helps you browse the pharmacy’s public listings. It does not assess whether a medicine is suitable for you.')}</p>
+        <CatalogAiRecommendations
+          matches={aiCatalogMatches}
+          query={catalogQuery}
+          enabled={Boolean(account && catalogAiAssist)}
+          loading={busy}
+          error={error}
+          localDemo={isLocalDemoBuild()}
         />
-        <div className="storefront-medicine-info">
-          <strong>{medicine.name}</strong>
-          {medicine.generic && <span>{t('Generic name')}: {medicine.generic}</span>}
-          {medicine.brand && <span>{t('Brand')}: {medicine.brand}</span>}
-          {medicine.company && <span>{t('Manufacturer')}: {medicine.company}</span>}
-          {medicine.category && <span>{t('Category')}: {medicine.category}</span>}
-          {medicine.ai_assisted && <small className="storefront-ai-match">{t('Possible listing match · check the exact product name, strength, and form with the pharmacy before requesting.')}</small>}
-          <small>{medicine.available ? t('Availability reported') : t('Currently out of stock')}</small>
-          {medicine.image_available && <small>{t('Confirm the exact product and strength with the pharmacy; this image is store-supplied.')}</small>}
-          {medicine.prescription_required && <small className="prescription-note">{syntheticTestMode ? t('Prescription test · review simulation only') : t('Prescription required · pharmacist review')}</small>}
-          <MedicineLabelInformation information={medicine.label_information} medicineName={medicine.name} />
+        <div className="storefront-store-insight-counts">
+          <span><strong>{store.medicines.length}</strong>{t('listed products')}</span>
+          <span><strong>{availableMedicines.length}</strong>{t('reported available')}</span>
         </div>
-        <div className="storefront-medicine-actions"><strong>₹{medicine.price}</strong>{demoOnlyStore ? <span className="storefront-demo-unavailable">{t('Demo sample · not orderable')}</span> : medicine.available ? account ? <button type="button" disabled={busy || cartStore !== store.id} onClick={() => onAddToCart(store.id, medicine.id)}>{cart[medicine.id] ? `Add another (${cart[medicine.id]})` : t('Add to request')}</button> : <button type="button" className="storefront-button secondary" onClick={onSignIn}>{t('Sign in to request')}</button> : account ? <button type="button" className="storefront-button secondary" disabled={busy} onClick={() => onOpenSourcingRequest(store.id, medicine.name)}>{t('Ask this pharmacy to source')}</button> : <button type="button" className="storefront-button secondary" onClick={onSignIn}>{t('Sign in to request')}</button>}</div>
-      </div>)}</div> : catalogQuery && !error ? <div className="storefront-no-match">{t('No matching listing here. You can ask this pharmacy to source the medicine.')}
-        {account && <div className="storefront-store-order-actions"><a className="storefront-button secondary" href={webSearchUrl} target="_blank" rel="noopener noreferrer">{t('Search the web')}</a><button type="button" className="storefront-button" onClick={() => onOpenSourcingRequest(store.id)}>{t('Request from {storeName}').replace('{storeName}', store.name)}</button></div>}
-      </div> : <p className="storefront-no-match">{t('This pharmacy has no listed medicines yet.')}</p>}
-    </section>
+        {categoryCounts.length > 0 && <div className="storefront-store-insight-categories">
+          <h3>{t('Categories in this catalog')}</h3>
+          {categoryCounts.slice(0, 5).map((category) => <button type="button" key={category.name} onClick={() => { setActiveDetailTab('categories'); setSelectedCategory(category.name) }}>
+            <span>{t(category.name)}</span><strong>{category.count}</strong>
+          </button>)}
+        </div>}
+        <div className="storefront-store-insight-note">
+          <strong>{t('Ratings and sales data not provided')}</strong>
+          <p>{t('No popularity or “top seller” ranking is shown without verified store data. AI features, when enabled, match public catalog names only—not treatment or substitutions.')}</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+}
+
+function CatalogAiRecommendations({
+  matches,
+  query,
+  enabled,
+  loading,
+  error,
+  localDemo,
+  onViewStore,
+}) {
+  const { t } = useLocalization()
+  if (!enabled || !query?.trim()) return null
+  const recommendations = [...matches]
+    .sort((left, right) =>
+      (left.medicine.ai_match_rank ?? Number.POSITIVE_INFINITY)
+      - (right.medicine.ai_match_rank ?? Number.POSITIVE_INFINITY)
+      || left.medicine.name.localeCompare(right.medicine.name)
+    )
+    .slice(0, 3)
+
+  return <section className="storefront-ai-recommendations" aria-labelledby="storefront-ai-recommendations-title" aria-live="polite">
+    <div className="storefront-ai-recommendations-heading">
+      <div>
+        <p className="storefront-eyebrow">{t('AI CATALOG MATCHING')}</p>
+        <h2 id="storefront-ai-recommendations-title">{t('AI-assisted catalog matches')}</h2>
+      </div>
+      <span className="storefront-ai-recommendations-badge">{localDemo ? t('SIMULATED DEMO') : t('AI MATCHES')}</span>
+    </div>
+    <p className="storefront-ai-recommendations-disclaimer">{t('Matches are based only on your search and public product listings. They are not medical advice, treatment recommendations, or medicine substitutes. Confirm the exact product, strength, form, availability, and price with the pharmacy.')}</p>
+    {localDemo && <p className="storefront-ai-recommendations-demo-note">{t('Local demo uses deterministic matching to preview this feature; no AI provider was contacted.')}</p>}
+    {error
+      ? <p className="storefront-ai-recommendations-status" role="alert">{t('AI catalog matching is unavailable: {error}').replace('{error}', error)}</p>
+      : loading
+        ? <p className="storefront-ai-recommendations-status" role="status">{t('Checking public catalog matches…')}</p>
+        : recommendations.length
+          ? <div className="storefront-ai-recommendations-grid">
+            {recommendations.map(({ store, medicine }) => <article className="storefront-ai-recommendation" key={`${store.id}-${medicine.id}`}>
+              <p>{store.name} · {store.region}</p>
+              <h3>{medicine.name}</h3>
+              {medicine.generic && <span>{medicine.generic}</span>}
+              <div className="storefront-ai-recommendation-meta">
+                <strong>₹{Number(medicine.price).toFixed(2)}</strong>
+                <span>{medicine.available ? 'Availability reported' : 'Currently out of stock'}</span>
+              </div>
+              <small>{t(medicine.ai_match_reason || 'Possible product-name match. Check exact details with the pharmacy.')}</small>
+              {onViewStore && <button type="button" className="storefront-button secondary" onClick={() => onViewStore(store.id)}>View pharmacy details</button>}
+            </article>)}
+          </div>
+          : <p className="storefront-ai-recommendations-status">{t('No AI-assisted catalog matches were found for this search. Exact public listings, if any, remain below. This feature does not suggest alternatives.')}</p>}
   </section>
 }
 
@@ -655,7 +775,6 @@ export function CustomerStorefront() {
   const [pharmacyFilter, setPharmacyFilter] = useState('')
   const [catalogSort, setCatalogSort] = useState('default')
   const [pharmacyDetailsId, setPharmacyDetailsId] = useState(() => getStorefrontRouteFromLocation().pharmacyId || '')
-  const [availableOnly, setAvailableOnly] = useState(false)
   const [visiblePharmacyCount, setVisiblePharmacyCount] = useState(6)
   const [region, setRegion] = useState('')
   const [catalogRegion, setCatalogRegion] = useState('')
@@ -700,6 +819,7 @@ export function CustomerStorefront() {
   const [newsletterStatus, setNewsletterStatus] = useState('')
   const [paymentPreviewMethod, setPaymentPreviewMethod] = useState('')
   const [quickOrderStatus, setQuickOrderStatus] = useState('')
+  const [catalogAiAssist, setCatalogAiAssist] = useState(false)
   const [aiAssist, setAiAssist] = useState(false)
   const [featureFlags, setFeatureFlags] = useState(null)
   const [featureFlagsError, setFeatureFlagsError] = useState('')
@@ -779,6 +899,19 @@ export function CustomerStorefront() {
     url.searchParams.delete('pharmacy')
     window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`)
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function focusGlobalMedicineSearch() {
+    navigateStorefrontPage('pharmacies')
+    window.setTimeout(() => document.getElementById('storefront-global-medicine-search')?.focus(), 0)
+  }
+
+  function openDirectoryCategories() {
+    navigateStorefrontPage('pharmacies')
+    window.setTimeout(() => document.getElementById('storefront-directory-category-title')?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    }), 0)
   }
   function navigateToPharmacyDetails(pharmacyId) {
     if (!catalog.some((store) => store.id === pharmacyId)) return
@@ -1130,7 +1263,6 @@ export function CustomerStorefront() {
   function resetPharmacyDirectoryControls() {
     setPharmacyFilter('')
     setCatalogSort('default')
-    setAvailableOnly(false)
     setVisiblePharmacyCount(6)
   }
 
@@ -1217,7 +1349,7 @@ export function CustomerStorefront() {
     setBusy(true)
     setError('')
     try {
-      const stores = await loadCatalog(query, regionName, aiAssist && Boolean(account))
+      const stores = await loadCatalog(query, regionName, catalogAiAssist && Boolean(account))
       setCatalog(stores)
       if (catalogNearby || regionName.toLocaleLowerCase() !== catalogRegion.toLocaleLowerCase() || query.trim() !== catalogQuery) {
         setCart({})
@@ -1244,7 +1376,7 @@ export function CustomerStorefront() {
     setBusy(true)
     setError('')
     try {
-      const stores = await loadNearbyCatalog(query, location, aiAssist && Boolean(account))
+      const stores = await loadNearbyCatalog(query, location, catalogAiAssist && Boolean(account))
       const locationChanged = !catalogLocation
         || Math.abs(catalogLocation.latitude - location.latitude) > 0.0001
         || Math.abs(catalogLocation.longitude - location.longitude) > 0.0001
@@ -1333,6 +1465,9 @@ export function CustomerStorefront() {
   function changeLocation() {
     clearCatalogResults()
     setLocationSelected(false)
+    setActiveStorefrontPage('home')
+    setPharmacyDetailsId('')
+    setSelectedDiagnosticCategory(null)
     setLocationName('')
     setLocationLabel('')
     setLocationDetailsOpen(false)
@@ -1341,6 +1476,11 @@ export function CustomerStorefront() {
     setShowMap(false)
     setMessage('Choose your current location, select a map location, or search by city/locality.')
     setError('')
+    const url = new URL(window.location.href)
+    url.searchParams.delete('page')
+    url.searchParams.delete('pharmacy')
+    url.searchParams.delete('category')
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
   }
 
   async function captureSearchScreenshot() {
@@ -1786,8 +1926,7 @@ export function CustomerStorefront() {
     }
     setQuery(itemName)
     setMessage('Previous item added to search. Check current availability and choose a pharmacy before requesting it again.')
-    navigateStorefrontPage('home')
-    searchInputRef.current?.focus()
+    focusGlobalMedicineSearch()
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -1871,6 +2010,7 @@ export function CustomerStorefront() {
       else if (identityPlatformAuth) await signOut(identityPlatformAuth)
       setAccount(null)
       setOrders([])
+      setCatalogAiAssist(false)
       setAiAssist(false)
       setReminderConsent(false)
       setReminderConsentSubject('')
@@ -1911,12 +2051,22 @@ export function CustomerStorefront() {
   const hasAvailableMatches = catalog.some((store) => store.medicines.some((medicine) => medicine.available))
   const normalizedPharmacyFilter = pharmacyFilter.trim().toLocaleLowerCase()
   const filteredCatalog = catalog.filter((store) => {
-    const searchableDetails = [store.name, store.region, store.address, store.postal_code]
+    const searchableDetails = [
+      store.name,
+      store.region,
+      store.address,
+      store.postal_code,
+      ...store.medicines.flatMap((medicine) => [
+        medicine.name,
+        medicine.generic,
+        medicine.brand,
+        medicine.category,
+      ]),
+    ]
       .filter(Boolean)
       .join(' ')
       .toLocaleLowerCase()
-    return (!normalizedPharmacyFilter || searchableDetails.includes(normalizedPharmacyFilter))
-      && (!availableOnly || store.medicines.some((medicine) => medicine.available))
+    return !normalizedPharmacyFilter || searchableDetails.includes(normalizedPharmacyFilter)
   })
   const sortedCatalog = [...filteredCatalog]
   const availableAtStore = (store) => store.medicines.some((medicine) => medicine.available)
@@ -1926,11 +2076,20 @@ export function CustomerStorefront() {
   }, Number.POSITIVE_INFINITY)
   if (catalogSort === 'name') {
     sortedCatalog.sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }))
+  } else if (catalogSort === 'name-descending') {
+    sortedCatalog.sort((left, right) => right.name.localeCompare(left.name, undefined, { sensitivity: 'base' }))
   } else if (catalogSort === 'nearest') {
     sortedCatalog.sort((left, right) =>
       (left.distance_km ?? Number.POSITIVE_INFINITY) - (right.distance_km ?? Number.POSITIVE_INFINITY)
       || left.name.localeCompare(right.name, undefined, { sensitivity: 'base' })
     )
+  } else if (catalogSort === 'farthest') {
+    sortedCatalog.sort((left, right) => {
+      if (left.distance_km == null) return right.distance_km == null ? 0 : 1
+      if (right.distance_km == null) return -1
+      return right.distance_km - left.distance_km
+        || left.name.localeCompare(right.name, undefined, { sensitivity: 'base' })
+    })
   } else if (catalogSort === 'availability') {
     sortedCatalog.sort((left, right) =>
       Number(availableAtStore(right)) - Number(availableAtStore(left))
@@ -1953,6 +2112,11 @@ export function CustomerStorefront() {
   const categoryProducts = visibleCatalog.flatMap((store) =>
     store.medicines.map((medicine) => ({ store, medicine }))
   )
+  const aiCatalogMatches = catalog.flatMap((store) =>
+    store.medicines
+      .filter((medicine) => medicine.ai_assisted)
+      .map((medicine) => ({ store, medicine }))
+  )
   const webSearchUrl = query.trim()
     ? `https://www.google.com/search?q=${encodeURIComponent(`${query.trim()} medicine`)}`
     : ''
@@ -1963,6 +2127,7 @@ export function CustomerStorefront() {
   const customerName = account?.displayName?.trim()
     || orders.find((order) => order.customer_name?.trim())?.customer_name?.trim()
     || (isDevAuthUser(account) ? 'Venkat' : 'Customer')
+  const isCustomerHubPage = customerHubPageIds.has(activeStorefrontPage) || activeStorefrontPage === 'diagnostic-category'
   const reminderConsentActive = Boolean(account && reminderConsent && reminderConsentSubject === account.uid)
   const reminderEnabled = Boolean(featureFlags?.medication_reminders)
   const reportConsentActive = Boolean(account && reportConsent && reportConsentSubject === account.uid)
@@ -2148,7 +2313,7 @@ export function CustomerStorefront() {
     <footer className="storefront-footer">{t('Pharmacy listings and prices are provided by participating stores. Confirm current availability directly with the pharmacy.')}</footer>
   </main>
 
-  return <main className={storefrontClassName}>
+  return <main className={`${storefrontClassName} storefront-customer-marketplace`}>
     <header className={`storefront-header ${account ? '' : 'storefront-header-location-only'}`}>
       <a className="storefront-brand" href="/"><MedVBrand /></a>
       <div className={`storefront-header-actions ${account ? 'is-signed-in' : 'is-signed-out is-location-only'}`}>
@@ -2205,9 +2370,53 @@ export function CustomerStorefront() {
         </div>}
       </div>
     </header>
+    {activeStorefrontPage !== 'home' && <form className="storefront-header-search-bar" role="search" onSubmit={search}>
+      <label className="storefront-header-search-label" htmlFor="storefront-global-medicine-search">{t('Search medicines')}</label>
+      <div className="storefront-header-search-row">
+        <div className="storefront-header-search-input-wrap">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
+          <input
+            id="storefront-global-medicine-search"
+            aria-label={t('Medicine name or strength')}
+            aria-autocomplete="list"
+            aria-controls="storefront-global-search-suggestions"
+            aria-expanded={suggestionsOpen && activeSuggestions.length > 0}
+            aria-activedescendant={activeSuggestionIndex >= 0 ? `storefront-global-medicine-suggestion-${activeSuggestionIndex}` : undefined}
+            autoComplete="off"
+            placeholder={t('Search medicines, brands, or categories')}
+            value={query}
+            disabled={busy}
+            onFocus={() => setSuggestionsOpen(true)}
+            onBlur={() => window.setTimeout(() => setSuggestionsOpen(false), 120)}
+            onKeyDown={handleMedicineSearchKeyDown}
+            onChange={(event) => updateMedicineQuery(event.target.value)}
+            required
+          />
+          {suggestionsOpen && activeSuggestions.length > 0 && <div className="storefront-search-suggestions storefront-global-search-suggestions" id="storefront-global-search-suggestions" role="listbox" aria-label={t('Matching listed medicines')}>
+            {activeSuggestions.map((name, index) => <button
+              type="button"
+              id={`storefront-global-medicine-suggestion-${index}`}
+              role="option"
+              aria-selected={activeSuggestionIndex === index}
+              key={name}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => selectMedicineSuggestion(name)}
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
+              <span>{highlightMedicineSuggestion(name, query)}</span>
+            </button>)}
+          </div>}
+        </div>
+        <button className="storefront-button storefront-header-search-submit" disabled={busy}>{busy ? t('Searching…') : t('Search')}</button>
+      </div>
+      {account && <label className="storefront-ai-search-consent">
+        <input type="checkbox" checked={catalogAiAssist} onChange={(event) => setCatalogAiAssist(event.target.checked)} disabled={busy} />
+        <span><strong>{t('Opt-in AI-assisted catalog matching')}</strong> — {t('Enable this and search to find possible matches in public pharmacy listings. It does not recommend treatment or substitute medicines.')}</span>
+      </label>}
+    </form>}
     <nav className="storefront-primary-nav" aria-label={t('Main navigation')}>
       {customerNavigationTabs.map(({ page, label }) => {
-        const isCurrent = activeStorefrontPage === page
+        const isCurrent = (page === 'account' ? isCustomerHubPage : activeStorefrontPage === page)
           || (activeStorefrontPage === 'diagnostic-category' && page === 'care')
         return <button
           key={page}
@@ -2218,6 +2427,19 @@ export function CustomerStorefront() {
         >{t(label)}</button>
       })}
     </nav>
+    {isCustomerHubPage && <nav className="storefront-customer-hub-tabs" aria-label={t('My MedVaidya sections')}>
+      {[
+        ['account', t('Overview')],
+        ['requests', t('Requests and orders')],
+        ['care', t('Health and cabinet')],
+      ].map(([page, label]) => <button
+        type="button"
+        key={page}
+        className={activeStorefrontPage === page || (page === 'care' && activeStorefrontPage === 'diagnostic-category') ? 'active' : ''}
+        aria-current={activeStorefrontPage === page ? 'page' : undefined}
+        onClick={() => navigateStorefrontPage(page)}
+      >{label}</button>)}
+    </nav>}
     {activeStorefrontPage === 'diagnostic-category' && selectedDiagnosticCategory && <DiagnosticCategoryPage
       key={selectedDiagnosticCategory.id}
       category={selectedDiagnosticCategory}
@@ -2229,14 +2451,16 @@ export function CustomerStorefront() {
       t={t}
     />}
     {activeStorefrontPage !== 'home' && activeStorefrontPage !== 'diagnostic-category' && !pharmacyDetailsId && <header className={`storefront-page-heading ${activeStorefrontPage === 'care' ? 'storefront-page-heading-care' : ''}`} aria-live="polite">
-      <p className="storefront-eyebrow">{t(({ 'quick-order': 'QUICK ORDER PREVIEW', pharmacies: 'YOUR NEIGHBOURHOOD PHARMACY DIRECTORY', account: 'YOUR CUSTOMER ACCOUNT', care: 'YOUR HEALTH & PHARMACY SERVICES' })[activeStorefrontPage] || 'MEDVAIDYA CUSTOMER SERVICES')}</p>
-      <h1>{t(({ home: 'Your Medicine Finder', 'quick-order': 'Quick Order', pharmacies: 'Pharmacies in your area', requests: 'Your pharmacy requests', account: 'My account', care: 'Your Health Hub' })[activeStorefrontPage])}</h1>
-      <p>{t(({ home: 'Find listed medicines and explore product categories from participating pharmacies.', 'quick-order': 'Choose a safe demo route to browse listings or contact a pharmacy. No order, upload, call, or payment is submitted here.', pharmacies: 'Compare local pharmacies, explore their public listings, and filter by name or area.', requests: 'Track your requests and follow updates from participating pharmacies.', account: 'Review your sign-in details and recent pharmacy activity. Request contact and delivery details stay attached to each request.', care: 'Manage pharmacy requests and personal medicine records in one clear place.' })[activeStorefrontPage])}</p>
+      <p className="storefront-eyebrow">{t(({ 'quick-order': 'QUICK ORDER PREVIEW', pharmacies: 'YOUR NEIGHBOURHOOD PHARMACY DIRECTORY', account: 'YOUR CUSTOMER ACCOUNT', requests: 'YOUR CUSTOMER ACCOUNT', care: 'YOUR CUSTOMER ACCOUNT' })[activeStorefrontPage] || 'MEDVAIDYA CUSTOMER SERVICES')}</p>
+      <h1>{activeStorefrontPage === 'pharmacies' && account ? `${t('Welcome back')}, ${customerName}.` : t(({ home: 'Your Medicine Finder', 'quick-order': 'Quick Order', pharmacies: 'Pharmacies in your area', requests: 'Your requests and orders', account: 'My MedVaidya', care: 'Your health and medicine cabinet' })[activeStorefrontPage])}</h1>
+      <p>{t(({ home: 'Find listed medicines and explore product categories from participating pharmacies.', 'quick-order': 'Choose a safe demo route to browse listings or contact a pharmacy. No order, upload, call, or payment is submitted here.', pharmacies: account ? `Browse participating pharmacies and medicine listings for ${locationLabel}. Confirm availability and price with the store.` : 'Compare local pharmacies, explore their public listings, and filter by store name, area, or medicine.', requests: 'Review order status and pharmacy replies. Messages stay connected to the pharmacy handling each request.', account: 'Review your profile identity, recent orders, messages, reminders, and private medicine records from one place.', care: 'Manage your medicine cabinet, consented reminders, reports, and pharmacy support tools.' })[activeStorefrontPage])}</p>
       {activeStorefrontPage === 'care' && <div className="storefront-care-hero-actions">
         {isLocalDemoBuild() && <a className="storefront-button" href="#provider-mock-workspace"><StorefrontActionIcon name="care" />{t('Explore demo workflows')}</a>}
         <button type="button" className="storefront-button secondary" onClick={() => navigateStorefrontPage('pharmacies')}><StorefrontActionIcon name="pharmacy" />{t('Browse pharmacies')}</button>
+        {account && isLocalDemoBuild() && isLocalDemoMode() && <a className="storefront-button secondary" href="#medicine-share-title">Open Medicine Share tracker</a>}
       </div>}
     </header>}
+    {activeStorefrontPage === 'care' && account && isLocalDemoBuild() && isLocalDemoMode() && <MedicineShareLab />}
     {activeStorefrontPage === 'quick-order' && <section className="storefront-quick-order" aria-labelledby="storefront-quick-order-title">
       <div className="storefront-quick-order-layout">
         <aside className="storefront-quick-order-promo">
@@ -2277,7 +2501,7 @@ export function CustomerStorefront() {
           <article className="storefront-quick-order-card">
             <span className="storefront-quick-order-icon"><StorefrontActionIcon name="pharmacy" /></span>
             <div><h3>{t('Search & shop')}</h3><p>{t('Search synthetic demo listings or, when available, participating pharmacy listings in your area.')}</p></div>
-            <button type="button" className="storefront-button" onClick={() => navigateStorefrontPage('home')}>{t('Open Medicine Finder')}</button>
+            <button type="button" className="storefront-button" onClick={focusGlobalMedicineSearch}>{t('Search medicines')}</button>
             <small>{t('Confirm product, price, and availability with the pharmacy.')}</small>
           </article>
         </div>
@@ -2393,6 +2617,7 @@ export function CustomerStorefront() {
           cart={cart}
           cartStore={cartStore}
           busy={busy}
+        catalogAiAssist={catalogAiAssist}
           syntheticTestMode={syntheticTestMode}
           catalogQuery={catalogQuery}
           error={error}
@@ -2411,6 +2636,21 @@ export function CustomerStorefront() {
           {!busy && <button type="button" className="storefront-button secondary" onClick={returnToPharmacyDirectory}>{t('Back to pharmacy directory')}</button>}
         </section>
       : <section className="storefront-catalog" id="store-results">
+      {!catalog.length && !catalogQuery && !catalogCategory && !busy && !error && <div className="storefront-empty storefront-search-empty storefront-directory-empty" role="status">
+        <p className="storefront-eyebrow">{t('PHARMACY DIRECTORY')}</p>
+        <h2>{t('Medical pharmacy stores are not available in {location}.').replace('{location}', catalogNearby ? locationName || locationLabel : catalogRegion || locationLabel)}</h2>
+        <p>{t('Search for another location to find participating pharmacies.')}</p>
+        <button type="button" className="storefront-button secondary" onClick={changeLocation}>{t('Search another location')}</button>
+      </div>}
+      <CatalogAiRecommendations
+        matches={aiCatalogMatches}
+        query={catalogQuery}
+        enabled={Boolean(account && catalogAiAssist)}
+        loading={busy}
+        error={error}
+        localDemo={isLocalDemoBuild()}
+        onViewStore={navigateToPharmacyDetails}
+      />
       {catalogQuery && !hasAvailableMatches && <div className="storefront-empty storefront-search-empty">
         <p className="storefront-eyebrow">{t(error ? 'LOCAL SEARCH UNAVAILABLE' : 'NO LOCAL STOCK REPORTED')}</p>
         <h2>{error ? t('We could not check pharmacy listings') : catalog.length ? t('“{medicine}” is not reported available {area}').replace('{medicine}', catalogQuery).replace('{area}', catalogNearby ? t('within 25 km of your location') : t('in {region}').replace('{region}', catalogRegion)) : catalogNearby ? t('No pharmacy with registered coordinates was found within 25 km') : t('No participating pharmacy is registered in {region}').replace('{region}', catalogRegion)}</h2>
@@ -2472,14 +2712,14 @@ export function CustomerStorefront() {
       </div>}
       {catalog.length > 0 && <div className="storefront-directory-tools" aria-label={t('Pharmacy results controls')}>
         <label className="storefront-directory-search">
-          <span>{t('Find a pharmacy')}</span>
+          <span>{t('Find a pharmacy or medicine')}</span>
           <div className="storefront-inline-voice-field">
             <input
               type="search"
               list="pharmacy-filter-suggestions"
               value={pharmacyFilter}
               maxLength={100}
-              placeholder={t('Search by pharmacy or area')}
+              placeholder={t('Search store, area, or medicine name')}
               onChange={(event) => {
                 setPharmacyFilter(event.target.value)
                 setVisiblePharmacyCount(6)
@@ -2497,23 +2737,14 @@ export function CustomerStorefront() {
               setVisiblePharmacyCount(6)
             }}
           >
-            <option value="default">{t('Recommended order')}</option>
+            <option value="default">{t('Default order')}</option>
             {catalogNearby && <option value="nearest">{t('Nearest first')}</option>}
+            {catalogNearby && <option value="farthest">{t('Farthest first')}</option>}
             <option value="availability">{t('Reported availability')}</option>
             {catalogQuery && <option value="price">{t('Lowest listed price')}</option>}
             <option value="name">{t('Name A–Z')}</option>
+            <option value="name-descending">{t('Name Z–A')}</option>
           </select>
-        </label>
-        <label className="storefront-directory-stock">
-          <input
-            type="checkbox"
-            checked={availableOnly}
-            onChange={(event) => {
-              setAvailableOnly(event.target.checked)
-              setVisiblePharmacyCount(6)
-            }}
-          />
-          <span>{t('Reported stock only')}</span>
         </label>
         <p className="storefront-directory-count" aria-live="polite">
           {t('Showing {shown} of {total} {pharmacyWord}').replace('{shown}', Math.min(visiblePharmacyCount, sortedCatalog.length)).replace('{total}', sortedCatalog.length).replace('{pharmacyWord}', t(sortedCatalog.length === 1 ? 'pharmacy' : 'pharmacies'))}
@@ -2522,7 +2753,7 @@ export function CustomerStorefront() {
       </div>}
       {catalog.length > 0 && filteredCatalog.length === 0 && <div className="storefront-empty storefront-search-empty storefront-directory-no-results">
         <h2>{t('No pharmacies match these filters')}</h2>
-        <p>{t('Try a different pharmacy name or turn off “Reported stock only”.')}</p>
+        <p>{t('Try another store, location, or medicine name.')}</p>
       </div>}
       {!catalogCategory && visibleCatalog.map((store) => {
         const availableCount = store.medicines.filter((medicine) => medicine.available).length
@@ -2537,7 +2768,7 @@ export function CustomerStorefront() {
           Show {Math.min(6, sortedCatalog.length - visibleCatalog.length)} more pharmacies
         </button>
       </div>}
-      {catalogCategories.length > 0 && <section className="storefront-category-browser storefront-directory-category-browser" aria-labelledby="storefront-directory-category-title">
+      {catalog.length > 0 && catalogCategories.length > 0 && <section className="storefront-category-browser storefront-directory-category-browser" aria-labelledby="storefront-directory-category-title">
         <div className="storefront-category-heading">
           <div>
             <p className="storefront-eyebrow">{t('BROWSE PHARMACY LISTINGS')}</p>
@@ -2734,7 +2965,7 @@ export function CustomerStorefront() {
                 <p><strong>Estimate based on:</strong> {refill.why}</p>
                 {refill.previous_order_id && <button type="button" className="storefront-button secondary" onClick={() => {
                   setQuery(refill.medicine_name)
-                  searchInputRef.current?.focus()
+                  focusGlobalMedicineSearch()
                 }}>Search this medicine</button>}
               </article>)}
             </div>}
@@ -3047,9 +3278,9 @@ export function CustomerStorefront() {
         </section>
         <nav className="storefront-footer-column" aria-label={t('Shop')}>
           <h2>{t('Explore nearby')}</h2>
-          <button type="button" onClick={() => navigateStorefrontPage('home')}>{t('Medicine Finder')}</button>
+          <button type="button" onClick={focusGlobalMedicineSearch}>{t('Search medicines')}</button>
           <button type="button" onClick={() => navigateStorefrontPage('pharmacies')}>{t('Pharmacy Directory')}</button>
-          {catalogCategories.length > 0 && <button type="button" onClick={() => navigateStorefrontPage('home')}>{t('Browse categories')}</button>}
+          {catalogCategories.length > 0 && <button type="button" onClick={openDirectoryCategories}>{t('Browse categories')}</button>}
         </nav>
         <nav className="storefront-footer-column" aria-label={t('Customer tools')}>
           <h2>{t('Your account')}</h2>
@@ -3162,18 +3393,21 @@ export function CustomerStorefront() {
     </section>}
     <footer className="storefront-footer">Availability can change. A licensed pharmacist must review prescription medicines and confirm every order. This service does not provide diagnosis or medical advice.</footer>
     <nav className="storefront-mobile-nav" aria-label="Customer navigation">
-      {customerNavigationTabs.map(({ page, label, mobileLabel, icon }) => <button
-        key={page}
-        type="button"
-        aria-label={t(label)}
-        className={activeStorefrontPage === page ? 'active' : ''}
-        aria-current={activeStorefrontPage === page ? 'page' : undefined}
-        onClick={() => navigateStorefrontPage(page)}
-      >
-        <span className="storefront-mobile-nav-icon" aria-hidden="true">{icon}</span>
-        <span className="storefront-mobile-nav-label">{t(mobileLabel || label)}</span>
-        {page === 'requests' && Object.keys(cart).length > 0 && <small>{Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}</small>}
-      </button>)}
+      {customerNavigationTabs.map(({ page, label, mobileLabel, icon }) => {
+        const isCurrent = page === 'account' ? isCustomerHubPage : activeStorefrontPage === page
+        return <button
+          key={page}
+          type="button"
+          aria-label={t(label)}
+          className={isCurrent ? 'active' : ''}
+          aria-current={isCurrent ? 'page' : undefined}
+          onClick={() => navigateStorefrontPage(page)}
+        >
+          <span className="storefront-mobile-nav-icon" aria-hidden="true">{icon}</span>
+          <span className="storefront-mobile-nav-label">{t(mobileLabel || label)}</span>
+          {page === 'account' && Object.keys(cart).length > 0 && <small>{Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}</small>}
+        </button>
+      })}
     </nav>
   </main>
 }

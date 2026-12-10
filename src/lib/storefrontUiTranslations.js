@@ -609,6 +609,19 @@ Payment link not configured
 Preview buttons only. No payment method is connected.
 Explore pharmacy listings, search medicines, and browse categories in this app preview. All on-screen listings are synthetic demo data. Mobile app downloads are not available yet.
 Illustrative preview only. All displayed pharmacy data is synthetic; app store links and QR code are not configured.
+Opt-in AI-assisted catalog matching
+Enable this and search to find possible matches in public pharmacy listings. It does not recommend treatment or substitute medicines.
+AI CATALOG MATCHING
+AI-assisted catalog matches
+SIMULATED DEMO
+AI MATCHES
+Matches are based only on your search and public product listings. They are not medical advice, treatment recommendations, or medicine substitutes. Confirm the exact product, strength, form, availability, and price with the pharmacy.
+Local demo uses deterministic matching to preview this feature; no AI provider was contacted.
+AI catalog matching is unavailable: {error}
+Checking public catalog matches…
+Possible product-name match. Check exact details with the pharmacy.
+No AI-assisted catalog matches were found for this search. Exact public listings, if any, remain below. This feature does not suggest alternatives.
+Product name and requested strength matched this public demo listing.
 `.trim().split('\n')
 
 const translatedCommonMessages = {

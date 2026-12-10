@@ -1218,10 +1218,14 @@ textarea {
 }
 
 .auth-illustration {
-  right: 4%;
-  bottom: 8%;
-  width: min(66%, 460px);
-  height: 245px;
+  right: 3%;
+  bottom: calc(100% - 100vh);
+  width: min(72%, 380px);
+  height: 240px;
+}
+
+.med-box-front b {
+  font-size: clamp(13px, 1.65vw, 17px);
 }
 
 .auth-workspace-preview {

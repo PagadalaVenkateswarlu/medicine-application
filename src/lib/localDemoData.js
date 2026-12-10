@@ -257,6 +257,7 @@ export const localDemoFeatures = {
   claude_catalog_match: true,
   medicine_cabinet: true,
   caregiver_alerts: true,
+  medicine_share_tracker: true,
   owner_insights: true,
   optional_extras: true,
   agent_platform: true,
@@ -290,6 +291,75 @@ export const localDemoProviderNames = {
   delivery_tracking: 'DEMO ONLY · Sample Courier Sandbox',
   compliance: 'DEMO ONLY · Local Review Checklist',
 }
+
+export const localDemoReadinessChecks = [
+  {
+    id: 'license_submission',
+    group: 'Licensing and pharmacy onboarding',
+    title: 'Exercise the mock license application',
+    detail: 'Submit synthetic licence metadata from the store profile and review it with the platform-admin mock queue.',
+  },
+  {
+    id: 'license_independent_review',
+    group: 'Licensing and pharmacy onboarding',
+    title: 'Plan independent licence and pharmacist checks',
+    detail: 'Real authority and professional-register checks remain external and are not represented by mock approval.',
+  },
+  {
+    id: 'privacy_legal_review',
+    group: 'Privacy, legal, and customer operations',
+    title: 'Review privacy notices, terms, and customer disclosures',
+    detail: 'Record a test mark only; qualified Indian legal and privacy review is still required.',
+  },
+  {
+    id: 'grievance_process',
+    group: 'Privacy, legal, and customer operations',
+    title: 'Exercise grievance and data-request handling',
+    detail: 'Use synthetic contacts only; a staffed real-world grievance and deletion process is not created here.',
+  },
+  {
+    id: 'payment_checkout',
+    group: 'Payment test scenarios',
+    title: 'Exercise mock checkout success and failure states',
+    detail: 'The local simulator never opens a gateway, accepts payment credentials, or collects money.',
+  },
+  {
+    id: 'payment_refund',
+    group: 'Payment test scenarios',
+    title: 'Exercise mock refund and reconciliation states',
+    detail: 'Test records do not represent a bank settlement, provider callback, refund, or financial ledger.',
+  },
+  {
+    id: 'staging_configuration',
+    group: 'Web and API staging',
+    title: 'Review staging configuration and release flags',
+    detail: 'This mark does not render, apply, or deploy cloud infrastructure or manifests.',
+  },
+  {
+    id: 'identity_tenant_isolation',
+    group: 'Web and API staging',
+    title: 'Plan identity, authorization, and tenant-isolation tests',
+    detail: 'A local mark is not evidence that production identity, database RLS, or isolation has been tested.',
+  },
+  {
+    id: 'backup_incident_response',
+    group: 'Web and API staging',
+    title: 'Plan backup restore, monitoring, and incident-response drills',
+    detail: 'No backup, restore, monitoring, or incident-response system is exercised by this simulator.',
+  },
+  {
+    id: 'mobile_device_validation',
+    group: 'Mobile release testing',
+    title: 'Review native-device authentication and permissions',
+    detail: 'Local browser checks do not install or validate signed Android or iOS builds.',
+  },
+  {
+    id: 'mobile_store_disclosures',
+    group: 'Mobile release testing',
+    title: 'Review app-store health and privacy disclosures',
+    detail: 'A test mark is not an app-store submission, review result, or publishing approval.',
+  },
+]
 
 export const localDemoProviderWorkflows = [
   {
@@ -397,6 +467,91 @@ export const localDemoMedicineCabinet = [
       notices: [],
       disclaimer: "Always follow your doctor's advice before use.",
     },
+  },
+]
+
+export const localDemoShareRecipients = [
+  {
+    id: 'DEMO-ORG-001',
+    name: 'DEMO ONLY · Community Medicine Bank',
+    type: 'medicine_bank',
+    status: 'mock_verified',
+    registration_verified: true,
+    license_required: false,
+    license_verified: false,
+    responsible_person: 'DEMO ONLY · Test coordinator',
+    region: 'DEMO NORTH',
+    distance_km: 8,
+    fulfilment_score: 0.8,
+    cold_chain_pickup: false,
+    prescriptions_on_file: [],
+    mock_only: true,
+  },
+  {
+    id: 'DEMO-ORG-002',
+    name: 'DEMO ONLY · Licensed Clinic Fixture',
+    type: 'clinic',
+    status: 'mock_verified',
+    registration_verified: true,
+    license_required: true,
+    license_verified: true,
+    responsible_person: 'DEMO ONLY · Test pharmacist',
+    region: 'DEMO NORTH',
+    distance_km: 14,
+    fulfilment_score: 0.9,
+    cold_chain_pickup: true,
+    prescriptions_on_file: [{
+      mock_verified: true,
+      product_name: 'DEMO ONLY Paracetamol',
+      strength: '500 mg',
+    }],
+    mock_only: true,
+  },
+  {
+    id: 'DEMO-ORG-003',
+    name: 'DEMO ONLY · Pending Organization',
+    type: 'ngo',
+    status: 'pending_review',
+    registration_verified: false,
+    license_required: true,
+    license_verified: false,
+    responsible_person: 'DEMO ONLY · Pending review',
+    region: 'DEMO NORTH',
+    distance_km: 3,
+    fulfilment_score: 0,
+    cold_chain_pickup: false,
+    prescriptions_on_file: [],
+    mock_only: true,
+  },
+]
+
+export const localDemoDisposalPoints = [
+  {
+    id: 'DEMO-DISPOSAL-001',
+    name: 'DEMO ONLY · Synthetic pharmacy take-back point',
+    type: 'pharmacy_take_back',
+    region: 'DEMO NORTH',
+    verified: true,
+    source: 'Synthetic local test fixture; not a real location.',
+    mock_only: true,
+  },
+]
+
+export const localDemoKnowledgeSources = [
+  {
+    title: 'DEMO ONLY · Medicine Share workflow guide v1',
+    keywords: ['tracker', 'request', 'handover', 'status', 'timeline', 'listing'],
+    answer: 'This local workflow shows mock listing and handover status only. A handover stays open until both mock parties confirm; use Report a problem for the local human-review queue.',
+  },
+  {
+    title: 'DEMO ONLY · Privacy controls guide v1',
+    keywords: ['privacy', 'consent', 'delete', 'export', 'records'],
+    answer: 'Tracker entries are synthetic and stay in this browser. Use the export control to download the local test records or revoke tracker consent to clear them.',
+  },
+  {
+    title: 'DEMO ONLY · Expiry reminder workflow guide v1',
+    keywords: ['expiry', 'reminder', 'alert'],
+    answer: 'Expiry alerts in this demo are configurable in-app prompts shown when the tracker is opened. Check the physical pack label and ask a pharmacist if you are unsure; this is not advice about taking or stopping a medicine.',
   },
 ]
 

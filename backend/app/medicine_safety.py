@@ -14,7 +14,7 @@ DEFAULT_DISCLAIMER = "Always follow your doctor's advice before use."
 DEFAULT_DISPOSAL_TIPS = (
     "Do not share this pack. Keep it away from children and pets. "
     "Ask a local pharmacy or municipal waste service about safe disposal. "
-    "Do not flush it unless the label or local guidance says to."
+    "Never flush or pour medicines down drains."
 )
 
 

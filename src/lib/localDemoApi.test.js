@@ -116,6 +116,71 @@ test('filters mock public catalog results by listed product category', async () 
   ))
 })
 
+test('limits mock pharmacy catalog results to the selected region', async () => {
+  const hyderabadCatalog = await handleLocalDemoRequest('/api/public/catalog', {
+    method: 'POST',
+    body: { region: 'Hyderabad, Telangana, India' },
+  })
+  assert.ok(hyderabadCatalog.length > 0)
+  assert.ok(hyderabadCatalog.every((store) => store.region === 'Hyderabad'))
+
+  const secunderabadCatalog = await handleLocalDemoRequest('/api/public/catalog', {
+    method: 'POST',
+    body: { region: 'Secunderabad' },
+  })
+  assert.ok(secunderabadCatalog.length > 0)
+  assert.ok(secunderabadCatalog.every((store) => store.region === 'Secunderabad'))
+
+  const categories = await handleLocalDemoRequest('/api/public/catalog/categories', {
+    method: 'POST',
+    body: { region: 'No Pharmacy Town' },
+  })
+  assert.deepEqual(categories, [])
+
+  const emptyCatalog = await handleLocalDemoRequest('/api/public/catalog', {
+    method: 'POST',
+    body: { region: 'No Pharmacy Town' },
+  })
+  assert.deepEqual(emptyCatalog, [])
+})
+
+test('shows opt-in simulated catalog matches from public listings in the selected region', async () => {
+  const response = await handleLocalDemoRequest('/api/public/catalog', {
+    method: 'POST',
+    body: {
+      query: 'paracetmol 500 mg',
+      region: 'Hyderabad',
+      ai_assist: true,
+    },
+  })
+
+  const matches = response.flatMap((store) =>
+    store.medicines.map((medicine) => ({ store, medicine }))
+  )
+  assert.equal(matches.length, 1)
+  assert.equal(matches[0].medicine.id, 1)
+  assert.equal(matches[0].medicine.ai_assisted, true)
+  assert.equal(matches[0].medicine.ai_match_rank, 1)
+  assert.equal(matches[0].store.region, 'Hyderabad')
+  assert.match(matches[0].medicine.ai_match_reason, /public demo listing/)
+})
+
+test('mock catalog suggestions require opt-in and do not handle medical-advice queries', async () => {
+  const withoutOptIn = await handleLocalDemoRequest('/api/public/catalog', {
+    method: 'POST',
+    body: { query: 'paracetmol 500 mg', region: 'Hyderabad' },
+  })
+  assert.deepEqual(withoutOptIn, [])
+
+  const medicalQuery = await handleLocalDemoRequest('/api/public/catalog', {
+    method: 'POST',
+    body: { query: 'what should I take for headache', region: 'Hyderabad', ai_assist: true },
+  })
+  assert.ok(medicalQuery.every((store) =>
+    store.medicines.every((medicine) => medicine.ai_assisted !== true)
+  ))
+})
+
 test('provides illustrated sample products for every customer demo category', async () => {
   const samples = [
     ['Allergy', 'allergy'],
@@ -437,6 +502,72 @@ test('captures provider workflows without accepting payment credentials', async 
   )
 })
 
+test('simulates payment success, failure, and refund transitions without collecting money', async () => {
+  const provider = 'DEMO ONLY · Razorpay Test Simulation'
+  const success = await handleLocalDemoRequest('/api/store/provider-workflows', {
+    method: 'POST',
+    role: 'owner',
+    body: {
+      kind: 'payment_request',
+      provider,
+      reference: 'DEMO-PAYMENT-SUCCESS',
+      payload: { amount_inr: 499, purpose: 'sample_order', test_mode: true, outcome: 'success' },
+    },
+  })
+  assert.equal(success.status, 'checkout_created_mock')
+
+  const paid = await handleLocalDemoRequest(`/api/store/provider-workflows/${success.id}`, {
+    method: 'PATCH',
+    role: 'owner',
+    body: { status: 'payment_succeeded_mock' },
+  })
+  assert.equal(paid.status, 'payment_succeeded_mock')
+
+  const refunded = await handleLocalDemoRequest(`/api/store/provider-workflows/${success.id}`, {
+    method: 'PATCH',
+    role: 'owner',
+    body: { status: 'refund_issued_mock' },
+  })
+  assert.equal(refunded.status, 'refund_issued_mock')
+
+  const failure = await handleLocalDemoRequest('/api/store/provider-workflows', {
+    method: 'POST',
+    role: 'owner',
+    body: {
+      kind: 'payment_request',
+      provider,
+      reference: 'DEMO-PAYMENT-FAILURE',
+      payload: { amount_inr: 99, purpose: 'sample_order', test_mode: true, outcome: 'failure' },
+    },
+  })
+  const failed = await handleLocalDemoRequest(`/api/store/provider-workflows/${failure.id}`, {
+    method: 'PATCH',
+    role: 'owner',
+    body: { status: 'payment_failed_mock' },
+  })
+  assert.equal(failed.status, 'payment_failed_mock')
+  await assert.rejects(
+    handleLocalDemoRequest(`/api/store/provider-workflows/${failure.id}`, {
+      method: 'PATCH',
+      role: 'owner',
+      body: { status: 'payment_succeeded_mock' },
+    }),
+    /exactly one valid step/,
+  )
+  await assert.rejects(
+    handleLocalDemoRequest('/api/store/provider-workflows', {
+      method: 'POST',
+      role: 'owner',
+      body: {
+        kind: 'payment_request',
+        provider,
+        payload: { amount_inr: 99, purpose: 'sample_order', test_mode: true, outcome: 'success', customer_email: 'real@example.com' },
+      },
+    }),
+    /only an amount, sample purpose, test flag, and mock outcome/,
+  )
+})
+
 test('exposes seeded synthetic provider records to customer and store demo roles', async () => {
   const customerRecords = await handleLocalDemoRequest('/api/customer/provider-workflows', { role: 'customer' })
   const storeRecords = await handleLocalDemoRequest('/api/store/provider-workflows', { role: 'owner' })
@@ -447,6 +578,51 @@ test('exposes seeded synthetic provider records to customer and store demo roles
   )
   assert.equal(storeRecords.length, customerRecords.length)
   assert.ok(customerRecords.every((record) => record.mock_only === true))
+})
+
+test('stores readiness lab marks locally for store owners only', async () => {
+  const initial = await handleLocalDemoRequest('/api/store/readiness-lab', { role: 'owner' })
+  assert.deepEqual(initial, { checks: {}, mock_only: true, offline_demo: true })
+
+  await assert.rejects(
+    handleLocalDemoRequest('/api/store/readiness-lab', { role: 'customer' }),
+    /requires the mock store-owner role/,
+  )
+
+  const saved = await handleLocalDemoRequest('/api/store/readiness-lab', {
+    method: 'PUT',
+    role: 'owner',
+    body: { check_id: 'payment_checkout', status: 'mock_complete' },
+  })
+  assert.equal(saved.checks.payment_checkout, 'mock_complete')
+  assert.equal(saved.mock_only, true)
+
+  const restored = await handleLocalDemoRequest('/api/store/readiness-lab', { role: 'owner' })
+  assert.equal(restored.checks.payment_checkout, 'mock_complete')
+
+  await assert.rejects(
+    handleLocalDemoRequest('/api/store/readiness-lab', {
+      method: 'PUT',
+      role: 'owner',
+      body: { check_id: 'payment_checkout', status: 'mock_complete', card_number: '4111111111111111' },
+    }),
+    /Only a readiness check ID and mock status may be saved/,
+  )
+  await assert.rejects(
+    handleLocalDemoRequest('/api/store/readiness-lab', {
+      method: 'PUT',
+      role: 'owner',
+      body: { check_id: 'unknown_check', status: 'mock_complete' },
+    }),
+    /supported local readiness check/,
+  )
+
+  const cleared = await handleLocalDemoRequest('/api/store/readiness-lab', {
+    method: 'PUT',
+    role: 'owner',
+    body: { check_id: 'payment_checkout', status: 'not_tested' },
+  })
+  assert.equal(Object.hasOwn(cleared.checks, 'payment_checkout'), false)
 })
 
 test('allows bodyless local deletes but rejects unsupported mock routes', async () => {

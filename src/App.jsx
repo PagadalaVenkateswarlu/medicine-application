@@ -1574,17 +1574,27 @@ function App() {
         </div>
       </div>
       <div className="auth-illustration" aria-hidden="true">
-        <div className="auth-workspace-preview">
-          <div className="auth-preview-top"><span>{t('PHARMACY WORKSPACE')}</span><small>{t('ILLUSTRATIVE PREVIEW')}</small></div>
-          <div className="auth-preview-body">
-            <div className="auth-preview-sidebar"><i /><i /><i /><i /></div>
-            <div className="auth-preview-content">
-              <div className="auth-preview-metrics"><span>{t('Inventory')}<i /></span><span>{t('Sales')}<i /></span><span>{t('Requests')}<i /></span></div>
-              <div className="auth-preview-chart"><strong>{t('Store activity')}</strong><i /><i /><i /><i /><i /></div>
-              <div className="auth-preview-rows"><strong>{t('Stock overview')}</strong><i /><i /><i /></div>
-            </div>
+        <div className="orbit orbit-one" />
+        <div className="orbit orbit-two" />
+        <div className="med-box med-box-back">
+          <span>{t('DAILY CARE')}</span>
+          <b>{t('VITAMIN C')}</b>
+          <i>500 mg</i>
+        </div>
+        <div className="med-box med-box-front">
+          <span>{t('EVERYDAY ESSENTIALS')}</span>
+          <b>{t('CARE,')}<br />{t('MADE SIMPLE.')}</b>
+          <i>VENKATESWARA</i>
+        </div>
+        <div className="med-bottle">
+          <div className="bottle-cap" />
+          <div className="bottle-label">
+            <b>V<span>+</span></b>
+            <small>VENKATESWARA<br />DAILY CARE</small>
           </div>
         </div>
+        <div className="floating-pill"><span /></div>
+        <span className="floating-cross">+</span>
       </div>
       <div className="auth-bottom"><span>{t('CAREFULLY RUN. THOUGHTFULLY STOCKED.')}</span><span>{t('EST. WITH CARE · HYDERABAD')}</span></div>
     </section>
