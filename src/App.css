@@ -558,7 +558,7 @@ strong, b { font-weight: 700; }
 .dark-theme.palette-berry .nav-item.active { background: #472e3c; color: #e4a8c4; }
 .dark-theme.palette-amber .nav-item.active { background: #493b29; color: #e5c28e; }
 
-.app-shell, .auth-page { --accent: #388457; --accent-hover: #286d46; --accent-soft: #e8f6ec; }
+.app-shell, .auth-page { --accent: #0f766e; --accent-hover: #115e59; --accent-soft: #e6f4f1; }
 .palette-ocean { --accent: #287ba5; --accent-hover: #1d658b; --accent-soft: #e7f4fb; }
 .palette-berry { --accent: #a64e77; --accent-hover: #883b60; --accent-soft: #faeaf1; }
 .palette-amber { --accent: #ad7428; --accent-hover: #8d5d1e; --accent-soft: #fbf1df; }

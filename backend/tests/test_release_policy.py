@@ -2,7 +2,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.check_release_policy import check_release_policy
+from scripts.check_release_policy import (
+    check_deployment_readiness,
+    check_release_policy,
+)
 
 
 class ReleasePolicyTests(unittest.TestCase):
@@ -55,6 +58,104 @@ data:
             "            - __REQUIRED_PROJECT_ID__:"
             f"{region}:__REQUIRED_CLOUD_SQL_INSTANCE__\n"
         )
+
+    @staticmethod
+    def _configured_cloud_sql_connection(region="asia-south1"):
+        return f"            - project-id:{region}:instance-name\n"
+
+    def _write_configured_deployment_manifests(self):
+        self._write(
+            "deploy/k8s/10-config.yaml",
+            """apiVersion: v1
+kind: ConfigMap
+data:
+  APP_ENV: production
+  VERTEX_AI_LOCATION: asia-south1
+  ALLOW_SYNTHETIC_DATA: "false"
+  RETENTION_POLICY_APPROVED: "false"
+  ALLOWED_ORIGINS: https://app.example.com,https://localhost
+  VERIFIED_PUBLIC_STORE_IDS: ""
+  PUBLIC_APP_URL: https://app.example.com
+""",
+        )
+        for filename in (
+            "00-namespace.yaml",
+            "20-secret-manager.yaml",
+            "21-migration-secrets.yaml",
+            "22-retention-secrets.yaml",
+            "49-backend-security.yaml",
+            "50-ingress.yaml",
+        ):
+            self._write(f"deploy/k8s/{filename}", "kind: ConfigMap\n")
+        self._write(
+            "deploy/k8s/kustomization.yaml",
+            "resources:\n  - 00-namespace.yaml\n",
+        )
+        for filename in (
+            "35-schema-migration.yaml",
+            "40-api.yaml",
+            "45-retention-cronjob.yaml",
+        ):
+            self._write(
+                f"deploy/k8s/{filename}",
+                self._registry_image() + self._configured_cloud_sql_connection(),
+            )
+
+    def test_accepts_fully_configured_production_manifests(self):
+        self._write_configured_deployment_manifests()
+
+        self.assertEqual(check_deployment_readiness(self.root), [])
+
+    def test_rejects_unresolved_deployment_placeholders(self):
+        self._write_configured_deployment_manifests()
+        config_path = self.root / "deploy/k8s/10-config.yaml"
+        config_path.write_text(
+            config_path.read_text(encoding="utf-8")
+            + '  DATABASE_NAME: "__REQUIRED_DATABASE_NAME__"\n',
+            encoding="utf-8",
+        )
+
+        errors = check_deployment_readiness(self.root)
+
+        self.assertTrue(any("unresolved deployment placeholder" in error for error in errors))
+
+    def test_rejects_api_or_ingress_in_base_kustomization(self):
+        self._write_configured_deployment_manifests()
+        self._write(
+            "deploy/k8s/kustomization.yaml",
+            "resources:\n  - 40-api.yaml\n  - 50-ingress.yaml\n",
+        )
+
+        errors = check_deployment_readiness(self.root)
+
+        self.assertTrue(any("separately gated" in error for error in errors))
+
+    def test_rejects_configured_cloud_sql_outside_expected_region(self):
+        self._write_configured_deployment_manifests()
+        self._write(
+            "deploy/k8s/35-schema-migration.yaml",
+            self._registry_image()
+            + self._configured_cloud_sql_connection("us-central1"),
+        )
+
+        errors = check_deployment_readiness(self.root)
+
+        self.assertTrue(any("Cloud SQL instances" in error for error in errors))
+
+    def test_rejects_public_app_origin_not_allowed_by_api_cors(self):
+        self._write_configured_deployment_manifests()
+        config_path = self.root / "deploy/k8s/10-config.yaml"
+        config_path.write_text(
+            config_path.read_text(encoding="utf-8").replace(
+                "https://app.example.com\n",
+                "https://different.example.com\n",
+            ),
+            encoding="utf-8",
+        )
+
+        errors = check_deployment_readiness(self.root)
+
+        self.assertTrue(any("PUBLIC_APP_URL" in error for error in errors))
 
     def test_accepts_approved_region_and_disabled_auth_bypass(self):
         self.assertEqual(

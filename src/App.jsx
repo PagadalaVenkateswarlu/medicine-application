@@ -4,6 +4,7 @@ import { apiRequest } from './lib/api'
 import { getAuthContinueUrl } from './lib/authContinueUrl'
 import { clearDevAuthSession, devAuthEnabled, getDevAuthUser, isDevAuthUser, startDevAuthSession } from './lib/devAuth'
 import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
+import { followSystemTheme, getInitialTheme, saveThemePreference } from './lib/themePreference'
 import { paletteOptions } from './lib/themePalettes'
 import MedicineLabelInformation from './MedicineLabelInformation'
 import MedicineProductImage from './MedicineProductImage'
@@ -481,7 +482,8 @@ function App() {
   const [workspaceLoading, setWorkspaceLoading] = useState(false)
   const [workspaceError, setWorkspaceError] = useState('')
   const [storeName, setStoreName] = useState('')
-  const [theme, setTheme] = useState(() => localStorage.getItem('vm-theme') || 'light')
+  const [theme, setTheme] = useState(getInitialTheme)
+  useEffect(() => followSystemTheme(setTheme), [])
   const [palette, setPalette] = useState(() => localStorage.getItem('vm-palette') || 'sage')
   const [idleLockMinutes, setIdleLockMinutes] = useState(() => {
     const saved = Number(localStorage.getItem('vm-idle-lock-minutes'))
@@ -1153,7 +1155,7 @@ function App() {
   function toggleTheme() {
     const next = theme === 'light' ? 'dark' : 'light'
     setTheme(next)
-    localStorage.setItem('vm-theme', next)
+    saveThemePreference(next)
   }
 
   function choosePalette(value) {
@@ -1551,29 +1553,49 @@ function App() {
 
   if (!signedIn) return <main className={`auth-page ${theme === 'dark' ? 'dark-theme' : ''} palette-${palette}`}>
     <section className="auth-story">
-      <div className="auth-top"><Brand /></div>
+      <div className="auth-top">
+        <Brand />
+        <div className="auth-global-actions">
+          <LanguageSelector compact />
+          <div className="palette-wrap auth-palette-wrap" ref={paletteRef}>
+            <button className="icon-button" aria-label={t('Choose color palette')} aria-expanded={paletteOpen} title={t('Choose color palette')} onClick={() => setPaletteOpen(!paletteOpen)}><Icon name="palette" size={18} /></button>
+            {paletteOpen && <div className="palette-menu"><strong>{t('Workspace colors')}</strong><span>{t('Choose an accent palette')}</span>{paletteOptions.map(([value, label, color]) => <button key={value} className={palette === value ? 'selected' : ''} onClick={() => choosePalette(value)}><i style={{ background: color }} />{t(label)}{palette === value && <Icon name="check" size={14} />}</button>)}</div>}
+          </div>
+          <button className="icon-button theme-toggle" aria-label={t(theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode')} title={t(theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode')} onClick={toggleTheme}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} /></button>
+        </div>
+      </div>
       <div className="auth-message">
         <div className="eyebrow"><span className="eyebrow-line" /> {t('A BETTER WAY TO CARE')}</div>
-        <h1>{t('Good health')}<br /><em>{t('starts here.')}</em></h1>
-        <p>{t('One thoughtful workspace for your inventory, customers, and every little detail that keeps your pharmacy moving.')}</p>
+        <h1>{t('Your pharmacy,')}<br /><em>{t('in good order.')}</em></h1>
+        <p>{t('Manage inventory, record sales, and follow customer requests from one focused workspace.')}</p>
         <div className="auth-highlights">
           <div className="highlight-item"><span className="highlight-icon"><Icon name="box" size={17} /></span><span>{t('Know your stock, at a glance')}</span></div>
           <div className="highlight-item"><span className="highlight-icon"><Icon name="trend" size={17} /></span><span>{t('Make every sale count')}</span></div>
         </div>
       </div>
       <div className="auth-illustration" aria-hidden="true">
-        <div className="orbit orbit-one"></div><div className="orbit orbit-two"></div>
-        <div className="med-box med-box-back"><span>{t('DAILY CARE')}</span><b>VITAMIN C</b><i>500 mg</i></div>
-        <div className="med-bottle"><div className="bottle-cap"></div><div className="bottle-label"><b>V<span>+</span></b><small>WELLNESS<br />FORMULA</small></div></div>
-        <div className="med-box med-box-front"><span>{t('EVERYDAY ESSENTIALS')}</span><b>CARE,</b><b>MADE SIMPLE.</b><i>VENKATESWARA</i></div>
-        <div className="floating-pill"><span></span></div><div className="floating-cross">+</div>
+        <div className="auth-workspace-preview">
+          <div className="auth-preview-top"><span>{t('PHARMACY WORKSPACE')}</span><small>{t('ILLUSTRATIVE PREVIEW')}</small></div>
+          <div className="auth-preview-body">
+            <div className="auth-preview-sidebar"><i /><i /><i /><i /></div>
+            <div className="auth-preview-content">
+              <div className="auth-preview-metrics"><span>{t('Inventory')}<i /></span><span>{t('Sales')}<i /></span><span>{t('Requests')}<i /></span></div>
+              <div className="auth-preview-chart"><strong>{t('Store activity')}</strong><i /><i /><i /><i /><i /></div>
+              <div className="auth-preview-rows"><strong>{t('Stock overview')}</strong><i /><i /><i /></div>
+            </div>
+          </div>
+        </div>
       </div>
       <div className="auth-bottom"><span>{t('CAREFULLY RUN. THOUGHTFULLY STOCKED.')}</span><span>{t('EST. WITH CARE · HYDERABAD')}</span></div>
     </section>
-    <div className="auth-global-actions"><LanguageSelector compact /><div className="palette-wrap auth-palette-wrap" ref={paletteRef}><button className="icon-button" aria-label={t('Choose color palette')} aria-expanded={paletteOpen} title={t('Choose color palette')} onClick={() => setPaletteOpen(!paletteOpen)}><Icon name="palette" size={18} /></button>{paletteOpen && <div className="palette-menu"><strong>{t('Workspace colors')}</strong><span>{t('Choose an accent palette')}</span>{paletteOptions.map(([value, label, color]) => <button key={value} className={palette === value ? 'selected' : ''} onClick={() => choosePalette(value)}><i style={{ background: color }} />{t(label)}{palette === value && <Icon name="check" size={14} />}</button>)}</div>}</div><button className="icon-button theme-toggle" aria-label={t(theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode')} title={t(theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode')} onClick={toggleTheme}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} /></button></div>
     <section className="auth-panel">
       <div className="auth-form-wrap">
         <div className="mobile-brand"><Brand /></div>
+        {authMode === 'sign-in' && <>
+          <span className="form-kicker">{t('PHARMACY WORKSPACE')}</span>
+          <div className="auth-heading-row"><h2>{t('Welcome back')}</h2></div>
+          <p className="form-description">{t('Use your store account to continue.')}</p>
+        </>}
         {authMode !== 'sign-in' && <>
           <span className="form-kicker">{t('WELCOME TO YOUR WORKSPACE')}</span>
           <div className="auth-heading-row">
@@ -1581,6 +1603,19 @@ function App() {
           </div>
           <p className="form-description">{t('Create a private workspace for your store.')}</p>
         </>}
+        {devAuthEnabled && !verificationPending && <section className="auth-demo-panel" aria-labelledby="auth-demo-title">
+          <div className="auth-demo-heading">
+            <span className="form-kicker">{t(isLocalDemoBuild() ? 'LOCAL DEMO ACCESS' : 'LOCAL DEVELOPMENT ACCESS')}</span>
+            <h3 id="auth-demo-title">{t('Choose a workspace to preview')}</h3>
+            <p>{t('Uses synthetic local data. These are not production accounts.')}</p>
+          </div>
+          <div className="dev-auth-actions">
+            <button className="text-button" type="button" onClick={() => continueAsDevelopmentRole('owner')}>{t(isLocalDemoBuild() ? 'Continue as mock store owner' : 'Continue as local development store owner')}<Icon name="arrow" size={16} /></button>
+            <button className="text-button" type="button" onClick={() => continueAsDevelopmentRole('staff')}>{t(isLocalDemoBuild() ? 'Continue as mock sales staff' : 'Continue as local development sales staff')}<Icon name="arrow" size={16} /></button>
+            <button className="text-button" type="button" onClick={() => continueAsDevelopmentRole('platform_admin')}>{t(isLocalDemoBuild() ? 'Continue as mock platform admin' : 'Continue as local development platform admin')}<Icon name="arrow" size={16} /></button>
+          </div>
+        </section>}
+        {devAuthEnabled && !isIdentityPlatformConfigured && !verificationPending && <p className="auth-demo-signin-note" role="note">{t('Secure email sign-in is unavailable in this local demo. Use one of the sample workspaces above.')}</p>}
         {!isIdentityPlatformConfigured && !devAuthEnabled && <p className="auth-alert auth-alert-error">{t('Secure sign-in is unavailable until the Google Identity Platform web API key, auth domain, project ID, and app ID are configured. Copy .env.example to .env.local and set all four values.')}</p>}
         {devAuthEnabled && !isLocalDemoBuild() && <p className="auth-alert" role="note">{t('Local development sign-in is enabled. It is not a real account and must only be used with a local development API and test data.')}</p>}
         {authError && <p className="auth-alert auth-alert-error" role="alert">{authError}</p>}
@@ -1599,7 +1634,6 @@ function App() {
           <button className="primary-button auth-submit" type="submit" disabled={authBusy || !isIdentityPlatformConfigured || (authMode === 'update-password' && !passwordResetCode)}>{t(authBusy ? 'Please wait…' : authMode === 'sign-up' ? 'Create account' : authMode === 'recovery' ? 'Send reset link' : authMode === 'update-password' ? 'Update password' : 'Sign in')} <Icon name="arrow" size={17} /></button>
         </form>}
         {!verificationPending && <div className="signup-prompt">{authMode === 'sign-in' ? <>{t('New to Venkateswara?')} <button type="button" onClick={() => { setAuthMode('sign-up'); setAuthError(''); setAuthMessage('') }}>{t('Create account')}</button></> : <button type="button" onClick={() => { setAuthMode('sign-in'); setAuthError(''); setAuthMessage('') }}>{t('Back to sign in')}</button>}</div>}
-        {devAuthEnabled && !verificationPending && <div className="dev-auth-actions"><button className="text-button" type="button" onClick={() => continueAsDevelopmentRole('owner')}>{t(isLocalDemoBuild() ? 'Continue as mock store owner' : 'Continue as local development store owner')}</button><button className="text-button" type="button" onClick={() => continueAsDevelopmentRole('staff')}>{t(isLocalDemoBuild() ? 'Continue as mock sales staff' : 'Continue as local development sales staff')}</button><button className="text-button" type="button" onClick={() => continueAsDevelopmentRole('platform_admin')}>{t(isLocalDemoBuild() ? 'Continue as mock platform admin' : 'Continue as local development platform admin')}</button></div>}
         {!verificationPending && <a className="customer-store-link" href="/shop">{t('Customer store: browse pharmacies and medicines')}</a>}
         <div className="auth-trust"><Icon name="check" size={15} /> {t('A calmer way to run your medical store.')}</div>
       </div>

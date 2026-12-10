@@ -55,6 +55,21 @@ color alone for medicine status, Rx/OTC state, or safety outcomes.
 - **Bottom sheet, toast, skeleton, empty, error, offline, and
   not-serviceable states:** keyboard-operable, announced where appropriate,
   and provide a safe retry or exit path.
+- **Entry points:** describe concrete pharmacy tasks, distinguish configured
+  sign-in from local demo access, and explain why an unavailable action is
+  disabled. Demo role choices must be visibly synthetic and must not resemble
+  production accounts.
+- **Illustrative previews:** label them as previews and avoid invented sales,
+  stock, clinical, provider, or licensing metrics.
+- **Customer Health Hub:** prioritize pharmacy requests and personal records;
+  present consultations, labs, payments, and delivery as mock workflows unless
+  the relevant provider and operational review are complete.
+
+The customer storefront and owner workspace use the operating-system color
+preference until a user explicitly selects light or dark mode. Persisted user
+selection takes precedence over later operating-system changes. Functional
+controls use at least 48 by 48 CSS pixels where the layout permits; content
+text should remain readable at browser zoom and must not be reduced to fit.
 
 ## Accessibility and responsive behavior
 

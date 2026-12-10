@@ -4,7 +4,7 @@ React/Vite frontend with Google Cloud Identity Platform and a FastAPI/PostgreSQL
 
 **This is deployment scaffolding, not authorization to store real customer or medicine-linked data.** There is no provisioned GCP project, verified production Identity Platform configuration, live PostgreSQL migration, restore test, independent security test, or legal review in this workspace. Prescription content and cabinet photos have field encryption when configured; customer contact, address, order, and chat data do not. Customer contact information linked to a medicine sale can reveal health information. Start with synthetic staging data only.
 
-The India/Telangana launch checklist is available at [`/compliance.html`](./public/compliance.html). It is informational, not legal advice or proof of licensing; each store and the platform operator must obtain qualified review and required approvals before launch.
+The India/Andhra Pradesh launch checklist is available at [`/compliance.html`](./public/compliance.html). It is informational, not legal advice or proof of licensing; each store and the platform operator must obtain qualified review and required approvals before launch.
 
 Production public pharmacy listings fail closed. Add a store ID to the backend-only `VERIFIED_PUBLIC_STORE_IDS` allowlist only after an operator has independently checked that pharmacy's current premise licence and responsible pharmacist credentials with the relevant authorities. The app does not perform that verification, and this allowlist is not a substitute for a documented reviewer, evidence, expiry/recheck, suspension, and complaint process. Local and synthetic staging listings do not use this production gate.
 
@@ -269,6 +269,22 @@ The command runs the release-policy guard, backend tests/compile checks, fronten
 
 In `deploy/k8s/`, replace every `__REQUIRED_...__` placeholder with the values you created. Check that the project/region/instance connection name and DNS name are exact. Confirm GKE Secret Manager CSI and Workload Identity are configured before applying.
 
+Before applying any production manifest, run the configured-deployment gate:
+
+```sh
+python3 scripts/check_release_policy.py --deployment-ready
+kubectl kustomize deploy/k8s
+```
+
+The deployment gate rejects unresolved `__REQUIRED_...__`/`YOUR_...`
+placeholders, non-production or synthetic settings, invalid website origins,
+wrong regional resources, and API/Ingress resources added to the base
+Kustomize set. It intentionally fails in a fresh checkout until the deployment
+templates are configured. Review the rendered Kustomize output and confirm the
+project, namespace, image tags, secret references, database connection, and
+production domain before applying it. This check is static; it does not verify
+that cloud resources exist, IAM is correct, or the service is production-safe.
+
 Apply the manifests and inspect the migration Job:
 
 ```powershell
@@ -289,6 +305,14 @@ Wait for the Google-managed certificate and HTTPS Ingress to become active, then
 
 ### 7. Validate before any real data
 
+- Production public listings are fail-closed. Keep
+  `VERIFIED_PUBLIC_STORE_IDS` empty until the store's current premise licence
+  and responsible pharmacist credentials have been independently checked and
+  documented. Before opening the service to customers, set the verified store
+  IDs as a comma-separated value in the backend `app-config` ConfigMap, then
+  restart/roll out the API and confirm only those stores are publicly visible.
+  The application does not verify licences; this allowlist is not a substitute
+  for an ongoing review, expiry, suspension, and complaint process.
 - Create store test accounts, verify their emails, and test email/password sign-in, token expiry/revocation, password reset, and account recovery. Test customer sign-in with configured synthetic phone numbers and OTP.
 - Verify API requests without a token, with unverified store email, with a customer email/password token, or with an unactivated phone token fail. Confirm verified phone OTP grants only customer access and verified email/password grants store access. Test every business operation with two owners and confirm neither account can read or mutate the other's data; inspect the database RLS policies and confirm `app_runtime` is not a table owner.
 - Test inventory/sale/purchase concurrency, no-stock rejection, consent gating, customer export/erasure, audit events, and the retention job using disposable records.
@@ -332,7 +356,7 @@ kubectl patch cronjob privacy-retention -n YOUR_NAMESPACE `
 
    Open `http://localhost:5174/` and choose a mock owner, staff, or platform-admin role; open `http://localhost:5174/shop`, choose a search area, and use **Customer sign in** then **Continue as mock customer** for the synthetic customer workflow. The demo uses port 5174 so it can run alongside the regular development server on port 5173. Synthetic workspace, inventory, customer requests, cabinet records, and preferences persist in this browser. Use **Reset mock data** in the signed-in header to clear the local test state. Each browser profile and installed app has separate mock data.
 
-   The mock routes support local workflow testing across the implemented customer, owner, staff, and admin screens: listed-medicine search and requests, order review/manual mock billing, inventory and transactions, team permissions, profile settings, chat, privacy controls, cabinet/reminders/photo consent, fixture OCR/report text, prescription-review records, recall administration, and mock clinic verification. The customer **Care, labs & records** link and owner **Pharmacy OS** page also expose synthetic consultation, lab, health-record, Razorpay-named test-payment, subscription, delivery, compliance, Capacitor-readiness, and deterministic AI dry-run screens. Sample workflow records and mock status transitions persist in this browser and are auditable locally; they never contact a named provider. Mock payment flows accept no payment credentials. Photo blobs stay in this browser/app's IndexedDB and are **not encrypted**; mock OCR returns fixture text and does not inspect the selected image.
+   The mock routes support local workflow testing across the implemented customer, owner, staff, and admin screens: listed-medicine search and requests, order review/manual mock billing, inventory and transactions, team permissions, profile settings, chat, privacy controls, cabinet/reminders/photo consent, fixture OCR/report text, prescription-review records, recall administration, and mock clinic verification. The customer **Care, labs & records** page exposes synthetic consultation, lab, health-record, test-payment, and delivery workflows alongside diagnostic category previews; the owner **Pharmacy OS** page exposes service queues, subscription, compliance, Capacitor-readiness, and deterministic AI dry-run screens. Sample workflow records and mock status transitions persist in this browser and are auditable locally; they never contact a named provider. Mock payment flows accept no payment credentials. Photo blobs stay in this browser/app's IndexedDB and are **not encrypted**; mock OCR returns fixture text and does not inspect the selected image.
 
    The local customer catalog also includes two synthetic sample items in each supported product category, with original vector illustrations marked **DEMO ONLY / NOT FOR SALE**. Their sample prices and availability are simulated; these fixtures are not real medicines and are not included in production catalog data.
 

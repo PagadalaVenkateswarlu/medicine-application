@@ -15,9 +15,13 @@ from app.feature_flags import (
 
 
 class FeatureFlagTests(unittest.TestCase):
-    def test_all_new_features_default_to_disabled(self):
+    def test_only_safe_support_features_default_to_enabled(self):
         with patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(feature_flags(), {name: False for name in FEATURE_ENV_VARS})
+            expected = {
+                name: name in {"agent_platform", "rag_answers"}
+                for name in FEATURE_ENV_VARS
+            }
+            self.assertEqual(feature_flags(), expected)
 
     def test_feature_flag_accepts_explicit_boolean_values(self):
         with patch.dict(os.environ, {"FEATURE_AI_CHAT": "true"}):

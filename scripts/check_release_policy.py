@@ -2,14 +2,30 @@
 
 from __future__ import annotations
 
+import argparse
 import os
 import re
 import sys
 from collections.abc import Mapping
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 EXPECTED_REGION = "asia-south1"
+REQUIRED_DEPLOYMENT_MANIFESTS = (
+    "00-namespace.yaml",
+    "10-config.yaml",
+    "20-secret-manager.yaml",
+    "21-migration-secrets.yaml",
+    "22-retention-secrets.yaml",
+    "30-frontend.yaml",
+    "35-schema-migration.yaml",
+    "40-api.yaml",
+    "45-retention-cronjob.yaml",
+    "49-backend-security.yaml",
+    "50-ingress.yaml",
+    "kustomization.yaml",
+)
 REGISTRY_FILES = (
     "cloudbuild.yaml",
     "deploy/k8s/30-frontend.yaml",
@@ -32,7 +48,12 @@ PRODUCTION_FORBIDDEN_FLAGS = (
 )
 _REGISTRY_REGION = re.compile(r"([a-z0-9-]+)-docker\.pkg\.dev/")
 _CLOUD_SQL_REGION = re.compile(
-    r"__REQUIRED_PROJECT_ID__:([^:\s]+):__REQUIRED_CLOUD_SQL_INSTANCE__"
+    r"(?:__REQUIRED_PROJECT_ID__|[a-z][a-z0-9-]{4,28}[a-z0-9]):"
+    r"([^:\s]+):"
+    r"(?:__REQUIRED_CLOUD_SQL_INSTANCE__|[a-z][a-z0-9-]+)"
+)
+_UNRESOLVED_PLACEHOLDER = re.compile(
+    r"__REQUIRED_[A-Z0-9_]+__|\bYOUR_[A-Z0-9_]+\b"
 )
 _ENABLED_VALUES = frozenset({"1", "true", "yes", "on"})
 
@@ -66,6 +87,24 @@ def _unquote(value: str) -> str:
 
 def _enabled(value: str) -> bool:
     return _unquote(value.strip()).casefold() in _ENABLED_VALUES
+
+
+def _is_https_origin(value: str) -> bool:
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError:
+        return False
+    return (
+        parsed.scheme == "https"
+        and bool(parsed.hostname)
+        and parsed.username is None
+        and parsed.password is None
+        and parsed.path == ""
+        and not parsed.query
+        and not parsed.fragment
+        and (port is None or 1 <= port <= 65535)
+    )
 
 
 def _deployment_local_mode_errors(path: Path) -> list[str]:
@@ -163,18 +202,126 @@ def check_release_policy(
     return errors
 
 
-def main() -> int:
+def check_deployment_readiness(root: Path) -> list[str]:
+    """Check that production Kubernetes templates are fully configured."""
+    root = Path(root)
+    deployment_dir = root / "deploy/k8s"
+    errors = check_release_policy(root, environ={})
+
+    for filename in REQUIRED_DEPLOYMENT_MANIFESTS:
+        path = deployment_dir / filename
+        if not path.is_file():
+            errors.append(f"Required production deployment manifest is missing: {path}.")
+
+    if not deployment_dir.is_dir():
+        return errors
+
+    for path in sorted(deployment_dir.glob("*.yaml")):
+        for placeholder in sorted(set(_UNRESOLVED_PLACEHOLDER.findall(
+            path.read_text(encoding="utf-8")
+        ))):
+            errors.append(f"{path}: unresolved deployment placeholder {placeholder}.")
+
+    config_path = deployment_dir / "10-config.yaml"
+    if config_path.is_file():
+        config_values = _section_values(
+            config_path.read_text(encoding="utf-8"), "data"
+        )
+        for key in ("ALLOW_SYNTHETIC_DATA", "RETENTION_POLICY_APPROVED"):
+            values = config_values.get(key, [])
+            if len(values) != 1 or _enabled(values[0]):
+                errors.append(
+                    f"{config_path}: data.{key} must be set exactly once to false."
+                )
+        if len(config_values.get("VERIFIED_PUBLIC_STORE_IDS", [])) != 1:
+            errors.append(
+                f"{config_path}: data.VERIFIED_PUBLIC_STORE_IDS must be "
+                "configured exactly once (it may remain empty until stores "
+                "are independently verified)."
+            )
+
+        origins = config_values.get("ALLOWED_ORIGINS", [])
+        configured_origins = (
+            [origin.strip() for origin in origins[0].split(",")]
+            if len(origins) == 1
+            else []
+        )
+        if (
+            not configured_origins
+            or "*" in origins[0]
+            or "https://localhost" not in configured_origins
+            or not any(
+                origin != "https://localhost"
+                and _is_https_origin(origin)
+                for origin in configured_origins
+            )
+        ):
+            errors.append(
+                f"{config_path}: data.ALLOWED_ORIGINS must contain the HTTPS "
+                "production origin and https://localhost, without wildcards."
+            )
+
+        public_app_urls = config_values.get("PUBLIC_APP_URL", [])
+        if (
+            len(public_app_urls) != 1
+            or not _is_https_origin(public_app_urls[0])
+            or public_app_urls[0] not in configured_origins
+        ):
+            errors.append(
+                f"{config_path}: data.PUBLIC_APP_URL must match the configured "
+                "HTTPS production origin."
+            )
+
+    kustomization_path = deployment_dir / "kustomization.yaml"
+    if kustomization_path.is_file():
+        resources = re.findall(
+            r"^\s*-\s*(40-api\.yaml|50-ingress\.yaml)\s*$",
+            kustomization_path.read_text(encoding="utf-8"),
+            flags=re.MULTILINE,
+        )
+        for resource in resources:
+            errors.append(
+                f"{kustomization_path}: {resource} must remain a separately "
+                "gated deployment step."
+            )
+
+    return errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--deployment-ready",
+        action="store_true",
+        help="also require all production Kubernetes templates to be configured",
+    )
+    arguments = parser.parse_args(argv)
     repository_root = Path(__file__).resolve().parents[1]
-    errors = check_release_policy(repository_root)
+    if arguments.deployment_ready:
+        errors = check_deployment_readiness(repository_root)
+    else:
+        errors = check_release_policy(repository_root)
     if errors:
-        print("Release policy checks failed:", file=sys.stderr)
+        heading = (
+            "Production deployment readiness checks failed:"
+            if arguments.deployment_ready
+            else "Release policy checks failed:"
+        )
+        print(heading, file=sys.stderr)
         for error in errors:
             print(f"- {error}", file=sys.stderr)
         return 1
-    print(
-        "Release policy checks passed "
-        f"(deployment region: {EXPECTED_REGION}; development auth and local demo flags: disabled)."
-    )
+    if arguments.deployment_ready:
+        print(
+            "Production deployment configuration checks passed "
+            f"(region: {EXPECTED_REGION}; required placeholders resolved; "
+            "synthetic and development-only settings disabled)."
+        )
+    else:
+        print(
+            "Release policy checks passed "
+            f"(deployment region: {EXPECTED_REGION}; development auth and local demo flags: disabled)."
+        )
     return 0
 
 

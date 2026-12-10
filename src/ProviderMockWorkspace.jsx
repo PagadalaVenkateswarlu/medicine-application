@@ -292,6 +292,7 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
         onClick={() => { setActiveTab(id); setError(''); setNotice('') }}
       >{t(label)}</button>)}
     </div>
+    <p className="provider-mock-tabs-hint">{t('Swipe or scroll to see all workflows')} <span aria-hidden="true">→</span></p>
 
     {error && <p className="provider-mock-alert is-error" role="alert">{error}</p>}
     {notice && <p className="provider-mock-alert" role="status">{notice}</p>}
