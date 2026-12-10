@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiRequest } from './lib/api'
 import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
+import './MedicineShareTheme.css'
 import './MedicineShareLab.css'
 
 const initialForm = {
@@ -29,6 +30,16 @@ function expiryLabel(days, alertDay) {
   return 'Outside selected alert windows'
 }
 
+function expiryMonthPreview(expiryDate) {
+  if (!expiryDate) return ''
+  const expiry = new Date(`${expiryDate}T23:59:59`)
+  if (Number.isNaN(expiry.getTime())) return 'Enter a valid expiry date.'
+  const days = Math.ceil((expiry.getTime() - Date.now()) / 86_400_000)
+  if (days < 0) return 'Past expiry date. The review flow will mark this item expired.'
+  const months = Math.ceil(days / 30.4375)
+  return `Expires in ${months} month${months === 1 ? '' : 's'}.`
+}
+
 function dateAfterDays(days) {
   const date = new Date()
   date.setUTCDate(date.getUTCDate() + days)
@@ -39,8 +50,66 @@ function isReviewCurrent(timestamp, days) {
   return timestamp && Date.now() - Date.parse(timestamp) < days * 86_400_000
 }
 
+const STATUS_PRESENTATION = {
+  KEEP: { label: 'Keep', icon: 'check', tone: 'keep' },
+  USE_SOON_CHECK: { label: 'Use soon', icon: 'clock', tone: 'soon' },
+  SHARE_CANDIDATE: { label: 'Ready to share', icon: 'share', tone: 'share' },
+  RX_RESTRICTED: { label: 'Prescription only', icon: 'lock', tone: 'restricted' },
+  HOLD_QUALITY: { label: 'Quality hold · review', icon: 'alert', tone: 'hold' },
+  BATCH_FLAGGED: { label: 'Batch flagged', icon: 'alert', tone: 'hold' },
+  DISPOSE: { label: 'Dispose safely', icon: 'bin', tone: 'dispose' },
+  OWNER_REVIEW_PENDING_MOCK: { label: 'Owner review pending · demo', icon: 'clock', tone: 'pending' },
+  AWAITING_TWO_PARTY_CONFIRMATION_MOCK: { label: 'Awaiting both confirmations · demo', icon: 'clock', tone: 'pending' },
+  BOTH_CONFIRMED_MOCK: { label: 'Both confirmed · demo', icon: 'check', tone: 'keep' },
+  HUMAN_FOLLOW_UP_REQUIRED: { label: 'Human follow-up needed', icon: 'alert', tone: 'pending' },
+  APPEAL_NEEDS_HUMAN_REVIEW: { label: 'Appeal needs human review', icon: 'clock', tone: 'pending' },
+  REQUESTED: { label: 'Requested · demo', icon: 'share', tone: 'request' },
+  COMPLETED: { label: 'Completed · demo', icon: 'check', tone: 'keep' },
+  FULFILLED: { label: 'Fulfilled · demo', icon: 'check', tone: 'keep' },
+  REFERRED: { label: 'Referred · demo', icon: 'share', tone: 'request' },
+}
+
 function StatusPill({ status }) {
-  return <span className={`share-status-pill share-status-${String(status || '').toLocaleLowerCase()}`}>{String(status || 'REVIEW').replaceAll('_', ' ')}</span>
+  const key = String(status || '').toLocaleUpperCase()
+  const presentation = STATUS_PRESENTATION[key] || {
+    label: key ? key.replaceAll('_', ' ').toLocaleLowerCase() : 'Status needs review',
+    icon: 'info',
+    tone: 'neutral',
+  }
+  const iconPaths = {
+    check: 'M5 12.5 9.5 17 19 7',
+    clock: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
+    share: 'M12 16V4m0 0L7 9m5-5 5 5M5 14v5h14v-5',
+    lock: 'M6 10h12v10H6zM9 10V7a3 3 0 0 1 6 0v3',
+    alert: 'M12 3 2.8 20h18.4L12 3Zm0 6v5m0 3h.01',
+    bin: 'M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3',
+    info: 'M12 11v5m0-9h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
+  }
+  return <span className={`share-status-pill share-status-${presentation.tone}`} aria-label={presentation.label}>
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={iconPaths[presentation.icon]} /></svg>
+    <span>{presentation.label}</span>
+  </span>
+}
+
+function ExpiryStrip({ days, status }) {
+  if (days === null || days === undefined) return null
+  const expired = days < 0
+  const months = expired ? 1 : Math.max(1, Math.ceil(days / 30.4375))
+  const visibleMonths = Math.min(months, 60)
+  const tone = expired ? 'dispose' : days <= 30 ? 'soon' : STATUS_PRESENTATION[status]?.tone || 'keep'
+  return <div
+    className={`medicine-share-expiry-strip is-${tone}`}
+    role="img"
+    aria-label={expired
+      ? 'Expiry strip: expired'
+        : `Expiry strip: ${months} month${months === 1 ? '' : 's'} remaining${months > visibleMonths ? `, first ${visibleMonths} shown` : ''}`}
+  >
+    <div className="medicine-share-expiry-cells" aria-hidden="true">
+      {Array.from({ length: visibleMonths }, (_, index) => <span key={index} />)}
+      {months > visibleMonths && <span className="medicine-share-expiry-overflow">…</span>}
+    </div>
+    <span className="medicine-share-expiry-strip-label">{expired ? 'Expired' : `${months} month${months === 1 ? '' : 's'} left`}</span>
+  </div>
 }
 
 export default function MedicineShareLab() {
@@ -51,6 +120,8 @@ export default function MedicineShareLab() {
   const [photo, setPhoto] = useState(null)
   const [photoInputKey, setPhotoInputKey] = useState(0)
   const [activeTab, setActiveTab] = useState('overview')
+  const [cabinetFilter, setCabinetFilter] = useState('all')
+  const [requestFilter, setRequestFilter] = useState('open')
   const [selectedRecipients, setSelectedRecipients] = useState({})
   const [disposalGuidance, setDisposalGuidance] = useState({})
   const [assistantText, setAssistantText] = useState('')
@@ -103,6 +174,41 @@ export default function MedicineShareLab() {
     item.product_name.trim().toLocaleLowerCase() === form.product_name.trim().toLocaleLowerCase()
     && item.strength.trim().toLocaleLowerCase() === form.strength.trim().toLocaleLowerCase()
   ), [data?.items, form.product_name, form.strength])
+  const cabinetFilterOptions = useMemo(() => {
+    const items = data?.items || []
+    return [
+      { id: 'all', label: 'All', count: items.length },
+      { id: 'soon', label: 'Use soon', count: items.filter((item) => item.assessment?.status === 'USE_SOON_CHECK').length },
+      { id: 'flagged', label: 'Flagged', count: items.filter((item) => item.assessment?.status === 'HOLD_QUALITY' || item.assessment?.matched_batch || item.review_flags?.length).length },
+      { id: 'share', label: 'Ready to share', count: items.filter((item) => item.assessment?.can_list).length },
+    ]
+  }, [data?.items])
+  const visibleCabinetItems = useMemo(() => (data?.items || []).filter((item) => {
+    if (cabinetFilter === 'soon') return item.assessment?.status === 'USE_SOON_CHECK'
+    if (cabinetFilter === 'flagged') return item.assessment?.status === 'HOLD_QUALITY' || item.assessment?.matched_batch || item.review_flags?.length
+    if (cabinetFilter === 'share') return item.assessment?.can_list
+    return true
+  }), [cabinetFilter, data?.items])
+  const requestFilterOptions = useMemo(() => {
+    const requests = [...(data?.requests || []), ...(data?.guided_requests || [])]
+    const category = (request) => {
+      const status = String(request.status || '').toLocaleLowerCase()
+      if (/fulfilled|completed|both_confirmed/.test(status)) return 'fulfilled'
+      if (/refer/.test(status)) return 'referred'
+      return 'open'
+    }
+    return [
+      { id: 'open', label: 'Open', count: requests.filter((request) => category(request) === 'open').length },
+      { id: 'fulfilled', label: 'Fulfilled', count: requests.filter((request) => category(request) === 'fulfilled').length },
+      { id: 'referred', label: 'Referred', count: requests.filter((request) => category(request) === 'referred').length },
+    ]
+  }, [data?.guided_requests, data?.requests])
+  const requestMatchesFilter = (request) => {
+    const status = String(request.status || '').toLocaleLowerCase()
+    if (requestFilter === 'fulfilled') return /fulfilled|completed|both_confirmed/.test(status)
+    if (requestFilter === 'referred') return /refer/.test(status)
+    return !/fulfilled|completed|both_confirmed|refer/.test(status)
+  }
 
   function nextStepForItem(item) {
     if (item.assessment?.status === 'DISPOSE') return 'Open disposal guidance'
@@ -495,11 +601,11 @@ export default function MedicineShareLab() {
   return <section className="medicine-share-lab" aria-labelledby="medicine-share-title">
     <header className="medicine-share-header">
       <div>
-        <p className="medicine-share-eyebrow">PRIVATE HOUSEHOLD TRACKER · LOCAL TEST ONLY</p>
+        <p className="medicine-share-eyebrow">Private household tracker · local test only</p>
         <h2 id="medicine-share-title">Medicine share & expiry tracker</h2>
         <p>Rules, not AI, decide mock eligibility. No real sharing, notifications, or external services are connected.</p>
       </div>
-      <span className="medicine-share-demo-badge">DEMO ONLY</span>
+      <span className="medicine-share-demo-badge">Demo only</span>
     </header>
 
     <aside className="medicine-share-safety-note" role="note">
@@ -531,19 +637,34 @@ export default function MedicineShareLab() {
           <article><strong>{data.digest.duplicate_groups.length}</strong><span>Cross-household duplicates</span></article>
         </div>
 
-        <nav className="medicine-share-tabs" aria-label="Medicine tracker sections">
+        <nav className="medicine-share-tabs" role="tablist" aria-label="Medicine tracker sections" onKeyDown={(event) => {
+          if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
+          event.preventDefault()
+          const tabs = [...event.currentTarget.querySelectorAll('[role="tab"]')]
+          const currentIndex = tabs.indexOf(event.target)
+          const nextIndex = event.key === 'Home' ? 0
+            : event.key === 'End' ? tabs.length - 1
+              : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
+          tabs[nextIndex]?.focus()
+        }}>
           {[
             ['overview', 'Overview'],
             ['cabinet', 'My cabinet'],
             ['requests', 'Requests & handovers'],
             ['help', 'Disposal, help & privacy'],
-          ].map(([id, label]) => <button key={id} type="button" className={activeTab === id ? 'is-active' : ''} aria-current={activeTab === id ? 'page' : undefined} onClick={() => setActiveTab(id)}>{label}</button>)}
+          ].map(([id, label]) => <button key={id} type="button" role="tab" tabIndex={activeTab === id ? 0 : -1} id={`medicine-share-tab-${id}`} aria-controls={`medicine-share-panel-${id}`} aria-selected={activeTab === id} className={activeTab === id ? 'is-active' : ''} onClick={() => {
+            setActiveTab(activeTab === id ? 'overview' : id)
+            document.getElementById('medicine-share-title')?.scrollIntoView?.({
+              block: 'start',
+              behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+            })
+          }}>{label}</button>)}
         </nav>
 
-        {activeTab === 'overview' && <div className="medicine-share-content">
+        {activeTab === 'overview' && <div className="medicine-share-content" role="tabpanel" id="medicine-share-panel-overview" aria-labelledby="medicine-share-tab-overview">
           <section className="medicine-share-overview">
             <div className="medicine-share-section-heading">
-              <div><p className="medicine-share-eyebrow">YOUR NEXT STEP</p><h3>Welcome back to your medicine cabinet</h3><p>Review expiry dates and quality checks. This local demo does not recommend taking, stopping, or changing medicines.</p></div>
+              <div><p className="medicine-share-eyebrow">Your next step</p><h3>Welcome back to your medicine cabinet</h3><p>Review expiry dates and quality checks. This local demo does not recommend taking, stopping, or changing medicines.</p></div>
               <button type="button" className="storefront-button" disabled={busy || data.items.length >= 3} onClick={() => void addStarterKit()}>{data.items.length >= 3 ? 'Starter set added' : 'Add 3 synthetic test records'}</button>
             </div>
             {!data.items.length
@@ -577,7 +698,12 @@ export default function MedicineShareLab() {
           <p className="medicine-share-form-note">No offline sync is implemented. Changes remain in this browser’s local demo storage and do not reach a shared backend.</p>
         </div>}
 
-        {activeTab === 'cabinet' && <div className="medicine-share-content">
+        {activeTab === 'cabinet' && <div className="medicine-share-content" role="tabpanel" id="medicine-share-panel-cabinet" aria-labelledby="medicine-share-tab-cabinet">
+          <div className="medicine-share-filter-row" role="group" aria-label="Filter cabinet items">
+            {cabinetFilterOptions.map((option) => <button key={option.id} type="button" className={`medicine-share-filter-chip${cabinetFilter === option.id ? ' is-selected' : ''}`} aria-pressed={cabinetFilter === option.id} onClick={() => setCabinetFilter(option.id)}>
+              {cabinetFilter === option.id && <span aria-hidden="true">✓ </span>}{option.label} ({option.count})
+            </button>)}
+          </div>
           <div className="medicine-share-section-heading">
             <div><h3>Log a synthetic pack</h3><p>Manual confirmation only. No real OCR or barcode integration is connected.</p></div>
           </div>
@@ -595,13 +721,45 @@ export default function MedicineShareLab() {
             <label>Strength<input value={form.strength} onChange={(event) => setForm((current) => ({ ...current, strength: event.target.value }))} required /></label>
             <label>Form<select value={form.form} onChange={(event) => setForm((current) => ({ ...current, form: event.target.value }))}><option>tablet</option><option>capsule</option><option>syrup</option><option>inhaler</option><option>patch</option><option>sharps</option></select></label>
             <label>Pack size<input value={form.pack_size} onChange={(event) => setForm((current) => ({ ...current, pack_size: event.target.value }))} /></label>
-            <label>Pack count<input type="number" min="1" max="100" value={form.quantity} onChange={(event) => setForm((current) => ({ ...current, quantity: event.target.value }))} required /></label>
+            <label>Pack count
+              <div className="medicine-share-quantity-control">
+                <button type="button" aria-label="Decrease pack count" disabled={Number(form.quantity) <= 1} onClick={() => setForm((current) => ({ ...current, quantity: String(Math.max(1, Number(current.quantity) - 1)) }))}>−</button>
+                <input type="number" min="1" max="100" value={form.quantity} onChange={(event) => setForm((current) => ({ ...current, quantity: event.target.value }))} required />
+                <button type="button" aria-label="Increase pack count" disabled={Number(form.quantity) >= 100} onClick={() => setForm((current) => ({ ...current, quantity: String(Math.min(100, Number(current.quantity) + 1)) }))}>+</button>
+              </div>
+              <span className="medicine-share-field-help">Minimum 1 pack · maximum 100</span>
+            </label>
             <label>Batch number<input value={form.batch_number} onChange={(event) => setForm((current) => ({ ...current, batch_number: event.target.value }))} required /></label>
             <label>Manufacturer<input value={form.manufacturer} onChange={(event) => setForm((current) => ({ ...current, manufacturer: event.target.value }))} required /></label>
-            <label>Expiry date<input type="date" value={form.expiry_date} onChange={(event) => setForm((current) => ({ ...current, expiry_date: event.target.value }))} required /></label>
+            <label>Expiry date<input type="date" value={form.expiry_date} onChange={(event) => setForm((current) => ({ ...current, expiry_date: event.target.value }))} required />
+              <span className="medicine-share-field-help" aria-live="polite">{expiryMonthPreview(form.expiry_date) || 'Choose the month and year shown on the pack.'}</span>
+            </label>
             <label>Pack condition<select value={form.pack_condition} onChange={(event) => setForm((current) => ({ ...current, pack_condition: event.target.value }))}><option value="sealed">Sealed original pack</option><option value="opened">Opened</option><option value="damaged">Damaged</option></select></label>
-            <label>Storage condition<select value={form.storage_type} onChange={(event) => setForm((current) => ({ ...current, storage_type: event.target.value }))}><option value="ambient">Room temperature</option><option value="cool">Cool</option><option value="cold_chain">Cold chain</option></select></label>
-            <label>Item category<select value={form.item_type} onChange={(event) => setForm((current) => ({ ...current, item_type: event.target.value }))}><option value="tablet">Tablet</option><option value="syrup">Syrup or liquid</option><option value="injection">Injection</option><option value="inhaler">Inhaler</option><option value="patch">Patch</option><option value="sharps">Sharps</option></select></label>
+            <fieldset className="medicine-share-choice-fieldset">
+              <legend>Storage condition</legend>
+              <div className="medicine-share-choice-group">
+                {[['ambient', 'Room'], ['cool', 'Cool'], ['cold_chain', 'Cold chain']].map(([value, label]) => <label key={value} className={form.storage_type === value ? 'is-selected' : ''}>
+                  <input type="radio" name="medicine-share-storage" value={value} checked={form.storage_type === value} onChange={() => setForm((current) => ({ ...current, storage_type: value }))} />
+                  <span>{label}</span>
+                </label>)}
+              </div>
+            </fieldset>
+            <fieldset className="medicine-share-choice-fieldset medicine-share-category-fieldset">
+              <legend>Item category</legend>
+              <div className="medicine-share-choice-group">
+                {[
+                  ['tablet', '▦', 'Tablet'],
+                  ['syrup', '◒', 'Syrup or liquid'],
+                  ['injection', '↗', 'Injection'],
+                  ['inhaler', '◉', 'Inhaler'],
+                  ['patch', '▰', 'Patch'],
+                  ['sharps', '⌁', 'Sharps'],
+                ].map(([value, icon, label]) => <label key={value} className={form.item_type === value ? 'is-selected' : ''}>
+                  <input type="radio" name="medicine-share-item-type" value={value} checked={form.item_type === value} onChange={() => setForm((current) => ({ ...current, item_type: value }))} />
+                  <span aria-hidden="true">{icon}</span><span>{label}</span>
+                </label>)}
+              </div>
+            </fieldset>
             <label>Estimated waste value (optional, synthetic INR)<input type="number" min="0" max="100000" value={form.estimated_waste_value_inr} onChange={(event) => setForm((current) => ({ ...current, estimated_waste_value_inr: event.target.value }))} /></label>
             <label>Household member<select value={form.household_member_id} onChange={(event) => setForm((current) => ({ ...current, household_member_id: event.target.value }))}>{data.household_members.map((member) => <option key={member.id} value={member.id}>{member.label}</option>)}</select></label>
             <label className="medicine-share-checkbox"><input type="checkbox" checked={form.seal_intact} onChange={(event) => setForm((current) => ({ ...current, seal_intact: event.target.checked }))} /><span>Original seal is intact</span></label>
@@ -609,7 +767,9 @@ export default function MedicineShareLab() {
             <label className="medicine-share-photo-input">Pack and expiry photo proof<input key={photoInputKey} type="file" accept="image/jpeg,image/png,image/webp" disabled={!data.photo_consent_enabled} onChange={(event) => setPhoto(event.target.files?.[0] || null)} required /></label>
             <p className="medicine-share-form-note">Only synthetic product, batch, and manufacturer values containing “DEMO” are accepted. Photos stay in browser IndexedDB only after separate consent; revoke photo consent to remove local photos.</p>
             {alreadyLogged.length > 0 && <p className="medicine-share-duplicate-notice"><strong>Before-you-buy check:</strong> matching synthetic packs are already logged: {alreadyLogged.map((item) => `${item.quantity} pack(s), expires ${item.expiry_date}`).join('; ')}. This is a duplicate warning only; no purchase suggestion is made.</p>}
-            <button type="submit" className="storefront-button" disabled={busy || !data.photo_consent_enabled || (Boolean(labelReadPreview) && !labelReadConfirmed)}>{busy ? 'Saving…' : 'Save synthetic item'}</button>
+            <button type="submit" className="storefront-button" aria-describedby={!data.photo_consent_enabled || (Boolean(labelReadPreview) && !labelReadConfirmed) ? 'medicine-share-save-reason' : undefined} disabled={busy || !data.photo_consent_enabled || (Boolean(labelReadPreview) && !labelReadConfirmed)}>{busy ? 'Saving…' : 'Save synthetic item'}</button>
+            {!data.photo_consent_enabled && <small id="medicine-share-save-reason" className="medicine-share-action-reason">Enable synthetic photo consent above before saving; the photo stays in this browser.</small>}
+            {data.photo_consent_enabled && labelReadPreview && !labelReadConfirmed && <small id="medicine-share-save-reason" className="medicine-share-action-reason">Review and confirm the generated fields before saving.</small>}
           </form>
 
           {(data.digest.duplicate_groups.length > 0 || data.digest.expiring_item_ids.length > 0 || data.weekly_review_at) && <aside className="medicine-share-insights">
@@ -622,12 +782,14 @@ export default function MedicineShareLab() {
           <section className="medicine-share-item-list" aria-labelledby="medicine-share-items-title">
             <div className="medicine-share-section-heading"><div><h3 id="medicine-share-items-title">Your items and next steps</h3><p>Expiry alerts appear in-app using your selected windows; no SMS, push, or clinical reminder is sent.</p></div></div>
             {!data.items.length && <p className="medicine-share-empty">No synthetic packs yet. Add one above to test expiry, safety checks, and disposal routing.</p>}
-            {data.items.map((item) => <article className="medicine-share-item-card" key={item.id}>
+            {data.items.length > 0 && !visibleCabinetItems.length && <p className="medicine-share-empty">No items match this filter.</p>}
+            {visibleCabinetItems.map((item) => <article className="medicine-share-item-card" key={item.id}>
               <div className="medicine-share-item-top">
                 <div><h4>{item.product_name} <small>{item.strength}</small></h4><p>{item.manufacturer} · Batch {item.batch_number} · Expires {item.expiry_date}</p></div>
-                <StatusPill status={item.status} />
+                <StatusPill status={item.assessment?.matched_batch ? 'BATCH_FLAGGED' : item.assessment?.status || item.status} />
               </div>
               <p className="medicine-share-expiry">{expiryLabel(item.assessment?.days_to_expiry, item.expiry_alert_day)} · {item.photo_available ? 'Photo confirmed locally' : 'Photo proof missing'}</p>
+              <ExpiryStrip days={item.assessment?.days_to_expiry} status={item.assessment?.status} />
               {item.assessment?.blockers?.length > 0 && <ul className="medicine-share-blockers">{item.assessment.blockers.map((blocker) => <li key={blocker}>{blocker}</li>)}</ul>}
               {item.assessment?.notices?.length > 0 && <ul className="medicine-share-notices">{item.assessment.notices.map((message) => <li key={message}>{message}</li>)}</ul>}
               {item.review_flags?.length > 0 && <div className="medicine-share-appeal">
@@ -638,14 +800,20 @@ export default function MedicineShareLab() {
                   : <button type="button" className="medicine-share-link-button" disabled={busy} onClick={() => void appealItem(item.id)}>Appeal this mock review decision</button>)}
               </div>}
               <div className="medicine-share-item-actions">
-                {!item.prescription_required && <button type="button" className="storefront-button secondary" disabled={busy || !item.assessment?.can_list || item.listing_status === 'listed_mock'} onClick={() => void listItem(item.id)}>{item.listing_status === 'listed_mock' ? 'Listed in local demo' : 'Create mock listing'}</button>}
+                {!item.prescription_required && <>
+                  <button type="button" className="storefront-button secondary" aria-describedby={!item.assessment?.can_list || item.listing_status === 'listed_mock' ? `medicine-share-listing-reason-${item.id}` : undefined} disabled={busy || !item.assessment?.can_list || item.listing_status === 'listed_mock'} onClick={() => void listItem(item.id)}>{item.listing_status === 'listed_mock' ? 'Listed in local demo' : 'Create mock listing'}</button>
+                  {(!item.assessment?.can_list || item.listing_status === 'listed_mock') && <small id={`medicine-share-listing-reason-${item.id}`} className="medicine-share-action-reason">
+                    {item.listing_status === 'listed_mock' ? 'A local demo listing already exists.' : 'Unavailable until all eligibility blockers above are resolved.'}
+                  </small>}
+                </>}
                 <label>Test recipient
                   <select value={selectedRecipients[item.id] || ''} onChange={(event) => setSelectedRecipients((current) => ({ ...current, [item.id]: event.target.value }))}>
                     <option value="">Choose a synthetic recipient</option>
                     {data.recipients.map((recipient) => <option key={recipient.id} value={recipient.id} disabled={recipient.status !== 'mock_verified'}>{recipient.name} · {recipient.status === 'mock_verified' ? 'verified fixture' : 'pending review'}</option>)}
                   </select>
                 </label>
-                <button type="button" className="storefront-button secondary" disabled={busy || (!item.prescription_required && item.listing_status !== 'listed_mock')} onClick={() => void createRequest(item)}>{item.prescription_required ? 'Test licensed-clinic request' : 'Create anonymous request'}</button>
+                <button type="button" className="storefront-button secondary" aria-describedby={!item.prescription_required && item.listing_status !== 'listed_mock' ? `medicine-share-request-reason-${item.id}` : undefined} disabled={busy || (!item.prescription_required && item.listing_status !== 'listed_mock')} onClick={() => void createRequest(item)}>{item.prescription_required ? 'Test licensed-clinic request' : 'Create anonymous request'}</button>
+                {!item.prescription_required && item.listing_status !== 'listed_mock' && <small id={`medicine-share-request-reason-${item.id}`} className="medicine-share-action-reason">Create a local mock listing first; eligibility rules still apply.</small>}
                 <button type="button" className="medicine-share-link-button" disabled={busy} onClick={() => void loadDisposal(item.id)}>Disposal steps</button>
               </div>
               {item.recommended_recipients?.length > 0 && <aside className="medicine-share-recommendations">
@@ -669,7 +837,12 @@ export default function MedicineShareLab() {
           </section>
         </div>}
 
-        {activeTab === 'requests' && <div className="medicine-share-content">
+        {activeTab === 'requests' && <div className="medicine-share-content" role="tabpanel" id="medicine-share-panel-requests" aria-labelledby="medicine-share-tab-requests">
+          <div className="medicine-share-filter-row" role="group" aria-label="Filter requests">
+            {requestFilterOptions.map((option) => <button key={option.id} type="button" className={`medicine-share-filter-chip${requestFilter === option.id ? ' is-selected' : ''}`} aria-pressed={requestFilter === option.id} onClick={() => setRequestFilter(option.id)}>
+              {requestFilter === option.id && <span aria-hidden="true">✓ </span>}{option.label} ({option.count})
+            </button>)}
+          </div>
           <div className="medicine-share-section-heading"><div><h3>Guided requests and handovers</h3><p>Anonymous local workflow only. No patient name, address, prescription image, or contact details are accepted or exposed.</p></div></div>
           <section className="medicine-share-guided-request">
             <h4>Request assistant · synthetic test</h4>
@@ -697,7 +870,11 @@ export default function MedicineShareLab() {
             </div>}
           </section>
           {!data.requests.length && !data.guided_requests.length && <p className="medicine-share-empty">Requests will appear here after you create a synthetic guided request or clinic-only test request.</p>}
-          {data.guided_requests.map((request) => <article className="medicine-share-request-card" key={request.id}>
+          {(data.requests.length > 0 || data.guided_requests.length > 0)
+            && !data.requests.some(requestMatchesFilter)
+            && !data.guided_requests.some(requestMatchesFilter)
+            && <p className="medicine-share-empty">No requests match this filter.</p>}
+          {data.guided_requests.filter(requestMatchesFilter).map((request) => <article className="medicine-share-request-card" key={request.id}>
             <div><span className="medicine-share-eyebrow">{request.anonymous_id}</span><StatusPill status={request.status} /><h4>{request.product_name} · {request.strength}</h4><p>Quantity {request.quantity} · {request.urgency} · {request.requester_type}</p><p>{request.next_step}</p></div>
             <p><strong>Owner:</strong> {request.assigned_owner} · <strong>Deadline:</strong> {new Date(request.deadline_at).toLocaleString()}</p>
             <p className="medicine-share-fallback">{request.fallback}</p>
@@ -705,7 +882,7 @@ export default function MedicineShareLab() {
             <button type="button" className="medicine-share-link-button" disabled={busy} onClick={() => void reportRequestProblem(request.id)}>Report a problem / request human help</button>
             {request.timeline?.length > 0 && <details className="medicine-share-timeline"><summary>Request timeline</summary><ol>{request.timeline.map((event, index) => <li key={`${event.event}-${index}`}>{event.event.replaceAll('_', ' ')} · {new Date(event.created_at).toLocaleString()}</li>)}</ol></details>}
           </article>)}
-          {data.requests.map((request) => <article className="medicine-share-request-card" key={request.id}>
+          {data.requests.filter(requestMatchesFilter).map((request) => <article className="medicine-share-request-card" key={request.id}>
             <div><span className="medicine-share-eyebrow">{request.anonymous_id}</span><StatusPill status={request.status} /><h4>{request.recipient_name}</h4><p>{request.next_step}</p></div>
             <p><strong>Owner:</strong> {request.assigned_owner} · <strong>Deadline:</strong> {new Date(request.deadline_at).toLocaleString()}</p>
             <p className="medicine-share-fallback">{request.fallback}</p>
@@ -719,7 +896,7 @@ export default function MedicineShareLab() {
           </article>)}
         </div>}
 
-        {activeTab === 'help' && <div className="medicine-share-content medicine-share-help-grid">
+        {activeTab === 'help' && <div className="medicine-share-content medicine-share-help-grid" role="tabpanel" id="medicine-share-panel-help" aria-labelledby="medicine-share-tab-help">
           <section>
             <h3>Disposal guidance</h3>
             <p>For expired, opened, damaged, or otherwise blocked items, use a verified directory point only if one is available. The list is synthetic and has no real addresses.</p>

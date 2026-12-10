@@ -1,0 +1,45 @@
+.medicine-share-lab {
+  --ms-foil: #eef3f6;
+  --ms-paper: #fff;
+  --ms-ink: #14212b;
+  --ms-muted: #40545e;
+  --ms-pine: #1f6f5c;
+  --ms-signal: #b3261e;
+  --ms-ochre: #9a5b00;
+  --ms-indigo: #3a4ba8;
+  --ms-clinic-blue: #1c6ea4;
+  --ms-moss: #4d6b22;
+  --ms-ai-violet: #6240b0;
+  --ms-border: #b8c8cf;
+  --ms-focus: #164b8a;
+  --ms-radius-control: 10px;
+  --ms-radius-card: 14px;
+  --ms-space: 16px;
+  --ms-font-body: 16px;
+  --ms-font-small: 14px;
+  --ms-font-large: 22px;
+  --ms-font-title: 28px;
+  color: var(--ms-ink);
+  background: var(--ms-foil);
+  font-family: "Atkinson Hyperlegible", "Noto Sans", "Noto Sans Devanagari",
+    "Noto Sans Telugu", "Noto Sans Tamil", "Noto Sans Kannada",
+    "Noto Sans Bengali", system-ui, sans-serif;
+  font-size: var(--ms-font-body);
+}
+
+.storefront-theme-dark .medicine-share-lab {
+  --ms-foil: #101b20;
+  --ms-paper: #172730;
+  --ms-ink: #e9f0f2;
+  --ms-muted: #c0cdd1;
+  --ms-pine: #4fc3a1;
+  --ms-signal: #ff8a80;
+  --ms-ochre: #ffd180;
+  --ms-indigo: #aab8ff;
+  --ms-clinic-blue: #8acbff;
+  --ms-moss: #c2e28b;
+  --ms-ai-violet: #c5a9ff;
+  --ms-border: #52666e;
+  --ms-focus: #b7dcff;
+}
+

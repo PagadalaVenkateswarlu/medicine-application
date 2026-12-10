@@ -376,6 +376,129 @@
   min-height: 40px;
 }
 
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-workspace {
+  border-color: #3b5147;
+  background: #14211b;
+  color: #e3ebe5;
+  box-shadow: 0 12px 35px rgb(0 0 0 / 18%);
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-workspace :is(
+  .provider-mock-heading p,
+  .provider-mock-info p,
+  .provider-mock-footnote,
+  .provider-mock-record > div:first-child span,
+  .provider-mock-record > div:first-child small,
+  .provider-mock-muted,
+  .provider-mock-record-status small,
+  .provider-mock-audit article span,
+  .provider-mock-audit article time,
+  .provider-os-grid p,
+  .provider-readiness-card p,
+  .provider-readiness-clear
+) {
+  color: #b7c7bc;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-workspace .provider-mock-badge {
+  border-color: #75603d;
+  background: #3b321f;
+  color: #f3d9a1;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-tabs button {
+  border-color: #3b5147;
+  background: #1b2923;
+  color: #c4d2c7;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-tabs button.is-active {
+  border-color: #6d9b7e;
+  background: #254334;
+  color: #c9e8d0;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-tabs button:not(.is-active):hover {
+  border-color: #476151;
+  background: #263b30;
+  color: #e3ebe5;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-workspace :is(
+  .provider-mock-info,
+  .provider-mock-form,
+  .provider-mock-record,
+  .provider-mock-audit article,
+  .provider-checklist label,
+  .provider-os-grid article,
+  .provider-readiness-card
+) {
+  border-color: #3b5147;
+  background: #1b2923;
+  color: #e3ebe5;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-workspace .provider-mock-form {
+  background: #17241e;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-workspace .provider-mock-form select {
+  border-color: #52665e;
+  background: #101916;
+  color: #e3ebe5;
+  color-scheme: dark;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-workspace :is(
+  .provider-consent,
+  .provider-os-grid article > span
+) {
+  color: #b7c7bc;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-workspace :is(
+  .provider-consent input,
+  .provider-checklist input
+) {
+  accent-color: #81d69a;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-workspace :is(
+  .provider-mock-alert,
+  .provider-mock-result
+) {
+  border-color: #486f55;
+  background: #203b2c;
+  color: #c5e8ce;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-workspace .provider-mock-alert.is-error {
+  border-color: #7e4848;
+  background: #3b2525;
+  color: #ffd1d1;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-workspace .provider-readiness-warning {
+  border-color: #a47c3d;
+  background: #3b321f;
+  color: #f3d9a1;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-workspace .provider-readiness-status {
+  background: #2a3930;
+  color: #d0ddd3;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-workspace .provider-readiness-status.status-mock_complete {
+  background: #22392a;
+  color: #c8edcf;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-workspace .provider-readiness-status.status-follow_up_needed {
+  background: #493522;
+  color: #ffdfb8;
+}
+
 @media (max-width: 640px) {
   .provider-mock-heading,
   .provider-mock-record {

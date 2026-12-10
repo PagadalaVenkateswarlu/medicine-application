@@ -414,9 +414,9 @@ strong, b { font-weight: 700; }
 .auth-top { display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 2; }
 .auth-global-actions { position: absolute; z-index: 5; top: 10px; right: 24px; display: flex; align-items: center; gap: 12px; }
 .auth-global-actions .theme-toggle { color: var(--accent); }
-.auth-top .medv-brand-mark { width: 42px; height: 42px; flex-basis: 42px; }
-.auth-top .medv-brand-mark > span { font-size: 27px; }
-.auth-top .medv-brand-wordmark { font-size: 23px; }
+.auth-top .medv-brand-mark { width: 44px; height: 44px; flex-basis: 44px; }
+.auth-top .medv-brand-mark > span { font-size: 29px; }
+.auth-top .medv-brand-wordmark { font-size: 25px; }
 .secure-label { display: flex; align-items: center; gap: 7px; color: #7f9384; font-size: 9px; letter-spacing: 1.2px; font-weight: 700; }
 .secure-dot { width: 6px; height: 6px; border-radius: 50%; background: #7aa381; }
 .auth-message { position: relative; z-index: 2; margin-top: clamp(42px, 8vh, 76px); max-width: 430px; }
@@ -650,7 +650,7 @@ strong, b { font-weight: 700; }
 @media (max-width: 620px) {
   .auth-page { display: flex; flex-direction: column; }
   .auth-story { min-height: 325px; padding: 10px 22px; }
-  .auth-top .medv-brand-wordmark { font-size: 19px; }
+  .auth-top .medv-brand-wordmark { font-size: 20px; }
   .auth-global-actions { top: 8px; right: 12px; gap: 5px; }
   .auth-global-actions .app-language-selector { width: 116px; min-width: 116px; }
   .auth-global-actions .storefront-language-label { display: none; }

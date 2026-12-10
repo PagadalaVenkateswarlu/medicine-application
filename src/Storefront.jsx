@@ -12,6 +12,7 @@ import { loadFeatureSettings } from './lib/featureFlags'
 import { useLocalization } from './lib/localization'
 import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
 import { followSystemTheme, getInitialTheme, saveThemePreference } from './lib/themePreference'
+import AccessibilityControls from './AccessibilityControls'
 import MedicineCabinet from './MedicineCabinet'
 import MedicineShareLab from './MedicineShareLab'
 import MedicineProductImage from './MedicineProductImage'
@@ -1655,7 +1656,7 @@ export function CustomerStorefront() {
 
   async function sendChat(event) {
     event.preventDefault()
-    if (!chatStore || !account) return
+    if (!chatStore || !account || !chatStoreOptions.some((store) => String(store.id) === String(chatStore))) return
     const body = chatDraft.trim()
     if (!body) return
     setBusy(true)
@@ -2142,6 +2143,12 @@ export function CustomerStorefront() {
       region: order.region,
     })),
   ].map((store) => [String(store.id), store])).values()]
+  const hasSelectedChatStore = chatStoreOptions.some((store) => String(store.id) === String(chatStore))
+  const chatSendUnavailableReason = !chatStoreOptions.length
+    ? t('Sending is disabled until a pharmacy request is available.')
+    : !hasSelectedChatStore
+      ? t('Choose a pharmacy before sending a message.')
+      : ''
   const healthTimeline = [
     ...medicalReports.map((report) => ({
       id: `report-${report.id}`,
@@ -2256,6 +2263,7 @@ export function CustomerStorefront() {
       <div className="storefront-header-actions is-signed-out">
         <div className="storefront-header-preferences">
           <LanguageSelector compact />
+          <AccessibilityControls />
           <CustomerThemeControls
             theme={theme}
             palette={palette}
@@ -2319,6 +2327,7 @@ export function CustomerStorefront() {
       <div className={`storefront-header-actions ${account ? 'is-signed-in' : 'is-signed-out is-location-only'}`}>
         <div className="storefront-header-preferences">
           <LanguageSelector compact />
+          <AccessibilityControls />
           <CustomerThemeControls
             theme={theme}
             palette={palette}
@@ -2457,7 +2466,12 @@ export function CustomerStorefront() {
       {activeStorefrontPage === 'care' && <div className="storefront-care-hero-actions">
         {isLocalDemoBuild() && <a className="storefront-button" href="#provider-mock-workspace"><StorefrontActionIcon name="care" />{t('Explore demo workflows')}</a>}
         <button type="button" className="storefront-button secondary" onClick={() => navigateStorefrontPage('pharmacies')}><StorefrontActionIcon name="pharmacy" />{t('Browse pharmacies')}</button>
-        {account && isLocalDemoBuild() && isLocalDemoMode() && <a className="storefront-button secondary" href="#medicine-share-title">Open Medicine Share tracker</a>}
+        {isLocalDemoBuild() && (account && isLocalDemoMode()
+          ? <a className="storefront-button secondary storefront-care-tracker-action" href="#medicine-share-title">Open Medicine Share tracker</a>
+          : <div className="storefront-care-demo-action">
+            <button type="button" className="storefront-button secondary storefront-care-tracker-action" disabled aria-describedby="medicine-share-demo-requirement">Open Medicine Share tracker</button>
+            <small id="medicine-share-demo-requirement">Use the local mock customer account to open synthetic tracker data. Real account data is not supported.</small>
+          </div>)}
       </div>}
     </header>}
     {activeStorefrontPage === 'care' && account && isLocalDemoBuild() && isLocalDemoMode() && <MedicineShareLab />}
@@ -2923,13 +2937,13 @@ export function CustomerStorefront() {
     {account && featureFlags?.medicine_cabinet && <MedicineCabinet />}
     {account && (reminderEnabled || reportEnabled) && <section className="storefront-health-tools" aria-labelledby="storefront-health-tools-title">
       <div className="storefront-health-actions-heading">
-        <p className="storefront-eyebrow">PERSONAL CARE</p>
+        <p className="storefront-eyebrow">Personal care</p>
         <h2 id="storefront-health-tools-title">Manage medicines and records</h2>
         <p>Optional tools for keeping your own reminders and confirmed report records organized.</p>
       </div>
-      <div className="storefront-health-tools-grid">
+      <div className={`storefront-health-tools-grid${reminderEnabled && reportEnabled && reminderConsentActive !== reportConsentActive ? ' is-uneven' : ''}`}>
         {reminderEnabled && <section className="storefront-dose-reminders" id="dose-reminders" aria-labelledby="dose-reminders-title">
-          <div><p className="storefront-eyebrow">PERSONAL REMINDERS</p><h2 id="dose-reminders-title">Medicine reminders</h2><p>Track only the schedule and instructions provided by your pharmacist or product label. No dosing advice is generated.</p></div>
+          <div><p className="storefront-eyebrow">Personal reminders</p><h2 id="dose-reminders-title">Medicine reminders</h2><p>Track only the schedule and instructions provided by your pharmacist or product label. No dosing advice is generated.</p></div>
           <label className="storefront-ai-chat-consent">
             <input type="checkbox" checked={reminderConsentActive} onChange={(event) => void saveReminderConsent(event.target.checked)} disabled={reminderConsentBusy || busy} />
             <span><strong>Optional reminder consent</strong> — save reminder times, listed medicine, quantity you enter, and taken marks in your account. You can revoke consent.</span>
@@ -2972,7 +2986,7 @@ export function CustomerStorefront() {
           </>}
         </section>}
         {reportEnabled && <section className="storefront-medical-reports" id="medical-reports" aria-labelledby="medical-reports-title">
-          <div><p className="storefront-eyebrow">PRIVATE HEALTH RECORDS</p><h2 id="medical-reports-title">Medical reports</h2><p>Review any report text before confirming it. Saved reports are for organization only, not diagnosis.</p></div>
+          <div><p className="storefront-eyebrow">Private health records</p><h2 id="medical-reports-title">Medical reports</h2><p>Review any report text before confirming it. Saved reports are for organization only, not diagnosis.</p></div>
           <label className="storefront-ai-chat-consent">
             <input type="checkbox" checked={reportConsentActive} onChange={(event) => void saveReportConsent(event.target.checked)} disabled={reportConsentBusy || reportBusy} />
             <span><strong>Report storage consent</strong> — {offlineDemo
@@ -3347,12 +3361,20 @@ export function CustomerStorefront() {
         <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>{t('Back to top')} <span aria-hidden="true">↑</span></button>
       </div>
     </footer>
-    {!catalog.length && <button className={`storefront-chat-launcher ${chatOpen ? 'is-open' : ''}`} type="button" onClick={() => setChatOpen((open) => !open)} aria-expanded={chatOpen} aria-controls="storefront-chat-widget">
+    <button className={`storefront-chat-launcher ${chatOpen ? 'is-open' : ''}`} type="button" onClick={() => {
+      if (chatOpen) {
+        setChatOpen(false)
+        setChatPharmacyMenuOpen(false)
+        return
+      }
+      if (!hasSelectedChatStore && chatStoreOptions.length) setChatStore(String(chatStoreOptions[0].id))
+      setChatOpen(true)
+    }} aria-expanded={chatOpen} aria-controls="storefront-chat-widget">
       <span aria-hidden="true">{chatOpen ? '×' : '✦'}</span>{chatOpen ? 'Close chat' : 'Chat with us'}
-    </button>}
+    </button>
     {chatOpen && <section className="storefront-chat-widget" id="storefront-chat-widget" aria-label="Pharmacy chat assistant">
       <div className="storefront-chat-widget-heading"><div><span className="storefront-chat-status-dot" /><div><strong>Pharmacy assistant</strong><small>Inventory-grounded replies · store staff can follow up</small></div></div><button type="button" aria-label="Close chat" onClick={() => { setChatOpen(false); setChatPharmacyMenuOpen(false) }}>×</button></div>
-      {!chatStoreOptions.length ? <p className="storefront-chat-widget-note">No pharmacy from your requests is available to chat with right now.</p> : <>
+      {chatStoreOptions.length ? <>
         <div className="storefront-chat-store">
           <span>{t('Choose a pharmacy')}</span>
           <div className="storefront-chat-pharmacy-picker" ref={chatPharmacyPickerRef}>
@@ -3387,9 +3409,23 @@ export function CustomerStorefront() {
           {!chatMessages.length && <p className="from-bot"><strong>Store assistant:</strong> Hi! Ask me about listed medicine availability or price. I can’t provide medical advice.</p>}
           {chatMessages.map((item) => <p className={item.sender === 'customer' ? 'from-customer' : item.sender === 'bot' ? 'from-bot' : ''} key={item.id}><strong>{item.sender === 'customer' ? 'You' : item.sender === 'bot' ? 'Store assistant' : 'Store'}:</strong> {item.body}</p>)}
         </div>
-        {account ? <form className="storefront-chat-form" onSubmit={sendChat}><div className="storefront-chat-message-field"><input name="message" maxLength="1000" required value={chatDraft} onChange={(event) => setChatDraft(event.target.value)} placeholder="Ask about medicine availability" aria-label="Your message" /><VoiceInputButton lang={appLanguage} purpose="pharmacy chat message" onTranscript={setChatDraft} /></div><button className="storefront-button" disabled={busy}>{busy ? 'Sending…' : 'Send'}</button></form> : <div className="storefront-chat-login"><p>Sign in with a verified customer account to start chatting.</p><button type="button" className="storefront-button" onClick={openCustomerAccount}>Sign in to chat</button></div>}
-        <p className="storefront-chat-widget-note">For availability and store information only. When AI assist is enabled, chat text may be processed by Vertex AI to match catalog names or classify store-support questions for fixed replies. For medical advice, contact a pharmacist.</p>
+      </> : <>
+        <div className="storefront-chat-store">
+          <span className="storefront-chat-unavailable" role="status">{t('No pharmacy from your requests is available to chat with right now.')}</span>
+        </div>
+        <div className="storefront-chat-widget-messages" aria-live="polite">
+          <p className="from-bot"><strong>Store assistant:</strong> {t('Type or speak a draft below. It will not be sent until a pharmacy is available.')}</p>
+        </div>
       </>}
+      {account ? <form className="storefront-chat-form" onSubmit={sendChat}>
+        <div className="storefront-chat-message-field">
+          <input name="message" maxLength="1000" required value={chatDraft} onChange={(event) => setChatDraft(event.target.value)} placeholder="Ask about medicine availability" aria-label="Your message" />
+          <VoiceInputButton lang={appLanguage} purpose="pharmacy chat message" onTranscript={setChatDraft} />
+        </div>
+        <button className="storefront-button" disabled={busy || !hasSelectedChatStore} aria-describedby={chatSendUnavailableReason ? 'storefront-chat-send-reason' : undefined}>{busy ? 'Sending…' : 'Send'}</button>
+        {chatSendUnavailableReason && <small className="storefront-chat-send-reason" id="storefront-chat-send-reason">{chatSendUnavailableReason}</small>}
+      </form> : <div className="storefront-chat-login"><p>Sign in with a verified customer account to start chatting.</p><button type="button" className="storefront-button" onClick={openCustomerAccount}>Sign in to chat</button></div>}
+      <p className="storefront-chat-widget-note">For availability and store information only. When AI assist is enabled, chat text may be processed by Vertex AI to match catalog names or classify store-support questions for fixed replies. For medical advice, contact a pharmacist.</p>
     </section>}
     <footer className="storefront-footer">Availability can change. A licensed pharmacist must review prescription medicines and confirm every order. This service does not provide diagnosis or medical advice.</footer>
     <nav className="storefront-mobile-nav" aria-label="Customer navigation">

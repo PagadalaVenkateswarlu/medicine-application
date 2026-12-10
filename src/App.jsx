@@ -5,6 +5,7 @@ import { getAuthContinueUrl } from './lib/authContinueUrl'
 import { clearDevAuthSession, devAuthEnabled, getDevAuthUser, isDevAuthUser, startDevAuthSession } from './lib/devAuth'
 import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
 import { followSystemTheme, getInitialTheme, saveThemePreference } from './lib/themePreference'
+import AccessibilityControls from './AccessibilityControls'
 import { paletteOptions } from './lib/themePalettes'
 import MedicineLabelInformation from './MedicineLabelInformation'
 import MedicineProductImage from './MedicineProductImage'
@@ -1557,6 +1558,7 @@ function App() {
         <Brand />
         <div className="auth-global-actions">
           <LanguageSelector compact />
+          <AccessibilityControls />
           <div className="palette-wrap auth-palette-wrap" ref={paletteRef}>
             <button className="icon-button" aria-label={t('Choose color palette')} aria-expanded={paletteOpen} title={t('Choose color palette')} onClick={() => setPaletteOpen(!paletteOpen)}><Icon name="palette" size={18} /></button>
             {paletteOpen && <div className="palette-menu"><strong>{t('Workspace colors')}</strong><span>{t('Choose an accent palette')}</span>{paletteOptions.map(([value, label, color]) => <button key={value} className={palette === value ? 'selected' : ''} onClick={() => choosePalette(value)}><i style={{ background: color }} />{t(label)}{palette === value && <Icon name="check" size={14} />}</button>)}</div>}
@@ -1688,6 +1690,7 @@ function App() {
             <button className="icon-button" aria-label={t('Choose color palette')} aria-expanded={paletteOpen} title={t('Choose color palette')} onClick={() => setPaletteOpen(!paletteOpen)}><Icon name="palette" size={18} /></button>
             {paletteOpen && <div className="palette-menu"><strong>{t('Workspace colors')}</strong><span>{t('Choose an accent palette')}</span>{paletteOptions.map(([value, label, color]) => <button key={value} className={palette === value ? 'selected' : ''} onClick={() => choosePalette(value)}><i style={{ background: color }}></i>{t(label)}{palette === value && <Icon name="check" size={14} />}</button>)}</div>}
           </div>
+          <AccessibilityControls />
           {authRole === 'owner' && <div className="notification-wrap" ref={notificationRef}>
             <button className="icon-button notification-button" aria-label={unreadNotifications ? translateTemplate(t, 'Notifications, {count} unread', { count: unreadNotifications }) : t('Notifications')} aria-expanded={notificationOpen} title={t('Notifications')} onClick={() => setNotificationOpen(!notificationOpen)}><Icon name="bell" size={18} />{unreadNotifications > 0 && <span className="notification-count">{unreadNotifications > 9 ? '9+' : unreadNotifications}</span>}</button>
             {notificationOpen && <NotificationPopover notifications={notifications} onOpen={openNotification} onViewAll={() => { setNotificationOpen(false); setActive('Notifications') }} onMarkAllRead={markAllNotificationsRead} />}

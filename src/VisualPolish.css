@@ -1682,6 +1682,81 @@ textarea {
   color: #fff;
 }
 
+.storefront-page .storefront-care-hero-actions .storefront-care-tracker-action {
+  border-color: #fff;
+  background: #fff;
+  color: #184b3d;
+  transition: box-shadow .18s ease, transform .18s ease;
+}
+
+.storefront-page .storefront-care-hero-actions .storefront-care-tracker-action:not(:disabled):hover {
+  border-color: #d2e3d8;
+  background: #edf5ef;
+  color: #184b3d;
+}
+
+.storefront-page.storefront-theme-dark .storefront-care-hero-actions .storefront-care-tracker-action {
+  border-color: #4fc3a1;
+  background: #172730;
+  color: #e9f0f2;
+}
+
+.storefront-page.storefront-theme-dark .storefront-care-hero-actions .storefront-care-tracker-action:not(:disabled):hover {
+  border-color: #72d7b6;
+  background: #263a31;
+  color: #e9f0f2;
+}
+
+html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care-hero-actions .storefront-care-tracker-action {
+  border-width: 2px;
+}
+
+.storefront-care-demo-action {
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+  gap: 6px;
+}
+
+.storefront-care-demo-action small {
+  max-width: 34rem;
+  color: #e0f0e8;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.storefront-page .storefront-care-demo-action .storefront-button:disabled {
+  border-color: #83948a;
+  background: #e8ede9;
+  color: #34443a;
+  cursor: not-allowed;
+  opacity: 1;
+  box-shadow: none;
+  transform: none;
+}
+
+.storefront-page.storefront-theme-dark .storefront-care-demo-action .storefront-button:disabled {
+  border-color: #74857b;
+  background: #33463c;
+  color: #e4ece6;
+}
+
+.storefront-button:disabled {
+  border-color: #83948a;
+  background: #e8ede9;
+  color: #34443a;
+  cursor: not-allowed;
+  opacity: 1;
+  box-shadow: none;
+  transform: none;
+}
+
+:is(.dark-theme, .storefront-theme-dark) .storefront-button:disabled {
+  border-color: #74857b;
+  background: #33463c;
+  color: #e4ece6;
+}
+
 .storefront-care-hero-actions svg,
 .storefront-health-action-icon svg,
 .storefront-health-empty-icon svg {
@@ -1935,18 +2010,18 @@ textarea {
   }
 
   .storefront-page .storefront-header > .storefront-brand .medv-brand-mark {
-    width: 36px;
-    height: 36px;
-    flex-basis: 36px;
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
     border-radius: 11px;
   }
 
   .storefront-page .storefront-header > .storefront-brand .medv-brand-mark > span {
-    font-size: 25px;
+    font-size: 26px;
   }
 
   .storefront-page .storefront-header > .storefront-brand .medv-brand-wordmark {
-    font-size: 17px;
+    font-size: 18px;
   }
 
   .storefront-page .storefront-header-actions {
@@ -2043,7 +2118,7 @@ textarea {
   }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 440px) {
   .storefront-page .storefront-header {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:

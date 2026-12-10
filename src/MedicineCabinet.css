@@ -497,89 +497,178 @@
   outline-offset: 2px;
 }
 
-.dark-theme .medicine-cabinet,
-.dark-theme .medicine-cabinet-form,
-.dark-theme .medicine-cabinet-empty,
-.dark-theme .medicine-cabinet-item {
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-form,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-empty,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-item {
   border-color: #3b5044;
   background: #1b2923;
   color: #f0f5f0;
 }
 
-.dark-theme .medicine-cabinet-consent {
-  border-color: #3b5044;
-  background: #19271f;
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-stats > div {
+  background: #243a2d;
 }
 
-.dark-theme .medicine-cabinet-services {
-  border-color: #3b5044;
-  background: #19271f;
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-stats strong {
+  color: #b6e2c5;
 }
 
-.dark-theme .medicine-cabinet-service-grid > div {
-  background: #1b2923;
-}
-
-.dark-theme .medicine-cabinet-service-grid strong,
-.dark-theme .medicine-cabinet-service-grid span,
-.dark-theme .medicine-cabinet-services > p {
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-stats span {
   color: #c1d0c6;
 }
 
-.dark-theme .medicine-cabinet-reminders {
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-disclaimer {
+  color: #94d6c1;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-privacy {
+  border-left-color: #d5ab55;
+  background: #3a2a12;
+  color: #ffe4a3;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-consent {
+  border-color: #3b5044;
+  background: #19271f;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-services {
+  border-color: #3b5044;
+  background: #19271f;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-service-grid > div {
+  background: #1b2923;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-service-grid strong,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-service-grid span,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-services > p {
+  color: #c1d0c6;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-reminders {
   border-color: #9c7228;
   background: #3a2a12;
   color: #ffe4a3;
 }
 
-.dark-theme .medicine-cabinet-consent p,
-.dark-theme .medicine-cabinet-consent label {
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-consent p,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-consent label {
   color: #c1d0c6;
 }
 
-.dark-theme .medicine-cabinet-heading p:last-child,
-.dark-theme .medicine-cabinet-item-header p,
-.dark-theme .medicine-cabinet-item-meta,
-.dark-theme .medicine-cabinet-checklist,
-.dark-theme .medicine-cabinet-item-footer {
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-heading p:last-child,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-item-header p,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-item-meta,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-checklist,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-item-footer {
   color: #c1d0c6;
 }
 
-.dark-theme .medicine-cabinet-form input:not([type="checkbox"]),
-.dark-theme .medicine-cabinet-form select {
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-form label {
+  color: #d1ddd4;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-form input:not([type="checkbox"]),
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-form select {
+  border-color: #607466;
+  background: #142019;
+  color: #f0f5f0;
+  color-scheme: dark;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-photo-field input,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-photo-preview {
   border-color: #607466;
   background: #142019;
   color: #f0f5f0;
 }
 
-.dark-theme .medicine-cabinet-photo-field input,
-.dark-theme .medicine-cabinet-photo-preview {
-  border-color: #607466;
-  background: #142019;
-  color: #f0f5f0;
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-photo-field input {
+  color-scheme: dark;
 }
 
-.dark-theme .medicine-cabinet-photo-field small,
-.dark-theme .medicine-cabinet-photo-preview > div {
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-photo-field small,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-photo-preview > div {
   color: #c1d0c6;
 }
 
-.dark-theme .medicine-cabinet-ocr-note {
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-ocr-note {
   border-color: #4eaca3;
   background: #14302c;
   color: #c4e7e2;
 }
 
-.dark-theme .medicine-cabinet-ocr-result {
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-ocr-result {
   border-color: #3b5044;
   background: #14302c;
   color: #c4e7e2;
 }
 
-.dark-theme .medicine-cabinet-ocr-result textarea {
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-ocr-result textarea {
   border-color: #607466;
   background: #142019;
   color: #f0f5f0;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-checks {
+  border-color: #3b5044;
+  color: #c1d0c6;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-checks legend {
+  color: #c1d0c6;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-expiry {
+  background: #2a3930;
+  color: #d0ddd3;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-expiry-ok {
+  background: #22392a;
+  color: #c8edcf;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-expiry-expiring-soon {
+  background: #493b29;
+  color: #f8d18c;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-expiry-expired {
+  background: #482a2a;
+  color: #ffb8ad;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-checklist .passed {
+  color: #b6e2c5;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-checklist .review {
+  color: #ffd180;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-checklist .blocked,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-item-notice {
+  color: #ffb8ad;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-item-footer {
+  border-top-color: #3b5044;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-revoke {
+  color: #ffb8ad;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-attach-photo {
+  color: #a6d8b0;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .medicine-cabinet-attach-photo:focus-within {
+  outline-color: #85d8c8;
 }
 
 @media (max-width: 620px) {

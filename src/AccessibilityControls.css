@@ -1,0 +1,422 @@
+.accessibility-controls {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.accessibility-controls-trigger {
+  display: inline-grid;
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.accessibility-controls-trigger:hover {
+  background: rgb(31 111 92 / 9%);
+}
+
+.storefront-page .accessibility-controls-trigger {
+  border-color: #c9d8d0;
+  background: #fff;
+  color: #315d43;
+}
+
+.storefront-page .accessibility-controls-trigger:hover {
+  border-color: #8db79a;
+  background: #f0f7f2;
+}
+
+.storefront-page.storefront-theme-dark .accessibility-controls-trigger {
+  border-color: #52665e;
+  background: #17241e;
+  color: #e3ebe5;
+}
+
+.app-shell .accessibility-controls-trigger,
+.auth-page .accessibility-controls-trigger {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.dark-theme .accessibility-controls-trigger {
+  border-color: var(--accent-hover);
+  background: #202f28;
+  color: var(--accent-hover);
+}
+
+.accessibility-controls-trigger:focus-visible,
+.accessibility-preferences-menu button:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+
+.accessibility-preferences-menu {
+  position: absolute;
+  z-index: 100;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  width: min(290px, calc(100vw - 24px));
+  gap: 12px;
+  padding: 14px;
+  border: 2px solid #14212b;
+  border-radius: 12px;
+  background: #fff;
+  color: #14212b;
+  box-shadow: 0 10px 24px rgb(20 33 43 / 18%);
+}
+
+.accessibility-preferences-menu > strong,
+.accessibility-text-size-control > span {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.accessibility-text-size-control {
+  display: grid;
+  gap: 8px;
+}
+
+.accessibility-text-size-control > div {
+  display: grid;
+  grid-template-columns: minmax(48px, 1fr) auto minmax(48px, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.accessibility-preferences-menu button {
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 2px solid #1f6f5c;
+  border-radius: 10px;
+  background: #fff;
+  color: #14212b;
+  font: inherit;
+  cursor: pointer;
+}
+
+.accessibility-text-size-control output {
+  min-width: 58px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+
+.accessibility-contrast-toggle {
+  width: 100%;
+  text-align: left;
+}
+
+.accessibility-preferences-menu button:disabled {
+  border-color: #40545e;
+  color: #40545e;
+  cursor: not-allowed;
+}
+
+.storefront-theme-dark .accessibility-preferences-menu,
+.storefront-page.storefront-theme-dark .accessibility-preferences-menu,
+.dark-theme .accessibility-preferences-menu {
+  border-color: #e9f0f2;
+  background: #172730;
+  color: #e9f0f2;
+}
+
+.storefront-theme-dark .accessibility-preferences-menu button,
+.storefront-page.storefront-theme-dark .accessibility-preferences-menu button,
+.dark-theme .accessibility-preferences-menu button {
+  border-color: #4fc3a1;
+  background: #172730;
+  color: #e9f0f2;
+}
+
+.storefront-page.storefront-theme-dark .accessibility-controls-trigger:hover {
+  background: #263a2d;
+}
+
+.storefront-page.storefront-theme-dark .accessibility-preferences-menu button[aria-pressed="true"] {
+  border-color: #4fc3a1;
+  background: #4fc3a1;
+  color: #101b20;
+}
+
+.dark-theme .accessibility-controls-trigger:hover {
+  background: #293d32;
+}
+
+.dark-theme .accessibility-preferences-menu button[aria-pressed="true"] {
+  border-color: var(--accent-hover);
+  background: var(--accent);
+  color: #102017;
+}
+
+.dark-theme :where(input, select, textarea),
+.storefront-page.storefront-theme-dark :where(input, select, textarea) {
+  color-scheme: dark;
+}
+
+html[data-accessibility-contrast="high"] #root :where(button, input, select, textarea, [role="tab"], [role="switch"]) {
+  border: 2px solid currentColor !important;
+}
+
+html[data-accessibility-contrast="high"] #root :where(a) {
+  text-decoration: underline !important;
+  text-underline-offset: 0.15em;
+}
+
+html[data-accessibility-contrast="high"] #root :where(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid currentColor !important;
+  outline-offset: 3px;
+}
+
+html[data-accessibility-contrast="high"] #root :where([aria-current="page"], [aria-pressed="true"], .active, .selected) {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+html[data-text-scale]:not([data-text-scale="100"]) #root :where(*) {
+  font-size: 1rem !important;
+}
+
+html[data-text-scale]:not([data-text-scale="100"]) #root :where(h1) {
+  font-size: 2.5rem !important;
+}
+
+html[data-text-scale]:not([data-text-scale="100"]) #root :where(h2) {
+  font-size: 2rem !important;
+}
+
+html[data-text-scale]:not([data-text-scale="100"]) #root :where(h3) {
+  font-size: 1.5rem !important;
+}
+
+html[data-text-scale]:not([data-text-scale="100"]) #root :where(h4, h5, h6) {
+  font-size: 1.25rem !important;
+}
+
+html[data-text-scale]:not([data-text-scale="100"]) #root :where(*) {
+  overflow-wrap: anywhere;
+}
+
+html[data-text-scale]:not([data-text-scale="100"]) #root :where(button, a[role="button"], .storefront-button) {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+}
+
+html[data-text-scale]:not([data-text-scale="100"]) #root .storefront-brand {
+  font-size: 15px !important;
+}
+
+html[data-text-scale]:not([data-text-scale="100"]) #root .storefront-brand :where(*) {
+  font-size: inherit !important;
+}
+
+:is(
+  html[data-text-scale="150"],
+  html[data-text-scale="160"],
+  html[data-text-scale="170"],
+  html[data-text-scale="180"],
+  html[data-text-scale="190"],
+  html[data-text-scale="200"]
+) #root :where(.medicine-share-next-actions) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  min-width: 0;
+}
+
+:is(
+  html[data-text-scale="150"],
+  html[data-text-scale="160"],
+  html[data-text-scale="170"],
+  html[data-text-scale="180"],
+  html[data-text-scale="190"],
+  html[data-text-scale="200"]
+) #root :where(.medicine-share-next-actions article > div) {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+:is(
+  html[data-text-scale="150"],
+  html[data-text-scale="160"],
+  html[data-text-scale="170"],
+  html[data-text-scale="180"],
+  html[data-text-scale="190"],
+  html[data-text-scale="200"]
+) #root :where(.medicine-share-next-actions article, .share-status-pill, .share-status-pill > span) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+:is(
+  html[data-text-scale="150"],
+  html[data-text-scale="160"],
+  html[data-text-scale="170"],
+  html[data-text-scale="180"],
+  html[data-text-scale="190"],
+  html[data-text-scale="200"]
+) #root :where(.share-status-pill) {
+  flex: 0 1 auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+:is(
+  html[data-text-scale="150"],
+  html[data-text-scale="160"],
+  html[data-text-scale="170"],
+  html[data-text-scale="180"],
+  html[data-text-scale="190"],
+  html[data-text-scale="200"]
+) #root :where(.medicine-share-tabs, .provider-mock-tabs) {
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow-x: visible;
+}
+
+:is(
+  html[data-text-scale="150"],
+  html[data-text-scale="160"],
+  html[data-text-scale="170"],
+  html[data-text-scale="180"],
+  html[data-text-scale="190"],
+  html[data-text-scale="200"]
+) #root :where(.medicine-share-tabs > button, .provider-mock-tabs > button) {
+  flex: 1 1 11rem;
+  min-width: 0;
+  white-space: normal;
+}
+
+:is(
+  html[data-text-scale="150"],
+  html[data-text-scale="160"],
+  html[data-text-scale="170"],
+  html[data-text-scale="180"],
+  html[data-text-scale="190"],
+  html[data-text-scale="200"]
+) #root :where(
+  .medicine-cabinet,
+  .medicine-cabinet-consent,
+  .medicine-share-lab,
+  .medicine-share-content,
+  .medicine-share-overview,
+  .medicine-share-settings-card,
+  .provider-mock-workspace,
+  .provider-mock-panel,
+  .provider-mock-info,
+  .provider-mock-records
+) {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+:is(
+  html[data-text-scale="150"],
+  html[data-text-scale="160"],
+  html[data-text-scale="170"],
+  html[data-text-scale="180"],
+  html[data-text-scale="190"],
+  html[data-text-scale="200"]
+) #root :where(
+  .medicine-cabinet > *,
+  .medicine-cabinet-heading > *,
+  .medicine-cabinet-consent > *,
+  .medicine-cabinet-stats,
+  .medicine-cabinet-stats > *,
+  .medicine-share-lab > *,
+  .medicine-share-content > *,
+  .medicine-share-overview > *,
+  .medicine-share-settings-card > *,
+  .medicine-share-consent-row,
+  .medicine-share-consent-row :where(*),
+  .medicine-share-section-heading > *,
+  .provider-mock-workspace > *,
+  .provider-mock-panel > *,
+  .provider-mock-info > *,
+  .provider-mock-form > *,
+  .provider-mock-records > *,
+  .storefront-care-hero-actions,
+  .storefront-care-hero-actions > *
+) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+:is(
+  html[data-text-scale="150"],
+  html[data-text-scale="160"],
+  html[data-text-scale="170"],
+  html[data-text-scale="180"],
+  html[data-text-scale="190"],
+  html[data-text-scale="200"]
+) #root :where(.medicine-cabinet-stats, .medicine-share-stats) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+:is(
+  html[data-text-scale="150"],
+  html[data-text-scale="160"],
+  html[data-text-scale="170"],
+  html[data-text-scale="180"],
+  html[data-text-scale="190"],
+  html[data-text-scale="200"]
+) #root :where(.medicine-share-section-heading, .storefront-care-hero-actions) {
+  flex-wrap: wrap;
+}
+
+:is(
+  html[data-text-scale="150"],
+  html[data-text-scale="160"],
+  html[data-text-scale="170"],
+  html[data-text-scale="180"],
+  html[data-text-scale="190"],
+  html[data-text-scale="200"]
+) #root :where(
+  .medicine-share-weekly-review,
+  .provider-mock-form > label:not(.provider-consent),
+  .medicine-share-review-actions > .storefront-button
+) {
+  flex: 1 1 100%;
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+}
+
+:is(
+  html[data-text-scale="150"],
+  html[data-text-scale="160"],
+  html[data-text-scale="170"],
+  html[data-text-scale="180"],
+  html[data-text-scale="190"],
+  html[data-text-scale="200"]
+) #root :where(.storefront-care-hero-actions) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 620px) {
+  .accessibility-controls-trigger {
+    width: 40px;
+    min-width: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .accessibility-controls-trigger,
+  .accessibility-controls *,
+  .accessibility-controls *::before,
+  .accessibility-controls *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

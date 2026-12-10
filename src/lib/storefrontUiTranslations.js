@@ -159,6 +159,7 @@ Could not save this medicine.
 Could not save this photo.
 Could not remove this medicine.
 Could not delete the saved photo.
+Choose a pharmacy before sending a message.
 Create customer account
 DEMO ONLY sample product illustration. Not actual medicine packaging: {medicineName}
 DEMO ONLY. Sample names, prices, availability, and packaging illustrations are synthetic, not for sale, and not for medical use.
@@ -271,6 +272,7 @@ No participating pharmacy is registered in {region}
 No pharmacies match these filters
 No pharmacist-reviewed manufacturer-label information is available for this listing yet. Ask a pharmacist for guidance.
 No pharmacy in this list reports the medicine as available. Would you like to ask one of these pharmacies to source it? The store must confirm availability, price, prescription review, and delivery.
+No pharmacy from your requests is available to chat with right now.
 No pharmacy with registered coordinates was found within 25 km
 No product photo
 No readable text was found. Enter the details manually.
@@ -447,6 +449,7 @@ Synthetic demo sign-in only. No real account or external provider is used.
 Temporary local preview of the selected medicine pack
 These controls do not send data to SMS, push, cloud-OCR, or AI providers. Mock delivery events are simulations only; production delivery requires separately approved providers.
 These pharmacies have not shared map coordinates; use the list below.
+Type or speak a draft below. It will not be sent until a pharmacy is available.
 This browser does not support sound alerts. Visual chat alerts will still appear.
 Track pack details and expiry dates. This private cabinet does not list or transfer medicines.
 Try a different location to find participating pharmacies.
@@ -488,6 +491,7 @@ within 25 km
 within 25 km of your location
 yes
 {action} photo for {medicineName}
+Sending is disabled until a pharmacy request is available.
 {count} new customer {messageWord} received.
 {count} {pharmacyWord} {area}
 {count}-day reminder

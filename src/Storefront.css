@@ -382,6 +382,18 @@
   color: #9c392c;
 }
 
+.storefront-page.storefront-theme-dark .storefront-alert {
+  border: 1px solid #486f55;
+  background: #203b2c;
+  color: #c5e8ce;
+}
+
+.storefront-page.storefront-theme-dark .storefront-alert.error {
+  border-color: #7e4848;
+  background: #3b2525;
+  color: #ffd1d1;
+}
+
 .storefront-account,
 .storefront-store,
 .storefront-orders,
@@ -1022,6 +1034,16 @@
   color: #64746a;
   font-size: 11px;
   font-weight: 650;
+}
+
+.storefront-chat-unavailable {
+  color: #566a5d;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.storefront-theme-dark .storefront-chat-unavailable {
+  color: #c0d0c4;
 }
 
 .storefront-chat-store select {
@@ -2519,6 +2541,14 @@
   color: #dce8df;
 }
 
+.storefront-page.storefront-theme-dark .storefront-search-empty h2 {
+  color: #e6f0e9;
+}
+
+.storefront-page.storefront-theme-dark .storefront-search-empty p:not(.storefront-eyebrow) {
+  color: #b0c1b4;
+}
+
 .storefront-theme-dark .storefront-account p,
 .storefront-theme-dark .storefront-orders > p,
 .storefront-theme-dark .storefront-store-profile,
@@ -2532,15 +2562,20 @@
 }
 
 .storefront-theme-dark .storefront-page input:not([type="checkbox"]),
+.storefront-page.storefront-theme-dark input:not([type="checkbox"]),
 .storefront-theme-dark .storefront-page textarea,
-.storefront-theme-dark .storefront-page select {
+.storefront-page.storefront-theme-dark textarea,
+.storefront-theme-dark .storefront-page select,
+.storefront-page.storefront-theme-dark select {
   border-color: #3a5044;
   background: #17241e;
   color: #e2eee4;
 }
 
 .storefront-theme-dark .storefront-page input::placeholder,
-.storefront-theme-dark .storefront-page textarea::placeholder {
+.storefront-page.storefront-theme-dark input::placeholder,
+.storefront-theme-dark .storefront-page textarea::placeholder,
+.storefront-page.storefront-theme-dark textarea::placeholder {
   color: #91a497;
 }
 
@@ -3509,6 +3544,10 @@
   gap: 14px;
 }
 
+.storefront-health-tools-grid.is-uneven {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .storefront-health-tools-grid > section {
   min-width: 0;
   margin: 0;
@@ -3524,7 +3563,7 @@
 }
 
 .storefront-health-tools-grid .storefront-dose-groups {
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
 }
 
 .storefront-health-tools-grid .storefront-report-test {
@@ -3776,14 +3815,23 @@
 .storefront-reminder-form label {
   display: grid;
   gap: 6px;
-  color: #52665c;
-  font-size: 13px;
+  color: #405a50;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .storefront-reminder-form input,
 .storefront-reminder-form select,
 .storefront-reminder-form button {
-  min-height: 46px;
+  min-height: 50px;
+}
+
+.storefront-reminder-form .storefront-button {
+  border: 1px solid #1f6f5c;
+  background: #1f6f5c;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .storefront-dose-groups {
@@ -3796,11 +3844,33 @@
 .storefront-refill-list article {
   display: grid;
   gap: 10px;
-  min-height: 120px;
-  padding: 14px;
+  min-height: 108px;
+  padding: 16px;
   border: 1px solid #e1ebe6;
   border-radius: 14px;
   background: #f8fbf9;
+}
+
+.storefront-dose-groups article > h3 {
+  margin: 0;
+  color: #183c34;
+}
+
+.storefront-dose-groups article > .storefront-chat-widget-note {
+  margin: 0;
+  color: #52665c;
+}
+
+.storefront-page.storefront-theme-dark .storefront-reminder-form .storefront-button {
+  border-color: #4fc3a1;
+  background: #4fc3a1;
+  color: #101b20;
+}
+
+.storefront-page.storefront-theme-dark .storefront-reminder-form .storefront-button:disabled {
+  border-color: #40554c;
+  background: #34463d;
+  color: #c0d0c4;
 }
 
 .storefront-dose-row,
@@ -3830,11 +3900,37 @@
 }
 
 .storefront-page.storefront-theme-dark .storefront-dose-reminders,
-.storefront-page.storefront-theme-dark .storefront-dose-groups article,
 .storefront-page.storefront-theme-dark .storefront-refill-list article {
   border-color: #3b5147;
   background: #1d2c25;
   color: #e6f0e9;
+}
+
+.storefront-page.storefront-theme-dark .storefront-dose-groups article {
+  border-color: #3a5044;
+  background: #17241e;
+  color: #e6f0e9;
+}
+
+.storefront-page.storefront-theme-dark .storefront-dose-reminders > div:first-child > p:not(.storefront-eyebrow),
+.storefront-page.storefront-theme-dark .storefront-dose-reminders .storefront-ai-chat-consent,
+.storefront-page.storefront-theme-dark .storefront-dose-groups article > .storefront-chat-widget-note {
+  color: #b0c1b4;
+}
+
+.storefront-page.storefront-theme-dark .storefront-reminder-form label {
+  color: #c0d0c4;
+}
+
+.storefront-page.storefront-theme-dark .storefront-reminder-form :is(input, select) {
+  border-color: #52665e;
+  background: #101916;
+  color: #e3ebe5;
+  color-scheme: dark;
+}
+
+.storefront-page.storefront-theme-dark .storefront-reminder-form input::placeholder {
+  color: #a9b8ac;
 }
 
 .storefront-page.storefront-theme-dark .storefront-dose-reminders h2,
@@ -4065,6 +4161,23 @@
 .storefront-page.storefront-theme-dark .storefront-consultation-list article div span,
 .storefront-page.storefront-theme-dark .storefront-consultation-list article small {
   color: #b0c1b4;
+}
+
+.storefront-page.storefront-theme-dark .storefront-ai-chat-consent,
+.storefront-page.storefront-theme-dark .storefront-report-list article div span,
+.storefront-page.storefront-theme-dark .storefront-report-list article p,
+.storefront-page.storefront-theme-dark .storefront-medical-reports .storefront-chat-widget-note {
+  color: #b7c7bc;
+}
+
+.storefront-page.storefront-theme-dark .storefront-feature-status {
+  background: #493b29;
+  color: #f8d18c;
+}
+
+.storefront-page.storefront-theme-dark .storefront-feature-status.status-in-range {
+  background: #22392a;
+  color: #c8edcf;
 }
 
 .storefront-agent-platform,
@@ -5994,7 +6107,7 @@
 .storefront-page .storefront-button {
   border-radius: 13px;
   font-weight: 700;
-  transition: box-shadow .18s ease, transform .18s ease, border-color .18s ease, background .18s ease;
+  transition: box-shadow .18s ease, transform .18s ease, border-color .18s ease;
 }
 
 .storefront-page .storefront-button:not(:disabled):hover {
@@ -6063,6 +6176,12 @@
   border-color: #40584a;
   background: linear-gradient(145deg, #203128, #1a2821);
   color: #c4e3cb;
+}
+
+.storefront-page.storefront-theme-dark .storefront-button.secondary:not(:disabled):is(:hover, :active, :focus-visible) {
+  border-color: var(--storefront-accent-border);
+  background: var(--storefront-accent-soft);
+  color: #e9f0f2;
 }
 
 @media (max-width: 680px) {
@@ -9092,18 +9211,18 @@
   outline-offset: 2px;
 }
 
-.storefront-theme-dark .storefront-page .storefront-primary-nav {
+.storefront-page.storefront-theme-dark .storefront-primary-nav {
   border-color: #35483c;
   background: #1b2b22;
 }
 
-.storefront-theme-dark .storefront-page .storefront-primary-nav > button {
+.storefront-page.storefront-theme-dark .storefront-primary-nav > button {
   color: #c3d1c6;
 }
 
-.storefront-theme-dark .storefront-page .storefront-primary-nav > button:hover,
-.storefront-theme-dark .storefront-page .storefront-primary-nav > button.active,
-.storefront-theme-dark .storefront-page .storefront-primary-nav > button[aria-current="page"] {
+.storefront-page.storefront-theme-dark .storefront-primary-nav > button:hover,
+.storefront-page.storefront-theme-dark .storefront-primary-nav > button.active,
+.storefront-page.storefront-theme-dark .storefront-primary-nav > button[aria-current="page"] {
   background: #263a2d;
   box-shadow: inset 0 0 0 1px #3b5946;
   color: #b6e2c5;
@@ -9292,6 +9411,17 @@
   font-size: 14px;
   font-weight: 750;
   box-shadow: 0 6px 16px rgb(105 46 78 / 16%);
+}
+
+.storefront-chat-widget .storefront-chat-form > .storefront-chat-send-reason {
+  grid-column: 1 / -1;
+  color: #566a5d;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.storefront-theme-dark .storefront-chat-widget .storefront-chat-form > .storefront-chat-send-reason {
+  color: #c0d0c4;
 }
 
 .storefront-chat-widget .storefront-chat-form > .storefront-button:hover:not(:disabled) {
@@ -12302,6 +12432,17 @@
   border-color: #3b5144;
   background: #17241e;
   color: #e2eee4;
+}
+
+.storefront-page.storefront-theme-dark .storefront-customer-hub-tabs > button {
+  color: #bfd0c3;
+}
+
+.storefront-page.storefront-theme-dark .storefront-customer-hub-tabs > button:hover,
+.storefront-page.storefront-theme-dark .storefront-customer-hub-tabs > button.active {
+  background: #263a2d;
+  color: #b6e2c5;
+  box-shadow: inset 0 0 0 1px #3b5946, 0 2px 8px rgb(0 0 0 / 16%);
 }
 
 .storefront-theme-dark .storefront-store-detail-tabs > button,
