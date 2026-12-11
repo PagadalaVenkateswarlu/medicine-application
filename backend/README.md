@@ -67,6 +67,30 @@ actor/resource metadata, not request bodies or clinical notes. Consent reads
 and changes are audited; future sensitive-record views/uploads must add audit
 events in their own API paths.
 
+### WhatsApp pharmacy chat and order updates
+
+The customer-initiated WhatsApp link uses only the selected public storefront's
+published phone number. It opens a generic draft in WhatsApp; the customer must
+review and send it, and that conversation is not synchronized to the app. In-app
+pharmacy chat remains available. Local/demo mode never opens external store
+contacts.
+
+Automated WhatsApp order-status templates are off unless the API is configured
+with `WHATSAPP_NOTIFICATION_MODE=api`, an approved Meta Business Cloud API
+sender, and the matching approved generic template. API sending is blocked
+unless `APP_ENV` is `staging` or `production`. Store the access token in
+Secret Manager and mount it through `WHATSAPP_ACCESS_TOKEN_FILE`; configure
+`WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_GRAPH_API_VERSION`,
+`WHATSAPP_ORDER_UPDATE_TEMPLATE`, and `WHATSAPP_TEMPLATE_LANGUAGE`. The
+customer must separately opt in under account preferences. Messages go only to
+the phone number verified by Identity Platform, contain no medicine/order
+details, and are sent after request creation or a store status change. The API's
+`accepted` result means Meta accepted the API call, not that WhatsApp delivered
+the message. Delivery callbacks, inbound WhatsApp replies, subscription
+onboarding, and operational monitoring still require setup before real users.
+The approved no-variable template body must be generic, for example: "You have
+an update about a request in MedVaidya. Open your account to view it."
+
 The private cabinet is behind `FEATURE_MEDICINE_CABINET` (default false) and
 uses the owner-scoped `medicine_cabinet_items` RLS policy. Migration
 `20261207_0023` adds quantity, package/storage condition, batch, and medicine

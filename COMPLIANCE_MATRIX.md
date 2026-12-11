@@ -83,6 +83,13 @@ in production code. The rules-engine document supplies 20 cases per core rule.
 | T-22 | `test_payment_data.py::test_no_card_number_or_security_code_is_persisted` | No online payment; CI test absent |
 | T-23 | `test_notification_templates.py::test_send_blocked_without_registered_template` | Not implemented |
 
+The local demo now includes a browser-only full-marketplace prototype and
+scenario runner for missing/expired prescriptions, patient mismatch, excess
+quantity, prohibited schedules, synthetic clinical flags, and mock provider
+journeys. Its unit tests verify fixture outcomes only; they do not satisfy
+T-01 through T-07, do not exercise API/database enforcement, and are not
+evidence of a clinical safety engine or verified e-Rx workflow.
+
 Phase 1 exit evidence is **not achieved**. Current synthetic records can
 exercise only implemented application screens and state transitions; they do
 not implement a Schedule H workflow, pharmacist credential checks, store

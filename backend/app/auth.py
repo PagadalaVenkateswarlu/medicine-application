@@ -27,6 +27,7 @@ class AuthenticatedUser:
     actor_uid: str | None = None
     role: str = "owner"
     staff_permissions: tuple[str, ...] | None = None
+    phone_number: str | None = None
 
 
 @lru_cache(maxsize=1)
@@ -216,6 +217,7 @@ def _get_authenticated_user(
         name=claims.get("name"),
         actor_uid=actor_uid,
         role=role,
+        phone_number=claims.get("phone_number") if role == "customer" else None,
     )
 
 

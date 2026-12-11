@@ -96,8 +96,11 @@ Before applying the API Deployment:
   release does not migrate email-only customer identities.
 - Confirm order requests remain visible in the owner dashboard and that the
   staging `ORDER_NOTIFICATION_MODE` is `local`; only test email delivery with
-  a separately approved synthetic recipient. SMS and remote push order
-  notifications are not configured in this release.
+  a separately approved synthetic recipient. WhatsApp status updates remain
+  disabled unless an approved Meta template, a business number, credentials
+  from Secret Manager, and explicit customer opt-in are configured. Test only
+  with allowlisted synthetic identities and numbers; do not treat an API
+  acceptance response as proof of delivery.
 - Confirm local development authentication is unavailable in staging:
   `APP_ENV` must not be `development`, and `DEV_AUTH_BYPASS` must be unset or
   false. Do not configure `VITE_DEV_AUTH_BYPASS`, `VITE_DEMO_BUILD`, or

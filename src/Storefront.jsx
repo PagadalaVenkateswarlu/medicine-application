@@ -29,13 +29,15 @@ import LanguageSelector from './LanguageSelector'
 import VoiceInputButton from './VoiceInputButton'
 import { demoConditionCategories, demoImagingCategories } from './lib/demoDiagnosticCategories'
 import { demoDiagnosticListings } from './lib/demoDiagnosticListings'
+import { FEATURE_PHOTOS, QUICK_ORDER_PHOTOS } from './lib/featurePhotoCatalog'
+import { getWhatsAppSupportUrl } from './lib/supportContact'
 import './Storefront.css'
 
 const privacyNoticeVersion = '2026-11-09-v1'
 const inboxRefreshIntervalMs = 60 * 1000
 const customerNavigationTabs = [
-  { page: 'pharmacies', label: 'Pharmacy Directory', mobileLabel: 'Pharmacies', icon: '⌖' },
-  { page: 'account', label: 'My MedVaidya', mobileLabel: 'My account', icon: '◉' },
+  { page: 'pharmacies', label: 'Pharmacy Directory', mobileLabel: 'Pharmacies', icon: 'pharmacy' },
+  { page: 'account', label: 'My MedVaidya', mobileLabel: 'My account', icon: 'account' },
 ]
 const customerHubPageIds = new Set(['account', 'requests', 'care'])
 const customerNavigationPageIds = new Set([...customerNavigationTabs.map(({ page }) => page), ...customerHubPageIds, 'home', 'quick-order'])
@@ -43,23 +45,23 @@ const diagnosticCategoryById = new Map(
   [...demoImagingCategories, ...demoConditionCategories].map((category) => [category.id, category]),
 )
 const paymentPreviewMethods = [
-  { name: 'Google Pay', mark: 'G Pay', variant: 'google-pay' },
-  { name: 'PhonePe', mark: 'पे', variant: 'phonepe' },
-  { name: 'Paytm', mark: 'paytm', variant: 'paytm' },
-  { name: 'BHIM UPI', mark: 'BHIM', variant: 'bhim' },
-  { name: 'Visa', mark: 'VISA', variant: 'visa' },
-  { name: 'Mastercard', mark: '● ●', variant: 'mastercard' },
-  { name: 'RuPay', mark: 'RuPay', variant: 'rupay' },
-  { name: 'Net banking', mark: '▤', variant: 'net-banking' },
+  { name: 'Google Pay', icon: '/images/brand-icons/google-pay.svg', variant: 'google-pay' },
+  { name: 'PhonePe', icon: '/images/brand-icons/phonepe.svg', variant: 'phonepe' },
+  { name: 'Paytm', icon: '/images/brand-icons/paytm.svg', variant: 'paytm' },
+  { name: 'BHIM UPI', iconName: 'payments', variant: 'bhim' },
+  { name: 'Visa', icon: '/images/brand-icons/visa.svg', variant: 'visa' },
+  { name: 'Mastercard', icon: '/images/brand-icons/mastercard.svg', variant: 'mastercard' },
+  { name: 'RuPay', iconName: 'payments', variant: 'rupay' },
+  { name: 'Net banking', iconName: 'bank', variant: 'net-banking' },
 ]
 const footerAppPlatforms = [
-  { name: 'Google Play', mark: 'G', href: '' },
-  { name: 'App Store', mark: 'A', href: '' },
+  { name: 'Google Play', icon: '/images/brand-icons/google-play.svg', href: '' },
+  { name: 'App Store', icon: '/images/brand-icons/app-store.svg', href: '' },
 ]
 const footerSocialProfiles = [
-  { name: 'Facebook', mark: 'f', href: '' },
-  { name: 'Instagram', mark: '◎', href: '' },
-  { name: 'YouTube', mark: '▶', href: '' },
+  { name: 'Facebook', icon: '/images/brand-icons/facebook.svg', href: '' },
+  { name: 'Instagram', icon: '/images/brand-icons/instagram.svg', href: '' },
+  { name: 'YouTube', icon: '/images/brand-icons/youtube.svg', href: '' },
   { name: 'LinkedIn', mark: 'in', href: '' },
 ]
 const categoryDisplayNames = new Map([
@@ -331,6 +333,7 @@ function StorefrontActionIcon({ name }) {
     privacy: <><path d="M12 3 19 6v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3Z" /><path d="m9 12 2 2 4-5" /></>,
     boundaries: <><circle cx="12" cy="12" r="9" /><path d="M9.6 9a2.5 2.5 0 1 1 4.4 1.6c-1.1 1.1-2 1.3-2 3m0 3h.1" /></>,
     payments: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18m-14 5h4" /></>,
+    bank: <><path d="m3 9 9-5 9 5M5 10v8m4-8v8m6-8v8m4-8v8M3 19h18M2 21h20" /></>,
   }
 
   return <svg className="storefront-action-icon" aria-hidden="true" viewBox="0 0 24 24">{paths[name]}</svg>
@@ -363,6 +366,134 @@ function StorefrontCategoryIcon({ category }) {
                   : normalized.includes('skin') || normalized.includes('personal') || normalized.includes('beauty') ? 'skin-care'
                     : 'health-package'
   return <span className="storefront-category-icon"><HealthCategoryIllustration kind={kind} /></span>
+}
+
+function StorefrontWelcomeIllustration() {
+  return <svg className="storefront-welcome-illustration" viewBox="0 0 620 520" role="img" aria-label="Illustration of a pharmacist helping a family find care and medicines">
+    <defs>
+      <linearGradient id="welcome-bg" x1="0" y1="0" x2="1" y2="1">
+        <stop stopColor="#edf8f2" />
+        <stop offset=".48" stopColor="#f8f4ee" />
+        <stop offset="1" stopColor="#e5edf7" />
+      </linearGradient>
+      <linearGradient id="welcome-platform" x1="0" y1="0" x2=".8" y2="1">
+        <stop stopColor="#fff" />
+        <stop offset="1" stopColor="#dce9e2" />
+      </linearGradient>
+      <linearGradient id="welcome-green" x1="0" y1="0" x2="1" y2="1">
+        <stop stopColor="#64c4a3" />
+        <stop offset="1" stopColor="#1d7562" />
+      </linearGradient>
+      <linearGradient id="welcome-peach" x1="0" y1="0" x2="1" y2="1">
+        <stop stopColor="#ffd8bd" />
+        <stop offset="1" stopColor="#dd9d7d" />
+      </linearGradient>
+      <radialGradient id="welcome-glow">
+        <stop stopColor="#fff" stopOpacity=".95" />
+        <stop offset="1" stopColor="#fff" stopOpacity="0" />
+      </radialGradient>
+      <filter id="welcome-shadow" x="-40%" y="-40%" width="180%" height="180%">
+        <feDropShadow dx="0" dy="16" stdDeviation="14" floodColor="#315846" floodOpacity=".16" />
+      </filter>
+      <filter id="welcome-card-shadow" x="-30%" y="-30%" width="160%" height="160%">
+        <feDropShadow dx="0" dy="8" stdDeviation="8" floodColor="#315846" floodOpacity=".13" />
+      </filter>
+    </defs>
+    <rect x="12" y="12" width="596" height="496" rx="44" fill="url(#welcome-bg)" />
+    <circle cx="310" cy="248" r="190" fill="url(#welcome-glow)" opacity=".75" />
+    <g opacity=".58" fill="none" stroke="#a7c2b3" strokeLinecap="round" strokeWidth="2">
+      <path d="M72 135c70-66 158-91 264-76 92 13 150 58 208 109" />
+      <path d="M72 135l18-52m-18 52 53-5" />
+      <path d="M544 168l30-38m-30 38 49 16" />
+    </g>
+    <ellipse cx="310" cy="438" rx="238" ry="48" fill="#b9d1c4" opacity=".42" />
+    <path d="m168 406 142-84 142 84-142 82Z" fill="url(#welcome-platform)" stroke="#cadbd1" strokeWidth="3" />
+    <path d="m310 322 142 84v30l-142 52Z" fill="#c1d5ca" opacity=".72" />
+    <path d="m168 406 142 82v30l-142-82Z" fill="#dae7df" />
+    <g filter="url(#welcome-card-shadow)">
+      <g transform="translate(88 162)">
+        <rect width="112" height="84" rx="18" fill="#fff" />
+        <circle cx="28" cy="28" r="18" fill="#edf6f1" />
+        <path d="M28 18v20m-10-10h20" stroke="#af6a82" strokeLinecap="round" strokeWidth="5" />
+        <rect x="58" y="20" width="36" height="8" rx="4" fill="#8da899" />
+        <rect x="58" y="36" width="28" height="7" rx="3.5" fill="#d1ddd5" />
+        <path d="M20 61c22-12 45-12 70-1" fill="none" stroke="#d7e4dc" strokeLinecap="round" strokeWidth="5" />
+      </g>
+      <g transform="translate(420 138)">
+        <rect width="112" height="86" rx="18" fill="#fff" />
+        <rect x="16" y="16" width="80" height="54" rx="10" fill="#eef4fa" />
+        <path d="M28 56V38m13 18V30m13 26V42m13 14V34" stroke="#7294a9" strokeLinecap="round" strokeWidth="7" />
+      </g>
+      <g transform="translate(70 300)">
+        <rect width="126" height="74" rx="18" fill="#fff" />
+        <circle cx="28" cy="37" r="17" fill="#f5eadf" />
+        <path d="M28 26c-8 7-10 14-5 21m5-21c8 7 10 14 5 21" fill="none" stroke="#c68a58" strokeLinecap="round" strokeWidth="4" />
+        <rect x="57" y="23" width="50" height="8" rx="4" fill="#9eb6aa" />
+        <rect x="57" y="39" width="38" height="7" rx="3.5" fill="#d2ddd6" />
+      </g>
+      <g transform="translate(426 286)">
+        <rect width="124" height="76" rx="18" fill="#fff" />
+        <circle cx="28" cy="38" r="18" fill="#edf6f1" />
+        <path d="M28 26v24m-12-12h24" stroke="#3d9278" strokeLinecap="round" strokeWidth="5" />
+        <rect x="57" y="24" width="48" height="8" rx="4" fill="#9eb6aa" />
+        <rect x="57" y="40" width="36" height="7" rx="3.5" fill="#d2ddd6" />
+      </g>
+    </g>
+    <g filter="url(#welcome-shadow)">
+      <path d="M276 172c18-22 60-22 78 0l24 118H252Z" fill="url(#welcome-green)" />
+      <circle cx="315" cy="126" r="34" fill="url(#welcome-peach)" />
+      <path d="M281 126c4-34 24-48 50-38 18 7 25 22 20 42-18-12-42-13-70-4Z" fill="#263d35" />
+      <path d="M283 116c-4 26 8 43 32 46 25 3 43-13 43-38-18-5-43-8-75-8Z" fill="#edc29f" />
+      <path d="M296 198h38l18 92h-74Z" fill="#f8fcfa" />
+      <path d="M315 198v92" stroke="#b8d1c2" strokeWidth="4" />
+      <circle cx="315" cy="225" r="9" fill="#b88970" />
+      <path d="M315 235v34" stroke="#397c68" strokeLinecap="round" strokeWidth="5" />
+      <circle cx="315" cy="270" r="6" fill="#397c68" />
+      <path d="M276 210c-28 20-45 52-45 86m148-86c28 20 45 52 45 86" fill="none" stroke="#edc29f" strokeLinecap="round" strokeWidth="18" />
+      <g transform="rotate(-12 212 306)">
+        <rect x="190" y="278" width="52" height="82" rx="12" fill="#fff" stroke="#c7a292" strokeWidth="4" />
+        <path d="M202 301h28m-28 16h22m-22 16h28" stroke="#c48d73" strokeLinecap="round" strokeWidth="4" />
+      </g>
+      <g transform="rotate(12 418 306)">
+        <rect x="388" y="278" width="52" height="82" rx="12" fill="#fff" stroke="#c7a292" strokeWidth="4" />
+        <path d="M400 301h28m-28 16h22m-22 16h28" stroke="#c48d73" strokeLinecap="round" strokeWidth="4" />
+      </g>
+    </g>
+    <g filter="url(#welcome-card-shadow)">
+      <circle cx="196" cy="360" r="29" fill="#efb19c" />
+      <path d="M176 356c4-24 32-28 42-8-14 1-27 8-35 18Z" fill="#66524b" />
+      <path d="M170 382c14-12 38-12 52 0l14 66h-80Z" fill="#df9da9" />
+      <path d="m164 448-12 45m64-45 16 45" stroke="#52708a" strokeLinecap="round" strokeWidth="22" />
+      <path d="M222 396c18 12 24 29 20 48" fill="none" stroke="#efb19c" strokeLinecap="round" strokeWidth="12" />
+      <circle cx="434" cy="360" r="29" fill="#dcae87" />
+      <path d="M414 356c5-23 31-28 42-7-15 0-28 8-37 17Z" fill="#3e554b" />
+      <path d="M408 382c14-12 38-12 52 0l14 66h-80Z" fill="#77aaa0" />
+      <path d="m402 448-12 45m64-45 16 45" stroke="#6d5d72" strokeLinecap="round" strokeWidth="22" />
+      <path d="M408 396c-18 12-24 29-20 48" fill="none" stroke="#dcae87" strokeLinecap="round" strokeWidth="12" />
+    </g>
+    <g fill="#fff" stroke="#c4d6cc" strokeWidth="3">
+      <circle cx="112" cy="92" r="18" />
+      <circle cx="512" cy="92" r="18" />
+      <circle cx="536" cy="246" r="14" />
+      <circle cx="84" cy="248" r="14" />
+    </g>
+    <g fill="none" stroke="#91afa0" strokeLinecap="round" strokeWidth="4">
+      <path d="M112 83v18m-9-9h18" />
+      <path d="M512 83v18m-9-9h18" />
+      <path d="M536 238v16m-8-8h16" />
+      <path d="M84 240v16m-8-8h16" />
+    </g>
+  </svg>
+}
+
+function QuickOrderVisual({ visualId }) {
+  const { t } = useLocalization()
+  const photo = FEATURE_PHOTOS[QUICK_ORDER_PHOTOS[visualId]]
+
+  return <figure className="storefront-quick-order-visual">
+    <img src={photo.src} alt={photo.alt} loading="lazy" decoding="async" />
+    <figcaption>{t('Example photo. Not a listed pharmacy or service provider.')}</figcaption>
+  </figure>
 }
 
 function StorefrontHeroIllustration() {
@@ -805,6 +936,7 @@ export function CustomerStorefront() {
   const paletteRef = useRef(null)
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [authPanelOpen, setAuthPanelOpen] = useState(() => window.location.hash === '#customer-account')
+  const pendingMedicineShareNavigation = useRef(false)
   const [orders, setOrders] = useState([])
   const [cart, setCart] = useState({})
   const [cartStore, setCartStore] = useState('')
@@ -819,8 +951,10 @@ export function CustomerStorefront() {
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const [newsletterStatus, setNewsletterStatus] = useState('')
   const [paymentPreviewMethod, setPaymentPreviewMethod] = useState('')
+  const paymentPreviewOptionsRef = useRef(null)
   const [quickOrderStatus, setQuickOrderStatus] = useState('')
   const [catalogAiAssist, setCatalogAiAssist] = useState(false)
+  const catalogAiHelpRef = useRef(null)
   const [aiAssist, setAiAssist] = useState(false)
   const [featureFlags, setFeatureFlags] = useState(null)
   const [featureFlagsError, setFeatureFlagsError] = useState('')
@@ -833,6 +967,8 @@ export function CustomerStorefront() {
   const [reportConsent, setReportConsent] = useState(false)
   const [reportConsentSubject, setReportConsentSubject] = useState('')
   const [reportConsentBusy, setReportConsentBusy] = useState(false)
+  const [whatsappConsent, setWhatsappConsent] = useState(false)
+  const [whatsappConsentBusy, setWhatsappConsentBusy] = useState(false)
   const [reportFile, setReportFile] = useState('')
   const [reportFileName, setReportFileName] = useState('')
   const [reportCapture, setReportCapture] = useState(null)
@@ -848,6 +984,25 @@ export function CustomerStorefront() {
   const [diagnosticDemoList, setDiagnosticDemoList] = useState(() => new Set())
   const searchInputRef = useRef(null)
   const imagingCarouselRef = useRef(null)
+  const scrollMedicineShareTracker = useCallback((tracker) => {
+    const url = new URL(window.location.href)
+    url.hash = 'medicine-share-tracker'
+    window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`)
+    tracker.scrollIntoView({
+      block: 'start',
+      behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    })
+  }, [])
+  const handleMedicineShareTrackerReady = useCallback((tracker) => {
+    if (!tracker || !pendingMedicineShareNavigation.current) return
+    pendingMedicineShareNavigation.current = false
+    scrollMedicineShareTracker(tracker)
+  }, [scrollMedicineShareTracker])
+  useEffect(() => {
+    if (!account || !pendingMedicineShareNavigation.current || isLocalDemoMode()) return
+    pendingMedicineShareNavigation.current = false
+  }, [account])
+
   useEffect(() => {
     const syncStorefrontPage = () => {
       const route = getStorefrontRouteFromLocation()
@@ -887,6 +1042,46 @@ export function CustomerStorefront() {
       document.removeEventListener('keydown', closeOnEscape)
     }
   }, [locationDetailsOpen])
+
+  useEffect(() => {
+    function closeAiHelpOnOutsideClick(event) {
+      const help = catalogAiHelpRef.current
+      if (help?.open && !help.contains(event.target)) help.open = false
+    }
+
+    function closeAiHelpOnEscape(event) {
+      const help = catalogAiHelpRef.current
+      if (event.key !== 'Escape' || !help?.open) return
+      help.open = false
+      help.querySelector('summary')?.focus()
+    }
+
+    document.addEventListener('pointerdown', closeAiHelpOnOutsideClick)
+    document.addEventListener('keydown', closeAiHelpOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeAiHelpOnOutsideClick)
+      document.removeEventListener('keydown', closeAiHelpOnEscape)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!paymentPreviewMethod) return undefined
+
+    function closePaymentPreviewOnOutsideClick(event) {
+      if (!paymentPreviewOptionsRef.current?.contains(event.target)) setPaymentPreviewMethod('')
+    }
+
+    function closePaymentPreviewOnEscape(event) {
+      if (event.key === 'Escape') setPaymentPreviewMethod('')
+    }
+
+    document.addEventListener('pointerdown', closePaymentPreviewOnOutsideClick)
+    document.addEventListener('keydown', closePaymentPreviewOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closePaymentPreviewOnOutsideClick)
+      document.removeEventListener('keydown', closePaymentPreviewOnEscape)
+    }
+  }, [paymentPreviewMethod])
 
   function navigateStorefrontPage(page) {
     if (!customerNavigationPageIds.has(page)) return
@@ -991,6 +1186,7 @@ export function CustomerStorefront() {
         if (active) {
           setReminderConsent(records.some((record) => record.purpose === 'medication_reminders' && record.granted))
           setReportConsent(records.some((record) => record.purpose === 'medical_reports' && record.granted))
+          setWhatsappConsent(records.some((record) => record.purpose === 'whatsapp_order_updates' && record.granted))
           setReminderConsentSubject(account.uid)
           setReportConsentSubject(account.uid)
         }
@@ -1009,6 +1205,7 @@ export function CustomerStorefront() {
     setSmartRefills([])
     setReportConsent(false)
     setReportConsentSubject('')
+    setWhatsappConsent(false)
     setReportCapture(null)
     setMedicalReports([])
     setReportFile('')
@@ -1280,7 +1477,7 @@ export function CustomerStorefront() {
   async function loadStoreDirectory(regionName, location = null) {
     const nearby = Boolean(location)
     if (activeStorefrontPage !== 'diagnostic-category' && !pharmacyDetailsId) {
-      navigateStorefrontPage('pharmacies')
+      navigateStorefrontPage(activeStorefrontPage === 'quick-order' ? 'quick-order' : 'pharmacies')
     }
     resetPharmacyDirectoryControls()
     setCatalogCategories([])
@@ -1577,7 +1774,7 @@ export function CustomerStorefront() {
       setSourcingImage('')
       setSourcingImageName('')
       setOrders(await apiRequest('/api/customer/orders'))
-      setMessage(`${result.message} Store email notification: ${result.notification_status}.`)
+      setMessage(`${result.message} Store email notification: ${result.notification_status}. WhatsApp update: ${result.whatsapp_notification_status}.`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Sourcing request could not be submitted.')
     } finally {
@@ -1646,7 +1843,7 @@ export function CustomerStorefront() {
       setCart({})
       const ownOrders = await apiRequest('/api/customer/orders')
       setOrders(ownOrders)
-      setMessage(`${result.message} Store email notification: ${result.notification_status}.`)
+      setMessage(`${result.message} Store email notification: ${result.notification_status}. WhatsApp update: ${result.whatsapp_notification_status}.`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Order request could not be submitted.')
     } finally {
@@ -1861,6 +2058,29 @@ export function CustomerStorefront() {
     }
   }
 
+  async function saveWhatsappConsent(granted) {
+    if (!account || offlineDemo) {
+      setError('Sign in with a real customer account to manage WhatsApp order updates.')
+      return
+    }
+    setWhatsappConsentBusy(true)
+    setError('')
+    try {
+      await apiRequest('/api/customer/consents', {
+        method: 'PUT',
+        body: { purpose: 'whatsapp_order_updates', granted, notice_version: '2026-12-11-v1' },
+      })
+      setWhatsappConsent(granted)
+      setMessage(granted
+        ? 'WhatsApp order updates are enabled for your verified sign-in phone.'
+        : 'WhatsApp order updates are turned off.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'WhatsApp notification preference could not be updated.')
+    } finally {
+      setWhatsappConsentBusy(false)
+    }
+  }
+
   async function createReminder(event) {
     event.preventDefault()
     if (!account || !reminderConsentActive || !cartStore) {
@@ -2002,7 +2222,7 @@ export function CustomerStorefront() {
   }
 
   function previewPaymentMethod(method) {
-    setPaymentPreviewMethod(method)
+    setPaymentPreviewMethod((current) => current === method ? '' : method)
   }
 
   async function customerSignOut() {
@@ -2143,6 +2363,12 @@ export function CustomerStorefront() {
       region: order.region,
     })),
   ].map((store) => [String(store.id), store])).values()]
+  const selectedChatStore = chatStoreOptions.find((store) => String(store.id) === String(chatStore))
+    || chatStoreOptions[0]
+  const whatsappChatUrl = offlineDemo ? '' : getWhatsAppSupportUrl(
+    selectedChatStore?.phone,
+    'Hello, I have a question about your pharmacy.',
+  )
   const hasSelectedChatStore = chatStoreOptions.some((store) => String(store.id) === String(chatStore))
   const chatSendUnavailableReason = !chatStoreOptions.length
     ? t('Sending is disabled until a pharmacy request is available.')
@@ -2212,6 +2438,24 @@ export function CustomerStorefront() {
     if (window.location.hash === '#customer-account') {
       window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`)
     }
+  }
+
+  function openMedicineShareTracker() {
+    if (!account) {
+      pendingMedicineShareNavigation.current = true
+      openCustomerAccount()
+      return
+    }
+    if (!isLocalDemoMode()) {
+      setMessage('The Medicine Share tracker uses synthetic local demo data. Sign out and choose the local mock customer to open it.')
+      return
+    }
+    const tracker = document.getElementById('medicine-share-tracker')
+    if (!tracker) {
+      setMessage('The local Medicine Share tracker is unavailable. Please try again.')
+      return
+    }
+    scrollMedicineShareTracker(tracker)
   }
 
   function selectMedicineSuggestion(value) {
@@ -2287,8 +2531,13 @@ export function CustomerStorefront() {
     </header>
     <section className="storefront-hero storefront-location-landing">
       <div className="storefront-location-intro">
-        <h1>{t('Find a pharmacy near you.')}</h1>
-        <p>{t('Discover participating pharmacies, compare their listed products, and contact the store directly. Start by choosing the area you want to search.')}</p>
+        <p className="storefront-location-welcome">{t('WELCOME TO MEDVAIDYA')}</p>
+        <h1>{t('Good health starts close to home.')}</h1>
+        <p className="storefront-location-description">{t('Find a nearby pharmacy, compare listed medicines, and speak with the store before deciding. Start with the area you know.')}</p>
+        <div className="storefront-location-welcome-visual" aria-label={t('Nearby pharmacy and family care')}>
+          <StorefrontWelcomeIllustration />
+          <span className="storefront-location-welcome-note">{t('Illustrated care experience')}</span>
+        </div>
       </div>
       <section className="storefront-location-select" aria-label={t('Choose your search location')}>
         <p className="storefront-eyebrow">{t('START WITH YOUR AREA')}</p>
@@ -2321,9 +2570,42 @@ export function CustomerStorefront() {
     <footer className="storefront-footer">{t('Pharmacy listings and prices are provided by participating stores. Confirm current availability directly with the pharmacy.')}</footer>
   </main>
 
+  const customerQuickActions = <nav className="storefront-quick-chips" aria-label={t('Quick actions')}>
+    <button type="button" onClick={() => navigateStorefrontPage('requests')}><StorefrontActionIcon name="requests" /><span><strong>{t('My requests')}</strong><small>{account ? t('Follow updates from pharmacies') : t('Sign in to view your request history')}</small></span></button>
+    <button type="button" onClick={() => navigateStorefrontPage('account')}><StorefrontActionIcon name="account" /><span><strong>{t('My account')}</strong><small>{account ? t('View your profile and recent requests') : t('Sign in to view your account')}</small></span></button>
+    <button type="button" onClick={() => navigateStorefrontPage('care')}><StorefrontActionIcon name="care" /><span><strong>{t('Health Hub')}</strong><small>{t('Keep your reports and care tools together')}</small></span></button>
+    <button type="button" onClick={() => { setChatStore(catalog[0]?.id || ''); setChatOpen(true) }} disabled={!catalog.length}><StorefrontActionIcon name="chat" /><span><strong>{t('Message a pharmacy')}</strong><small>{t('Ask a local store about a medicine')}</small></span></button>
+    <button type="button" onClick={() => navigateStorefrontPage('quick-order')}><StorefrontActionIcon name="requests" /><span><strong>{t('Other order options')}</strong><small>{t('Demo preview; ordering integrations are not connected')}</small></span></button>
+  </nav>
+
   return <main className={`${storefrontClassName} storefront-customer-marketplace`}>
-    <header className={`storefront-header ${account ? '' : 'storefront-header-location-only'}`}>
+    <header className={`storefront-header ${account ? '' : 'storefront-header-location-only'}${activeStorefrontPage !== 'home' ? ' storefront-header-has-global-search' : ''}`}>
       <a className="storefront-brand" href="/"><MedVBrand /></a>
+      <div className="storefront-header-location-wrap" ref={locationControlRef}>
+        <button
+          type="button"
+          className={`storefront-header-location ${locationDetailsOpen ? 'is-open' : ''}`}
+          onClick={() => setLocationDetailsOpen((open) => !open)}
+          disabled={busy}
+          aria-label={t('Change search location, currently {location}').replace('{location}', locationLabel)}
+          aria-expanded={locationDetailsOpen}
+          aria-controls="storefront-location-details"
+          title={locationLabel}
+        >
+          <span className="storefront-header-location-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 10c0 5.2-8 11-8 11S4 15.2 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.6" /></svg></span>
+          <span className="storefront-header-location-copy">
+            <strong>{locationName || locationLabel}</strong>
+            <span>{locationName && locationName !== locationLabel ? locationLabel : nearbyMode ? t('Nearby pharmacy search') : t('Search area')}</span>
+          </span>
+          <svg className="storefront-header-location-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+        {locationDetailsOpen && <div className="storefront-location-details" id="storefront-location-details" role="region" aria-label={t('Selected pharmacy search location')}>
+          <strong>{locationName || locationLabel}</strong>
+          <p>{locationName && locationName !== locationLabel ? locationLabel : nearbyMode ? t('Nearby pharmacy search') : t('Search area')}</p>
+          {nearbyMode && <p className="storefront-location-details-note">{t('Location access is optional. Coordinates selected from your device or map are used only for this search and are not saved to your account. Google Maps may process place searches.')}</p>}
+          <button type="button" className="storefront-button secondary" onClick={changeLocation}>{t('Change location')}</button>
+        </div>}
+      </div>
       <div className={`storefront-header-actions ${account ? 'is-signed-in' : 'is-signed-out is-location-only'}`}>
         <div className="storefront-header-preferences">
           <LanguageSelector compact />
@@ -2345,31 +2627,6 @@ export function CustomerStorefront() {
           />
           <CustomerSessionActions customerName={customerName} onSignOut={customerSignOut} />
         </div>}
-        <div className="storefront-header-location-wrap" ref={locationControlRef}>
-          <button
-            type="button"
-            className={`storefront-header-location ${locationDetailsOpen ? 'is-open' : ''}`}
-            onClick={() => setLocationDetailsOpen((open) => !open)}
-            disabled={busy}
-            aria-label={t('Change search location, currently {location}').replace('{location}', locationLabel)}
-            aria-expanded={locationDetailsOpen}
-            aria-controls="storefront-location-details"
-            title={locationLabel}
-          >
-            <span className="storefront-header-location-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 10c0 5.2-8 11-8 11S4 15.2 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.6" /></svg></span>
-            <span className="storefront-header-location-copy">
-              <strong>{locationName || locationLabel}</strong>
-              <span>{locationName && locationName !== locationLabel ? locationLabel : nearbyMode ? t('Nearby pharmacy search') : t('Search area')}</span>
-            </span>
-            <svg className="storefront-header-location-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
-          </button>
-          {locationDetailsOpen && <div className="storefront-location-details" id="storefront-location-details" role="region" aria-label={t('Selected pharmacy search location')}>
-            <strong>{locationName || locationLabel}</strong>
-            <p>{locationName && locationName !== locationLabel ? locationLabel : nearbyMode ? t('Nearby pharmacy search') : t('Search area')}</p>
-            {nearbyMode && <p className="storefront-location-details-note">{t('Location access is optional. Coordinates selected from your device or map are used only for this search and are not saved to your account. Google Maps may process place searches.')}</p>}
-            <button type="button" className="storefront-button secondary" onClick={changeLocation}>{t('Change location')}</button>
-          </div>}
-        </div>
         {!account && <div className="storefront-header-customer-actions">
           <CustomerRequestCartButton
             count={Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}
@@ -2377,8 +2634,7 @@ export function CustomerStorefront() {
           />
           <CustomerSignInButton onClick={openCustomerAccount} />
         </div>}
-      </div>
-    </header>
+        </div>
     {activeStorefrontPage !== 'home' && <form className="storefront-header-search-bar" role="search" onSubmit={search}>
       <label className="storefront-header-search-label" htmlFor="storefront-global-medicine-search">{t('Search medicines')}</label>
       <div className="storefront-header-search-row">
@@ -2416,13 +2672,42 @@ export function CustomerStorefront() {
             </button>)}
           </div>}
         </div>
-        <button className="storefront-button storefront-header-search-submit" disabled={busy}>{busy ? t('Searching…') : t('Search')}</button>
+        <div className="storefront-header-search-actions">
+          <button className="storefront-button storefront-header-search-submit" disabled={busy}>{busy ? t('Searching…') : t('Search')}</button>
+          {account && <div className="storefront-ai-search-consent">
+            <div className="storefront-ai-search-actions">
+              <button
+                type="button"
+                className="storefront-ai-search-toggle"
+                aria-label={t('AI-assisted catalog matches')}
+                aria-pressed={catalogAiAssist}
+                aria-describedby="storefront-ai-search-help-copy"
+                disabled={busy}
+                onClick={() => setCatalogAiAssist((enabled) => !enabled)}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8L12 3Z" /><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z" /></svg>
+                <span>AI</span>
+                <span className="storefront-ai-search-toggle-track" aria-hidden="true"><span /></span>
+              </button>
+              <details className="storefront-ai-search-help" ref={catalogAiHelpRef}>
+                <summary
+                  aria-label={t('Opt-in AI-assisted catalog matching')}
+                  aria-controls="storefront-ai-search-help-copy"
+                  aria-describedby="storefront-ai-search-help-copy"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8h.01" /></svg>
+                </summary>
+                <div className="storefront-ai-search-help-popover" id="storefront-ai-search-help-copy" role="tooltip">
+                  <strong>{t('Opt-in AI-assisted catalog matching')}</strong>
+                  <span>{t('Enable this and search to find possible matches in public pharmacy listings. It does not recommend treatment or substitute medicines.')}</span>
+                </div>
+              </details>
+            </div>
+          </div>}
+        </div>
       </div>
-      {account && <label className="storefront-ai-search-consent">
-        <input type="checkbox" checked={catalogAiAssist} onChange={(event) => setCatalogAiAssist(event.target.checked)} disabled={busy} />
-        <span><strong>{t('Opt-in AI-assisted catalog matching')}</strong> — {t('Enable this and search to find possible matches in public pharmacy listings. It does not recommend treatment or substitute medicines.')}</span>
-      </label>}
     </form>}
+    </header>
     <nav className="storefront-primary-nav" aria-label={t('Main navigation')}>
       {customerNavigationTabs.map(({ page, label }) => {
         const isCurrent = (page === 'account' ? isCustomerHubPage : activeStorefrontPage === page)
@@ -2463,18 +2748,26 @@ export function CustomerStorefront() {
       <p className="storefront-eyebrow">{t(({ 'quick-order': 'QUICK ORDER PREVIEW', pharmacies: 'YOUR NEIGHBOURHOOD PHARMACY DIRECTORY', account: 'YOUR CUSTOMER ACCOUNT', requests: 'YOUR CUSTOMER ACCOUNT', care: 'YOUR CUSTOMER ACCOUNT' })[activeStorefrontPage] || 'MEDVAIDYA CUSTOMER SERVICES')}</p>
       <h1>{activeStorefrontPage === 'pharmacies' && account ? `${t('Welcome back')}, ${customerName}.` : t(({ home: 'Your Medicine Finder', 'quick-order': 'Quick Order', pharmacies: 'Pharmacies in your area', requests: 'Your requests and orders', account: 'My MedVaidya', care: 'Your health and medicine cabinet' })[activeStorefrontPage])}</h1>
       <p>{t(({ home: 'Find listed medicines and explore product categories from participating pharmacies.', 'quick-order': 'Choose a safe demo route to browse listings or contact a pharmacy. No order, upload, call, or payment is submitted here.', pharmacies: account ? `Browse participating pharmacies and medicine listings for ${locationLabel}. Confirm availability and price with the store.` : 'Compare local pharmacies, explore their public listings, and filter by store name, area, or medicine.', requests: 'Review order status and pharmacy replies. Messages stay connected to the pharmacy handling each request.', account: 'Review your profile identity, recent orders, messages, reminders, and private medicine records from one place.', care: 'Manage your medicine cabinet, consented reminders, reports, and pharmacy support tools.' })[activeStorefrontPage])}</p>
-      {activeStorefrontPage === 'care' && <div className="storefront-care-hero-actions">
+      {activeStorefrontPage === 'care' && <div className={`storefront-care-hero-actions${isLocalDemoBuild() ? ' storefront-care-hero-actions-demo' : ''}`}>
         {isLocalDemoBuild() && <a className="storefront-button" href="#provider-mock-workspace"><StorefrontActionIcon name="care" />{t('Explore demo workflows')}</a>}
         <button type="button" className="storefront-button secondary" onClick={() => navigateStorefrontPage('pharmacies')}><StorefrontActionIcon name="pharmacy" />{t('Browse pharmacies')}</button>
-        {isLocalDemoBuild() && (account && isLocalDemoMode()
-          ? <a className="storefront-button secondary storefront-care-tracker-action" href="#medicine-share-title">Open Medicine Share tracker</a>
-          : <div className="storefront-care-demo-action">
-            <button type="button" className="storefront-button secondary storefront-care-tracker-action" disabled aria-describedby="medicine-share-demo-requirement">Open Medicine Share tracker</button>
-            <small id="medicine-share-demo-requirement">Use the local mock customer account to open synthetic tracker data. Real account data is not supported.</small>
-          </div>)}
+        {isLocalDemoBuild() && <div className="storefront-care-demo-action">
+          <button
+            type="button"
+            className="storefront-button secondary storefront-care-tracker-action"
+            onClick={openMedicineShareTracker}
+            aria-describedby={!account || !isLocalDemoMode() ? 'medicine-share-demo-requirement' : undefined}
+          >Open Medicine Share tracker</button>
+          {(!account || !isLocalDemoMode()) && <small id="medicine-share-demo-requirement">
+            {!account
+              ? 'Sign in with the local mock customer to open synthetic tracker data. Real account data is not supported.'
+              : 'This tracker uses synthetic local data. Sign out and choose the local mock customer to open it.'}
+          </small>}
+        </div>}
       </div>}
     </header>}
-    {activeStorefrontPage === 'care' && account && isLocalDemoBuild() && isLocalDemoMode() && <MedicineShareLab />}
+    {activeStorefrontPage !== 'home' && customerQuickActions}
+    {activeStorefrontPage === 'care' && account && isLocalDemoBuild() && isLocalDemoMode() && <MedicineShareLab onTrackerReady={handleMedicineShareTrackerReady} />}
     {activeStorefrontPage === 'quick-order' && <section className="storefront-quick-order" aria-labelledby="storefront-quick-order-title">
       <div className="storefront-quick-order-layout">
         <aside className="storefront-quick-order-promo">
@@ -2495,25 +2788,25 @@ export function CustomerStorefront() {
         </aside>
         <div className="storefront-quick-order-grid">
           <article className="storefront-quick-order-card">
-            <span className="storefront-quick-order-icon"><StorefrontActionIcon name="chat" /></span>
+            <QuickOrderVisual visualId="whatsapp" />
             <div><h3>{t('Message a pharmacy')}</h3><p>{t('Browse local listings, choose a pharmacy, and use the in-app chat to ask about availability.')}</p></div>
             <button type="button" className="storefront-button" onClick={() => navigateStorefrontPage('pharmacies')}>{t('Browse pharmacies')}</button>
-            <small>{t('WhatsApp is not configured; no external message will be sent.')}</small>
+            <small>{t('Use the WhatsApp support button to contact a selected pharmacy with a public phone number.')}</small>
           </article>
           <article className="storefront-quick-order-card">
-            <span className="storefront-quick-order-icon"><StorefrontActionIcon name="privacy" /></span>
+            <QuickOrderVisual visualId="prescription" />
             <div><h3>{t('Prescription upload')}</h3><p>{t('Prescription ordering is not available in this demo. A pharmacist must review prescriptions before any request is confirmed.')}</p></div>
             <button type="button" className="storefront-button secondary" onClick={() => setQuickOrderStatus(t('Prescription upload is not available. No file was selected or sent.'))}>{t('Upload not available')}</button>
             <small>{t('Do not upload prescriptions to the demo preview.')}</small>
           </article>
           <article className="storefront-quick-order-card">
-            <span className="storefront-quick-order-icon"><StorefrontActionIcon name="pharmacy" /></span>
+            <QuickOrderVisual visualId="call" />
             <div><h3>{t('Call a pharmacy')}</h3><p>{t('Contact details must be confirmed on the selected pharmacy listing; demo call links are not connected.')}</p></div>
             <button type="button" className="storefront-button secondary" onClick={() => setQuickOrderStatus(t('Phone ordering is not configured. No call was placed.'))}>{t('Call option unavailable')}</button>
             <small>{t('No phone call was placed.')}</small>
           </article>
           <article className="storefront-quick-order-card">
-            <span className="storefront-quick-order-icon"><StorefrontActionIcon name="pharmacy" /></span>
+            <QuickOrderVisual visualId="search" />
             <div><h3>{t('Search & shop')}</h3><p>{t('Search synthetic demo listings or, when available, participating pharmacy listings in your area.')}</p></div>
             <button type="button" className="storefront-button" onClick={focusGlobalMedicineSearch}>{t('Search medicines')}</button>
             <small>{t('Confirm product, price, and availability with the pharmacy.')}</small>
@@ -2521,7 +2814,7 @@ export function CustomerStorefront() {
         </div>
       </div>
       {quickOrderStatus && <p className="storefront-quick-order-status" role="status">{quickOrderStatus}</p>}
-      <p className="storefront-quick-order-disclaimer" role="note">{t('Demo only. WhatsApp, prescription upload, phone ordering, checkout, and payment integrations are not connected.')}</p>
+      <p className="storefront-quick-order-disclaimer" role="note">{t('Demo only. External WhatsApp chat and notifications, prescription upload, phone ordering, checkout, and payment integrations are not connected in this demo.')}</p>
     </section>}
     {activeStorefrontPage === 'home' && <>
     <section className="storefront-hero storefront-home-hero" id="storefront-home">
@@ -2573,7 +2866,7 @@ export function CustomerStorefront() {
       {activeCorrection && activeCorrection.toLocaleLowerCase() !== query.trim().toLocaleLowerCase() && <p className="storefront-medicine-correction" role="status">{t('Possible spelling correction from local pharmacy listings:')} <button type="button" onClick={() => { setQuery(activeCorrection); setSuggestionFailure(null) }}>{t('Use “{suggestion}”').replace('{suggestion}', activeCorrection)}</button>. {t('Confirm the medicine and strength with the pharmacy.')}</p>}
       {activeSuggestionFailure && <p className="storefront-suggestion-error" role="status">{activeSuggestionFailure}</p>}
     </section>
-    {catalogCategories.length > 0 && <section className="storefront-category-browser" aria-labelledby="storefront-category-title">
+    {catalogCategories.length > 0 && <section className="storefront-category-browser storefront-home-category-browser" aria-labelledby="storefront-category-title">
       <div className="storefront-category-heading">
         <div>
           <p className="storefront-eyebrow">{t('EXPLORE PHARMACY CATEGORIES')}</p>
@@ -2589,13 +2882,7 @@ export function CustomerStorefront() {
         </button>)}
       </div>
     </section>}
-      <nav className="storefront-quick-chips" aria-label={t('Quick actions')}>
-        <button type="button" onClick={() => navigateStorefrontPage('requests')}><StorefrontActionIcon name="requests" /><span><strong>{t('My requests')}</strong><small>{account ? t('Follow updates from pharmacies') : t('Sign in to view your request history')}</small></span></button>
-        <button type="button" onClick={() => navigateStorefrontPage('account')}><StorefrontActionIcon name="account" /><span><strong>{t('My account')}</strong><small>{account ? t('View your profile and recent requests') : t('Sign in to view your account')}</small></span></button>
-        <button type="button" onClick={() => navigateStorefrontPage('care')}><StorefrontActionIcon name="care" /><span><strong>{t('Health Hub')}</strong><small>{t('Keep your reports and care tools together')}</small></span></button>
-        <button type="button" onClick={() => { setChatStore(catalog[0]?.id || ''); setChatOpen(true) }}><StorefrontActionIcon name="chat" /><span><strong>{t('Message a pharmacy')}</strong><small>{t('Ask a local store about a medicine')}</small></span></button>
-        <button type="button" onClick={() => navigateStorefrontPage('quick-order')}><StorefrontActionIcon name="requests" /><span><strong>{t('Other order options')}</strong><small>{t('Demo preview; ordering integrations are not connected')}</small></span></button>
-      </nav>
+      {customerQuickActions}
     <section className="storefront-home-help" aria-labelledby="storefront-home-help-title">
       <div className="storefront-home-help-copy">
         <p className="storefront-eyebrow">SUPPORT ASSISTANT</p>
@@ -3103,6 +3390,19 @@ export function CustomerStorefront() {
             {account.phoneNumber && <div><dt>{t('Phone')}</dt><dd>{account.phoneNumber}</dd></div>}
             {account.devAuth && <div><dt>{t('Account type')}</dt><dd>{t('Synthetic local demo; not a verified customer account')}</dd></div>}
           </dl>
+          <label className="storefront-consent storefront-whatsapp-consent">
+            <input
+              type="checkbox"
+              checked={whatsappConsent}
+              onChange={(event) => void saveWhatsappConsent(event.target.checked)}
+              disabled={whatsappConsentBusy || offlineDemo}
+            />
+            <span>
+              <strong>{t('WhatsApp order updates')}</strong>
+              <small>{t('Get generic order status alerts at your verified sign-in phone by WhatsApp. No medicine or prescription details are included. You can turn this off anytime.')}</small>
+              {offlineDemo && <small>{t('WhatsApp notifications are unavailable in the local demo.')}</small>}
+            </span>
+          </label>
           <div className="storefront-account-hub-section-heading">
             <div><p className="storefront-eyebrow">{t('RECENT ACTIVITY')}</p><h2>{t('Pharmacy requests')}</h2></div>
             <button type="button" className="storefront-link" onClick={() => navigateStorefrontPage('requests')}>{t('See all')}</button>
@@ -3242,10 +3542,10 @@ export function CustomerStorefront() {
           <div className="storefront-footer-app-links">
             {footerAppPlatforms.map((platform) => platform.href
               ? <a href={platform.href} target="_blank" rel="noopener noreferrer" key={platform.name}>
-                <span aria-hidden="true">{platform.mark}</span><span><small>{t('DOWNLOAD ON')}</small><strong>{t(platform.name)}</strong></span>
+                <span aria-hidden="true"><img src={platform.icon} alt="" /></span><span><small>{t('DOWNLOAD ON')}</small><strong>{t(platform.name)}</strong></span>
               </a>
               : <button type="button" disabled title={t('Link not configured')} aria-label={`${t(platform.name)}. ${t('Link not configured')}`} key={platform.name}>
-                <span aria-hidden="true">{platform.mark}</span><span><small>{t('DOWNLOAD ON')}</small><strong>{t(platform.name)}</strong></span>
+                <span aria-hidden="true"><img src={platform.icon} alt="" /></span><span><small>{t('DOWNLOAD ON')}</small><strong>{t(platform.name)}</strong></span>
               </button>)}
           </div>
           <p className="storefront-footer-app-note">{t('Illustrative preview only. All displayed pharmacy data is synthetic; app store links and QR code are not configured.')}</p>
@@ -3253,7 +3553,7 @@ export function CustomerStorefront() {
       </section>
       <section className="storefront-footer-connect" aria-label={t('Customer support and updates')}>
         <div className="storefront-footer-help">
-          <span className="storefront-footer-help-icon" aria-hidden="true">?</span>
+          <span className="storefront-footer-help-icon" aria-hidden="true"><StorefrontActionIcon name="boundaries" /></span>
           <div>
             <h2>{t('Need help choosing a pharmacy?')}</h2>
             <p>{t('For product availability, price, and prescription questions, contact the listed pharmacy directly.')}</p>
@@ -3320,8 +3620,8 @@ export function CustomerStorefront() {
           <div>
             <h2>{t('Payments')}</h2>
             <p>{t('Online payments are not available. Confirm payment arrangements directly with the pharmacy.')}</p>
-            <div className="storefront-footer-payment-options" role="group" aria-label={t('Payment options preview')}>
-              {paymentPreviewMethods.map(({ name, mark, variant }) => <button
+            <div ref={paymentPreviewOptionsRef} className="storefront-footer-payment-options" role="group" aria-label={t('Payment options preview')}>
+              {paymentPreviewMethods.map(({ name, icon, iconName, mark, variant }) => <button
                 type="button"
                 className="storefront-payment-option"
                 aria-pressed={paymentPreviewMethod === name}
@@ -3330,7 +3630,7 @@ export function CustomerStorefront() {
                 onClick={() => previewPaymentMethod(name)}
               >
                 <span className={`storefront-payment-mark storefront-payment-mark-${variant}`} aria-hidden="true">
-                  {variant === 'mastercard' ? <><i /><i /></> : mark}
+                  {icon ? <img src={icon} alt="" /> : iconName ? <StorefrontActionIcon name={iconName} /> : mark}
                 </span>
                 <span>{t(name)}</span>
               </button>)}
@@ -3347,21 +3647,22 @@ export function CustomerStorefront() {
           <p>{t('Social links are not configured yet.')}</p>
           <div>
             {footerSocialProfiles.map((profile) => profile.href
-              ? <a href={profile.href} target="_blank" rel="noopener noreferrer" aria-label={t(profile.name)} key={profile.name}>{profile.mark}</a>
-              : <button type="button" disabled title={t('Link not configured')} aria-label={`${t(profile.name)}. ${t('Link not configured')}`} key={profile.name}>{profile.mark}</button>)}
+              ? <a href={profile.href} target="_blank" rel="noopener noreferrer" aria-label={t(profile.name)} key={profile.name}>{profile.icon ? <img src={profile.icon} alt="" /> : profile.mark}</a>
+              : <button type="button" disabled title={t('Link not configured')} aria-label={`${t(profile.name)}. ${t('Link not configured')}`} key={profile.name}>{profile.icon ? <img src={profile.icon} alt="" /> : profile.mark}</button>)}
           </div>
         </div>
       </section>
       <div className="storefront-footer-bottom">
         <p>{t('Pharmacy listings, stock, and prices are supplied by participating stores and may change. Confirm details directly with the pharmacy. This service does not provide medical advice.')}</p>
         <a href="/compliance.html">{t('Regulatory readiness information')}</a>
+        <a href="/image-credits.html">{t('Photo credits')}</a>
       </div>
       <div className="storefront-footer-utility">
         <span>{t('MedVaidya · Customer pharmacy directory')}</span>
         <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>{t('Back to top')} <span aria-hidden="true">↑</span></button>
       </div>
     </footer>
-    <button className={`storefront-chat-launcher ${chatOpen ? 'is-open' : ''}`} type="button" onClick={() => {
+    <button className={`storefront-chat-launcher ${chatOpen ? 'is-open' : ''}`} type="button" aria-label={chatOpen ? t('Close support') : t('WhatsApp support')} onClick={() => {
       if (chatOpen) {
         setChatOpen(false)
         setChatPharmacyMenuOpen(false)
@@ -3370,10 +3671,16 @@ export function CustomerStorefront() {
       if (!hasSelectedChatStore && chatStoreOptions.length) setChatStore(String(chatStoreOptions[0].id))
       setChatOpen(true)
     }} aria-expanded={chatOpen} aria-controls="storefront-chat-widget">
-      <span aria-hidden="true">{chatOpen ? '×' : '✦'}</span>{chatOpen ? 'Close chat' : 'Chat with us'}
+      <span className="storefront-whatsapp-mark" aria-hidden="true">
+        {chatOpen ? '×' : <img src="/whatsapp.svg" alt="" />}
+      </span>
     </button>
     {chatOpen && <section className="storefront-chat-widget" id="storefront-chat-widget" aria-label="Pharmacy chat assistant">
-      <div className="storefront-chat-widget-heading"><div><span className="storefront-chat-status-dot" /><div><strong>Pharmacy assistant</strong><small>Inventory-grounded replies · store staff can follow up</small></div></div><button type="button" aria-label="Close chat" onClick={() => { setChatOpen(false); setChatPharmacyMenuOpen(false) }}>×</button></div>
+      <div className="storefront-chat-widget-heading"><div><span className="storefront-chat-status-dot" /><div><strong>{t('Pharmacy support')}</strong><small>{t('Choose a store to open its published phone number in WhatsApp, or use in-app chat.')}</small></div></div><button type="button" aria-label={t('Close support')} onClick={() => { setChatOpen(false); setChatPharmacyMenuOpen(false) }}>×</button></div>
+      {whatsappChatUrl && selectedChatStore
+        ? <a className="storefront-whatsapp-external" href={whatsappChatUrl} target="_blank" rel="noopener noreferrer">{t('Chat with {store} on WhatsApp').replace('{store}', selectedChatStore.name)}</a>
+        : <p className="storefront-chat-widget-note">{t('This pharmacy has not published a WhatsApp-capable phone number. Use the in-app chat instead.')}</p>}
+      <p className="storefront-chat-widget-note">{t('WhatsApp opens outside this app. Review the draft and press send yourself; your order or medicine details are not attached.')}</p>
       {chatStoreOptions.length ? <>
         <div className="storefront-chat-store">
           <span>{t('Choose a pharmacy')}</span>
@@ -3439,7 +3746,7 @@ export function CustomerStorefront() {
           aria-current={isCurrent ? 'page' : undefined}
           onClick={() => navigateStorefrontPage(page)}
         >
-          <span className="storefront-mobile-nav-icon" aria-hidden="true">{icon}</span>
+          <span className="storefront-mobile-nav-icon" aria-hidden="true"><StorefrontActionIcon name={icon} /></span>
           <span className="storefront-mobile-nav-label">{t(mobileLabel || label)}</span>
           {page === 'account' && Object.keys(cart).length > 0 && <small>{Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}</small>}
         </button>

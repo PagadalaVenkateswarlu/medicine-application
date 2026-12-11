@@ -112,14 +112,41 @@ function ExpiryStrip({ days, status }) {
   </div>
 }
 
-export default function MedicineShareLab() {
+export default function MedicineShareLab({ onTrackerReady }) {
   const localDemo = isLocalDemoBuild() && isLocalDemoMode()
   const [data, setData] = useState(null)
   const [form, setForm] = useState(initialForm)
   const [expiryAlertDays, setExpiryAlertDays] = useState([90, 30, 0])
+  const [reminderSchedules, setReminderSchedules] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('medvaidyaready-reminder-schedules')
+      return saved ? JSON.parse(saved) : []
+    } catch {
+      return []
+    }
+  })
+  const [doseEvents, setDoseEvents] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('medvaidyaready-dose-events')
+      return saved ? JSON.parse(saved) : []
+    } catch {
+      return []
+    }
+  })
+  const [reminderDraft, setReminderDraft] = useState({
+    medicine: '',
+    strength: '',
+    doseText: '',
+    times: '08:00',
+    days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+    startDate: '',
+    endDate: '',
+    preAlertMinutes: '10',
+    refillThreshold: '',
+  })
   const [photo, setPhoto] = useState(null)
   const [photoInputKey, setPhotoInputKey] = useState(0)
-  const [activeTab, setActiveTab] = useState('overview')
+  const [activeTab, setActiveTab] = useState('today')
   const [cabinetFilter, setCabinetFilter] = useState('all')
   const [requestFilter, setRequestFilter] = useState('open')
   const [selectedRecipients, setSelectedRecipients] = useState({})
@@ -165,6 +192,30 @@ export default function MedicineShareLab() {
       .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load the local tracker.') })
     return () => { active = false }
   }, [localDemo])
+
+  useEffect(() => {
+    if (!localDemo) return
+    window.localStorage.setItem('medvaidyaready-reminder-schedules', JSON.stringify(reminderSchedules))
+  }, [localDemo, reminderSchedules])
+
+  useEffect(() => {
+    if (!localDemo) return
+    window.localStorage.setItem('medvaidyaready-dose-events', JSON.stringify(doseEvents))
+  }, [doseEvents, localDemo])
+
+  useEffect(() => {
+    function openRequestedSection() {
+      const hash = window.location.hash
+      if (hash.startsWith('#reminders/')) setActiveTab('reminders')
+      if (hash.startsWith('#cabinet/')) setActiveTab('cabinet')
+      if (hash.startsWith('#share/') || hash.startsWith('#handover/')) setActiveTab('requests')
+      if (hash.startsWith('#disposal/')) setActiveTab('help')
+      if (hash === '#today' || hash === '#/today') setActiveTab('today')
+    }
+    openRequestedSection()
+    window.addEventListener('hashchange', openRequestedSection)
+    return () => window.removeEventListener('hashchange', openRequestedSection)
+  }, [])
 
   const expiringItems = useMemo(() => (data?.items || []).filter((item) => {
     const days = item.assessment?.days_to_expiry
@@ -215,6 +266,57 @@ export default function MedicineShareLab() {
     if (item.assessment?.status === 'RX_RESTRICTED') return 'Review clinic-only request checks'
     if (item.assessment?.can_list) return 'Create a local mock listing'
     return 'Review quality checks and blockers'
+  }
+
+  function createReminder(event) {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    if (!reminderDraft.medicine.trim() || !reminderDraft.times.trim() || !reminderDraft.startDate) {
+      setError('Add the medicine name, at least one time, and a start date.')
+      return
+    }
+    const schedule = {
+      id: `REM-${Date.now()}`,
+      ...reminderDraft,
+      medicine: reminderDraft.medicine.trim(),
+      strength: reminderDraft.strength.trim(),
+      doseText: reminderDraft.doseText,
+      status: 'saved_local',
+      createdAt: new Date().toISOString(),
+    }
+    setReminderSchedules((current) => [schedule, ...current])
+    setReminderDraft({
+      medicine: '',
+      strength: '',
+      doseText: '',
+      times: '08:00',
+      days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+      startDate: '',
+      endDate: '',
+      preAlertMinutes: '10',
+      refillThreshold: '',
+    })
+    setNotice('Reminder schedule saved on this device. It is a synthetic local fixture; device alarms are not enabled.')
+  }
+
+  function logDose(schedule, action) {
+    const snoozedUntil = action === 'Snooze'
+      ? new Date(Date.now() + 10 * 60 * 1000).toISOString()
+      : null
+    setDoseEvents((current) => [{
+      id: `DOSE-${Date.now()}`,
+      scheduleId: schedule.id,
+      medicine: schedule.medicine,
+      action,
+      snoozedUntil,
+      createdAt: new Date().toISOString(),
+    }, ...current])
+    setNotice(action === 'Skip'
+      ? 'Dose marked Skip. Check with your doctor or pharmacist.'
+      : action === 'Taken'
+        ? 'Dose marked Taken.'
+        : 'Dose snoozed for 10 minutes in this local demo.')
   }
 
   async function saveConsent(purpose, granted) {
@@ -596,9 +698,9 @@ export default function MedicineShareLab() {
     </section>
   }
 
-  if (!data) return <section className="medicine-share-lab"><p role="status">Loading local medicine-share tracker…</p>{error && <p role="alert">{error}</p>}</section>
+  if (!data) return <section ref={onTrackerReady} className="medicine-share-lab" id="medicine-share-tracker"><p role="status">Loading local medicine-share tracker…</p>{error && <p role="alert">{error}</p>}</section>
 
-  return <section className="medicine-share-lab" aria-labelledby="medicine-share-title">
+  return <section ref={onTrackerReady} className="medicine-share-lab" id="medicine-share-tracker" aria-labelledby="medicine-share-title">
     <header className="medicine-share-header">
       <div>
         <p className="medicine-share-eyebrow">Private household tracker · local test only</p>
@@ -648,12 +750,13 @@ export default function MedicineShareLab() {
           tabs[nextIndex]?.focus()
         }}>
           {[
-            ['overview', 'Overview'],
+            ['today', 'Today'],
             ['cabinet', 'My cabinet'],
+            ['reminders', 'Reminders'],
             ['requests', 'Requests & handovers'],
             ['help', 'Disposal, help & privacy'],
           ].map(([id, label]) => <button key={id} type="button" role="tab" tabIndex={activeTab === id ? 0 : -1} id={`medicine-share-tab-${id}`} aria-controls={`medicine-share-panel-${id}`} aria-selected={activeTab === id} className={activeTab === id ? 'is-active' : ''} onClick={() => {
-            setActiveTab(activeTab === id ? 'overview' : id)
+            setActiveTab(activeTab === id ? 'today' : id)
             document.getElementById('medicine-share-title')?.scrollIntoView?.({
               block: 'start',
               behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
@@ -661,7 +764,7 @@ export default function MedicineShareLab() {
           }}>{label}</button>)}
         </nav>
 
-        {activeTab === 'overview' && <div className="medicine-share-content" role="tabpanel" id="medicine-share-panel-overview" aria-labelledby="medicine-share-tab-overview">
+        {activeTab === 'today' && <div className="medicine-share-content" role="tabpanel" id="medicine-share-panel-today" aria-labelledby="medicine-share-tab-today">
           <section className="medicine-share-overview">
             <div className="medicine-share-section-heading">
               <div><p className="medicine-share-eyebrow">Your next step</p><h3>Welcome back to your medicine cabinet</h3><p>Review expiry dates and quality checks. This local demo does not recommend taking, stopping, or changing medicines.</p></div>
@@ -717,59 +820,90 @@ export default function MedicineShareLab() {
             </div>}
           </aside>
           <form className="medicine-share-form" onSubmit={(event) => void createItem(event)}>
-            <label>Product name<input value={form.product_name} onChange={(event) => setForm((current) => ({ ...current, product_name: event.target.value }))} required /></label>
-            <label>Strength<input value={form.strength} onChange={(event) => setForm((current) => ({ ...current, strength: event.target.value }))} required /></label>
-            <label>Form<select value={form.form} onChange={(event) => setForm((current) => ({ ...current, form: event.target.value }))}><option>tablet</option><option>capsule</option><option>syrup</option><option>inhaler</option><option>patch</option><option>sharps</option></select></label>
-            <label>Pack size<input value={form.pack_size} onChange={(event) => setForm((current) => ({ ...current, pack_size: event.target.value }))} /></label>
-            <label>Pack count
-              <div className="medicine-share-quantity-control">
-                <button type="button" aria-label="Decrease pack count" disabled={Number(form.quantity) <= 1} onClick={() => setForm((current) => ({ ...current, quantity: String(Math.max(1, Number(current.quantity) - 1)) }))}>−</button>
-                <input type="number" min="1" max="100" value={form.quantity} onChange={(event) => setForm((current) => ({ ...current, quantity: event.target.value }))} required />
-                <button type="button" aria-label="Increase pack count" disabled={Number(form.quantity) >= 100} onClick={() => setForm((current) => ({ ...current, quantity: String(Math.min(100, Number(current.quantity) + 1)) }))}>+</button>
+            <section className="medicine-share-form-section" aria-labelledby="medicine-share-details-heading">
+              <div className="medicine-share-form-section-heading">
+                <span aria-hidden="true">01</span>
+                <div><h4 id="medicine-share-details-heading">Medicine and pack details</h4><p>Match the product and batch information printed on the pack.</p></div>
               </div>
-              <span className="medicine-share-field-help">Minimum 1 pack · maximum 100</span>
-            </label>
-            <label>Batch number<input value={form.batch_number} onChange={(event) => setForm((current) => ({ ...current, batch_number: event.target.value }))} required /></label>
-            <label>Manufacturer<input value={form.manufacturer} onChange={(event) => setForm((current) => ({ ...current, manufacturer: event.target.value }))} required /></label>
-            <label>Expiry date<input type="date" value={form.expiry_date} onChange={(event) => setForm((current) => ({ ...current, expiry_date: event.target.value }))} required />
-              <span className="medicine-share-field-help" aria-live="polite">{expiryMonthPreview(form.expiry_date) || 'Choose the month and year shown on the pack.'}</span>
-            </label>
-            <label>Pack condition<select value={form.pack_condition} onChange={(event) => setForm((current) => ({ ...current, pack_condition: event.target.value }))}><option value="sealed">Sealed original pack</option><option value="opened">Opened</option><option value="damaged">Damaged</option></select></label>
-            <fieldset className="medicine-share-choice-fieldset">
-              <legend>Storage condition</legend>
-              <div className="medicine-share-choice-group">
-                {[['ambient', 'Room'], ['cool', 'Cool'], ['cold_chain', 'Cold chain']].map(([value, label]) => <label key={value} className={form.storage_type === value ? 'is-selected' : ''}>
-                  <input type="radio" name="medicine-share-storage" value={value} checked={form.storage_type === value} onChange={() => setForm((current) => ({ ...current, storage_type: value }))} />
-                  <span>{label}</span>
-                </label>)}
+              <div className="medicine-share-form-fields">
+                <label>Product name<input value={form.product_name} onChange={(event) => setForm((current) => ({ ...current, product_name: event.target.value }))} required /></label>
+                <label>Strength<input value={form.strength} onChange={(event) => setForm((current) => ({ ...current, strength: event.target.value }))} required /></label>
+                <label>Form<select value={form.form} onChange={(event) => setForm((current) => ({ ...current, form: event.target.value }))}><option>tablet</option><option>capsule</option><option>syrup</option><option>inhaler</option><option>patch</option><option>sharps</option></select></label>
+                <label>Pack size<input value={form.pack_size} onChange={(event) => setForm((current) => ({ ...current, pack_size: event.target.value }))} /></label>
+                <label>Pack count
+                  <div className="medicine-share-quantity-control">
+                    <button type="button" aria-label="Decrease pack count" disabled={Number(form.quantity) <= 1} onClick={() => setForm((current) => ({ ...current, quantity: String(Math.max(1, Number(current.quantity) - 1)) }))}>−</button>
+                    <input type="number" min="1" max="100" value={form.quantity} onChange={(event) => setForm((current) => ({ ...current, quantity: event.target.value }))} required />
+                    <button type="button" aria-label="Increase pack count" disabled={Number(form.quantity) >= 100} onClick={() => setForm((current) => ({ ...current, quantity: String(Math.min(100, Number(current.quantity) + 1)) }))}>+</button>
+                  </div>
+                  <span className="medicine-share-field-help">Minimum 1 pack · maximum 100</span>
+                </label>
+                <label>Batch number<input value={form.batch_number} onChange={(event) => setForm((current) => ({ ...current, batch_number: event.target.value }))} required /></label>
+                <label>Manufacturer<input value={form.manufacturer} onChange={(event) => setForm((current) => ({ ...current, manufacturer: event.target.value }))} required /></label>
+                <label>Expiry date<input type="date" value={form.expiry_date} onChange={(event) => setForm((current) => ({ ...current, expiry_date: event.target.value }))} required />
+                  <span className="medicine-share-field-help" aria-live="polite">{expiryMonthPreview(form.expiry_date) || 'Choose the month and year shown on the pack.'}</span>
+                </label>
+                <label>Pack condition<select value={form.pack_condition} onChange={(event) => setForm((current) => ({ ...current, pack_condition: event.target.value }))}><option value="sealed">Sealed original pack</option><option value="opened">Opened</option><option value="damaged">Damaged</option></select></label>
               </div>
-            </fieldset>
-            <fieldset className="medicine-share-choice-fieldset medicine-share-category-fieldset">
-              <legend>Item category</legend>
-              <div className="medicine-share-choice-group">
-                {[
-                  ['tablet', '▦', 'Tablet'],
-                  ['syrup', '◒', 'Syrup or liquid'],
-                  ['injection', '↗', 'Injection'],
-                  ['inhaler', '◉', 'Inhaler'],
-                  ['patch', '▰', 'Patch'],
-                  ['sharps', '⌁', 'Sharps'],
-                ].map(([value, icon, label]) => <label key={value} className={form.item_type === value ? 'is-selected' : ''}>
-                  <input type="radio" name="medicine-share-item-type" value={value} checked={form.item_type === value} onChange={() => setForm((current) => ({ ...current, item_type: value }))} />
-                  <span aria-hidden="true">{icon}</span><span>{label}</span>
-                </label>)}
+            </section>
+
+            <section className="medicine-share-form-section" aria-labelledby="medicine-share-storage-heading">
+              <div className="medicine-share-form-section-heading">
+                <span aria-hidden="true">02</span>
+                <div><h4 id="medicine-share-storage-heading">Storage and item type</h4><p>Choose the closest match for how the pack is stored and presented.</p></div>
               </div>
-            </fieldset>
-            <label>Estimated waste value (optional, synthetic INR)<input type="number" min="0" max="100000" value={form.estimated_waste_value_inr} onChange={(event) => setForm((current) => ({ ...current, estimated_waste_value_inr: event.target.value }))} /></label>
-            <label>Household member<select value={form.household_member_id} onChange={(event) => setForm((current) => ({ ...current, household_member_id: event.target.value }))}>{data.household_members.map((member) => <option key={member.id} value={member.id}>{member.label}</option>)}</select></label>
-            <label className="medicine-share-checkbox"><input type="checkbox" checked={form.seal_intact} onChange={(event) => setForm((current) => ({ ...current, seal_intact: event.target.checked }))} /><span>Original seal is intact</span></label>
-            <label className="medicine-share-checkbox"><input type="checkbox" checked={form.prescription_required} onChange={(event) => setForm((current) => ({ ...current, prescription_required: event.target.checked }))} /><span>Prescription-only test case</span></label>
-            <label className="medicine-share-photo-input">Pack and expiry photo proof<input key={photoInputKey} type="file" accept="image/jpeg,image/png,image/webp" disabled={!data.photo_consent_enabled} onChange={(event) => setPhoto(event.target.files?.[0] || null)} required /></label>
-            <p className="medicine-share-form-note">Only synthetic product, batch, and manufacturer values containing “DEMO” are accepted. Photos stay in browser IndexedDB only after separate consent; revoke photo consent to remove local photos.</p>
-            {alreadyLogged.length > 0 && <p className="medicine-share-duplicate-notice"><strong>Before-you-buy check:</strong> matching synthetic packs are already logged: {alreadyLogged.map((item) => `${item.quantity} pack(s), expires ${item.expiry_date}`).join('; ')}. This is a duplicate warning only; no purchase suggestion is made.</p>}
-            <button type="submit" className="storefront-button" aria-describedby={!data.photo_consent_enabled || (Boolean(labelReadPreview) && !labelReadConfirmed) ? 'medicine-share-save-reason' : undefined} disabled={busy || !data.photo_consent_enabled || (Boolean(labelReadPreview) && !labelReadConfirmed)}>{busy ? 'Saving…' : 'Save synthetic item'}</button>
-            {!data.photo_consent_enabled && <small id="medicine-share-save-reason" className="medicine-share-action-reason">Enable synthetic photo consent above before saving; the photo stays in this browser.</small>}
-            {data.photo_consent_enabled && labelReadPreview && !labelReadConfirmed && <small id="medicine-share-save-reason" className="medicine-share-action-reason">Review and confirm the generated fields before saving.</small>}
+              <div className="medicine-share-form-fields medicine-share-form-fields-classification">
+                <fieldset className="medicine-share-choice-fieldset">
+                  <legend>Storage condition</legend>
+                  <div className="medicine-share-choice-group">
+                    {[[ 'ambient', 'Room'], ['cool', 'Cool'], ['cold_chain', 'Cold chain']].map(([value, label]) => <label key={value} className={form.storage_type === value ? 'is-selected' : ''}>
+                      <input type="radio" name="medicine-share-storage" value={value} checked={form.storage_type === value} onChange={() => setForm((current) => ({ ...current, storage_type: value }))} />
+                      <span>{label}</span>
+                    </label>)}
+                  </div>
+                </fieldset>
+                <fieldset className="medicine-share-choice-fieldset medicine-share-category-fieldset">
+                  <legend>Item category</legend>
+                  <div className="medicine-share-choice-group">
+                    {[
+                      ['tablet', '▦', 'Tablet'],
+                      ['syrup', '◒', 'Syrup or liquid'],
+                      ['injection', '↗', 'Injection'],
+                      ['inhaler', '◉', 'Inhaler'],
+                      ['patch', '▰', 'Patch'],
+                      ['sharps', '⌁', 'Sharps'],
+                    ].map(([value, icon, label]) => <label key={value} className={form.item_type === value ? 'is-selected' : ''}>
+                      <input type="radio" name="medicine-share-item-type" value={value} checked={form.item_type === value} onChange={() => setForm((current) => ({ ...current, item_type: value }))} />
+                      <span aria-hidden="true">{icon}</span><span>{label}</span>
+                    </label>)}
+                  </div>
+                </fieldset>
+              </div>
+            </section>
+
+            <section className="medicine-share-form-section" aria-labelledby="medicine-share-owner-heading">
+              <div className="medicine-share-form-section-heading">
+                <span aria-hidden="true">03</span>
+                <div><h4 id="medicine-share-owner-heading">Household and proof</h4><p>Keep this test record linked to the right household member and pack evidence.</p></div>
+              </div>
+              <div className="medicine-share-form-fields">
+                <label>Household member<select value={form.household_member_id} onChange={(event) => setForm((current) => ({ ...current, household_member_id: event.target.value }))}>{data.household_members.map((member) => <option key={member.id} value={member.id}>{member.label}</option>)}</select></label>
+                <label>Estimated waste value (optional, synthetic INR)<input type="number" min="0" max="100000" value={form.estimated_waste_value_inr} onChange={(event) => setForm((current) => ({ ...current, estimated_waste_value_inr: event.target.value }))} /></label>
+                <label className="medicine-share-checkbox"><input type="checkbox" checked={form.seal_intact} onChange={(event) => setForm((current) => ({ ...current, seal_intact: event.target.checked }))} /><span>Original seal is intact</span></label>
+                <label className="medicine-share-checkbox"><input type="checkbox" checked={form.prescription_required} onChange={(event) => setForm((current) => ({ ...current, prescription_required: event.target.checked }))} /><span>Prescription-only test case</span></label>
+                <label className="medicine-share-photo-input">Pack and expiry photo proof<input key={photoInputKey} type="file" accept="image/jpeg,image/png,image/webp" disabled={!data.photo_consent_enabled} onChange={(event) => setPhoto(event.target.files?.[0] || null)} required /></label>
+              </div>
+            </section>
+
+            <div className="medicine-share-form-actions">
+              <p className="medicine-share-form-note">Only synthetic product, batch, and manufacturer values containing “DEMO” are accepted. Photos stay in browser IndexedDB only after separate consent; revoke photo consent to remove local photos.</p>
+              {alreadyLogged.length > 0 && <p className="medicine-share-duplicate-notice"><strong>Before-you-buy check:</strong> matching synthetic packs are already logged: {alreadyLogged.map((item) => `${item.quantity} pack(s), expires ${item.expiry_date}`).join('; ')}. This is a duplicate warning only; no purchase suggestion is made.</p>}
+              <div className="medicine-share-form-submit">
+                <button type="submit" className="storefront-button" aria-describedby={!data.photo_consent_enabled || (Boolean(labelReadPreview) && !labelReadConfirmed) ? 'medicine-share-save-reason' : undefined} disabled={busy || !data.photo_consent_enabled || (Boolean(labelReadPreview) && !labelReadConfirmed)}>{busy ? 'Saving…' : 'Save synthetic item'}</button>
+                {!data.photo_consent_enabled && <small id="medicine-share-save-reason" className="medicine-share-action-reason">Enable synthetic photo consent above before saving; the photo stays in this browser.</small>}
+                {data.photo_consent_enabled && labelReadPreview && !labelReadConfirmed && <small id="medicine-share-save-reason" className="medicine-share-action-reason">Review and confirm the generated fields before saving.</small>}
+              </div>
+            </div>
           </form>
 
           {(data.digest.duplicate_groups.length > 0 || data.digest.expiring_item_ids.length > 0 || data.weekly_review_at) && <aside className="medicine-share-insights">
@@ -835,6 +969,46 @@ export default function MedicineShareLab() {
               {item.timeline?.length > 0 && <details className="medicine-share-timeline"><summary>Item timeline</summary><ol>{item.timeline.map((event, index) => <li key={`${event.event}-${index}`}>{event.event.replaceAll('_', ' ')} · {new Date(event.created_at).toLocaleString()}</li>)}</ol></details>}
             </article>)}
           </section>
+        </div>}
+
+        {activeTab === 'reminders' && <div className="medicine-share-content medicine-share-reminders" role="tabpanel" id="medicine-share-panel-reminders" aria-labelledby="medicine-share-tab-reminders">
+          <div className="medicine-share-section-heading">
+            <div><p className="medicine-share-eyebrow">Device schedules</p><h3>Medicine reminders</h3><p>Add only the schedule shown on the label or prescription. This demo does not create an Android or iPhone alarm.</p></div>
+          </div>
+          <p className="medicine-share-safety-note"><strong>Not medical advice.</strong> Missed doses: check with your doctor or pharmacist. This is not an emergency service and does not replace 112.</p>
+          <form className="medicine-share-form medicine-share-reminder-form" onSubmit={createReminder}>
+            <label>Medicine name<input value={reminderDraft.medicine} onChange={(event) => setReminderDraft((current) => ({ ...current, medicine: event.target.value }))} required /></label>
+            <label>Strength<input value={reminderDraft.strength} onChange={(event) => setReminderDraft((current) => ({ ...current, strength: event.target.value }))} placeholder="For example, 500 mg" /></label>
+            <label>Schedule text, exactly as entered<textarea value={reminderDraft.doseText} onChange={(event) => setReminderDraft((current) => ({ ...current, doseText: event.target.value }))} placeholder="Copy text from the label or prescription" required /></label>
+            <label>Times<input type="time" value={reminderDraft.times} onChange={(event) => setReminderDraft((current) => ({ ...current, times: event.target.value }))} required /><span className="medicine-share-field-help">Enter the local device time.</span></label>
+            <fieldset className="medicine-share-choice-fieldset medicine-share-days-fieldset">
+              <legend>Days</legend>
+              <div className="medicine-share-choice-group">
+                {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => <label key={day} className={reminderDraft.days.includes(day) ? 'is-selected' : ''}>
+                  <input type="checkbox" checked={reminderDraft.days.includes(day)} onChange={(event) => setReminderDraft((current) => ({ ...current, days: event.target.checked ? [...current.days, day] : current.days.filter((value) => value !== day) }))} />
+                  <span>{day.slice(0, 3)}</span>
+                </label>)}
+              </div>
+            </fieldset>
+            <label>Start date<input type="date" value={reminderDraft.startDate} onChange={(event) => setReminderDraft((current) => ({ ...current, startDate: event.target.value }))} required /></label>
+            <label>End date<input type="date" value={reminderDraft.endDate} min={reminderDraft.startDate || undefined} onChange={(event) => setReminderDraft((current) => ({ ...current, endDate: event.target.value }))} /></label>
+            <label>Pre-alert<select value={reminderDraft.preAlertMinutes} onChange={(event) => setReminderDraft((current) => ({ ...current, preAlertMinutes: event.target.value }))}><option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="15">15 minutes before</option></select></label>
+            <label>Refill threshold, optional<input type="number" min="1" value={reminderDraft.refillThreshold} onChange={(event) => setReminderDraft((current) => ({ ...current, refillThreshold: event.target.value }))} /></label>
+            <button type="submit" className="storefront-button" disabled={busy}>Save reminder schedule</button>
+          </form>
+          {!reminderSchedules.length
+            ? <p className="medicine-share-empty">No reminder schedules saved on this device.</p>
+            : reminderSchedules.map((schedule) => <article className="medicine-share-request-card medicine-share-reminder-card" key={schedule.id}>
+              <div><span className="medicine-share-eyebrow">{schedule.id}</span><h4>{schedule.medicine}{schedule.strength ? ` · ${schedule.strength}` : ''}</h4><p className="medicine-share-dose-text">Schedule: {schedule.doseText}</p></div>
+              <p>Time {schedule.times} · {schedule.preAlertMinutes}-minute pre-alert · {schedule.days.length} days</p>
+              <p>{schedule.startDate}{schedule.endDate ? ` to ${schedule.endDate}` : ' · No end date'}</p>
+              <div className="medicine-share-dose-actions">
+                <button type="button" className="storefront-button" onClick={() => logDose(schedule, 'Taken')}>Taken</button>
+                <button type="button" className="storefront-button secondary" onClick={() => logDose(schedule, 'Snooze')}>Snooze 10 minutes</button>
+                <button type="button" className="medicine-share-link-button" onClick={() => logDose(schedule, 'Skip')}>Skip</button>
+              </div>
+            </article>)}
+          {doseEvents.length > 0 && <details className="medicine-share-timeline"><summary>Recent dose actions</summary><ol>{doseEvents.slice(0, 20).map((dose) => <li key={dose.id}>{dose.action} · {dose.medicine} · {new Date(dose.createdAt).toLocaleString()}{dose.snoozedUntil ? ` · Snoozed until ${new Date(dose.snoozedUntil).toLocaleTimeString()}` : ''}</li>)}</ol></details>}
         </div>}
 
         {activeTab === 'requests' && <div className="medicine-share-content" role="tabpanel" id="medicine-share-panel-requests" aria-labelledby="medicine-share-tab-requests">

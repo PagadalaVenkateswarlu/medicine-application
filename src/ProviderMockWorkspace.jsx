@@ -2,7 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { apiRequest } from './lib/api'
 import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
 import { localDemoProviderNames, localDemoReadinessChecks } from './lib/localDemoData'
+import AIMockWorkbench from './AIMockWorkbench'
+import {
+  getMockMarketplaceScenarios,
+  mockMarketplaceProviders,
+  runMockMarketplaceAcceptanceSuite,
+} from './lib/mockMarketplaceSafety'
 import { formatLocalizedDateTime, useLocalization } from './lib/localization'
+import MarketplacePrototype from './MarketplacePrototype'
 import MedicineShareOperations from './MedicineShareOperations'
 import './ProviderMockWorkspace.css'
 
@@ -72,7 +79,10 @@ const customerTabs = [
   ['payment_request', 'Payments'],
   ['delivery_tracking', 'Delivery'],
   ['mobile_apps', 'Mobile app'],
+  ['marketplace_demo', 'Full marketplace demo'],
+  ['marketplace_safety', 'Marketplace safety tests'],
   ['ai_expansion', 'AI safety'],
+  ['ai_workbench', 'AI module lab'],
 ]
 
 const storeTabs = [
@@ -86,7 +96,10 @@ const storeTabs = [
   ['readiness_lab', 'Readiness lab'],
   ['medicine_share', 'Medicine share'],
   ['mobile_apps', 'Mobile app'],
+  ['marketplace_demo', 'Full marketplace demo'],
+  ['marketplace_safety', 'Marketplace safety tests'],
   ['ai_expansion', 'AI safety'],
+  ['ai_workbench', 'AI module lab'],
 ]
 
 const consentPurpose = {
@@ -123,6 +136,56 @@ function nextStatus(item) {
   return sequence[Math.min(current + 1, sequence.length - 1)] || item.status
 }
 
+function MockMarketplaceSafetyLab() {
+  const [results, setResults] = useState(null)
+  const scenarios = getMockMarketplaceScenarios()
+
+  function runTests() {
+    setResults(runMockMarketplaceAcceptanceSuite())
+  }
+
+  return <section className="provider-marketplace-lab" aria-labelledby="provider-marketplace-lab-title">
+    <header>
+      <div>
+        <p className="storefront-eyebrow">P1 ACCEPTANCE TEST FIXTURES</p>
+        <h3 id="provider-marketplace-lab-title">Marketplace and safety scenarios</h3>
+        <p>Run synthetic request checks and see the expected block or pharmacist-review route. These fixtures do not inspect a real cart, prescription, medicine, or patient.</p>
+      </div>
+      <span className="provider-mock-badge">MOCK DATA ONLY</span>
+    </header>
+    <div className="provider-marketplace-warning" role="note">
+      <strong>Not clinical software · not connected to checkout</strong>
+      <p>Passing a test proves only that this local fixture returned its expected result. It does not verify a prescription, identify an interaction, approve a medicine, collect payment, or authorize dispensing. Never enter real health, identity, payment, or licence data.</p>
+    </div>
+    <div className="provider-marketplace-providers" aria-label="Mock provider adapters">
+      {mockMarketplaceProviders.map(([service, provider]) => <article key={service}>
+        <span>{service}</span>
+        <strong>{provider}</strong>
+        <small>Fixture only · no external connection</small>
+      </article>)}
+    </div>
+    <div className="provider-marketplace-cases">
+      <h4>Acceptance cases</h4>
+      <ol>{scenarios.map((scenario) => {
+        const result = results?.find((item) => item.scenarioId === scenario.id)
+        return <li key={scenario.id}>
+          <div>
+            <strong>{scenario.label}</strong>
+            <small>Expected: {scenario.expected.replaceAll('_', ' ')}</small>
+          </div>
+          <span className={result ? (result.passed ? 'is-passed' : 'is-failed') : ''}>
+            {result ? `${result.passed ? 'PASS' : 'FAIL'} · ${result.decision.replaceAll('_', ' ')}` : 'Not run'}
+          </span>
+        </li>
+      })}</ol>
+    </div>
+    <button type="button" className="storefront-button" onClick={runTests}>Run synthetic acceptance tests</button>
+    {results && <p className="provider-mock-result" role="status">
+      {results.filter((result) => result.passed).length} of {results.length} synthetic cases returned their expected result. UI fixture only; backend checkout behavior is not tested.
+    </p>}
+  </section>
+}
+
 export default function ProviderMockWorkspace({ audience, signedIn = true, onNavigate }) {
   const { language, t } = useLocalization()
   const [activeTab, setActiveTab] = useState(audience === 'store' ? 'pharmacy_os' : 'teleconsultation')
@@ -140,7 +203,8 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
 
   const isStore = audience === 'store'
   const localDemo = isLocalDemoBuild() && isLocalDemoMode()
-  const tabs = isStore ? storeTabs : customerTabs
+  const tabs = useMemo(() => (isStore ? storeTabs : customerTabs).filter(([id]) =>
+    localDemo || !['marketplace_demo', 'marketplace_safety', 'ai_workbench'].includes(id)), [isStore, localDemo])
   const workflow = workflows[activeTab]
   const visibleRecords = useMemo(() => records.filter((record) => record.kind === activeTab), [records, activeTab])
   const consentKey = consentPurpose[activeTab]
@@ -340,6 +404,18 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
       {!isStore && !signedIn && <div className="provider-mock-info"><strong>{t('Sign in to test these mock workflows')}</strong><p>{t('Use the mock customer account. Keep all test entries synthetic.')}</p><a className="storefront-button secondary" href="#customer-account">{t('Customer sign in')}</a></div>}
 
       {activeTab === 'medicine_share' && <MedicineShareOperations />}
+
+      {activeTab === 'marketplace_demo' && (localDemo
+        ? <MarketplacePrototype />
+        : <div className="provider-mock-info"><strong>Local demo mode required</strong><p>The full marketplace prototype uses synthetic local data and is available only in the local demo build.</p></div>)}
+
+      {activeTab === 'marketplace_safety' && (localDemo
+        ? <MockMarketplaceSafetyLab />
+        : <div className="provider-mock-info"><strong>Local demo mode required</strong><p>Synthetic marketplace acceptance fixtures are available only in the local demo build.</p></div>)}
+
+      {activeTab === 'ai_workbench' && (localDemo
+        ? <AIMockWorkbench />
+        : <div className="provider-mock-info"><strong>Local demo mode required</strong><p>The AI module lab is isolated to the local synthetic demo and makes no provider calls.</p></div>)}
 
       {activeTab === 'pharmacy_os' && <div className="provider-os-grid">
         <article><span>{t('CORE WORKSPACE')}</span><h3>{t('Inventory & sales')}</h3><p>{t('Existing pharmacy records remain separate. Use the current workspace for stock, sales, purchases, bills, staff, and reports.')}</p><button type="button" className="storefront-button secondary" onClick={() => onNavigate?.('Inventory')}>{t('Open inventory')}</button><button type="button" className="storefront-button secondary" onClick={() => onNavigate?.('Sales')}>{t('Open sales')}</button></article>

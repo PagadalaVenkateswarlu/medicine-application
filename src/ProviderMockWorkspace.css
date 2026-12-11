@@ -376,6 +376,111 @@
   min-height: 40px;
 }
 
+.provider-marketplace-lab {
+  display: grid;
+  gap: 16px;
+}
+
+.provider-marketplace-lab > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.provider-marketplace-lab h3,
+.provider-marketplace-lab h4 {
+  margin: 0;
+}
+
+.provider-marketplace-lab header p:last-child {
+  max-width: 760px;
+  margin: 6px 0 0;
+  color: var(--muted, #66736d);
+  line-height: 1.5;
+}
+
+.provider-marketplace-warning {
+  padding: 14px 16px;
+  border: 2px solid #b3261e;
+  border-radius: 12px;
+  background: #fff3f0;
+  color: #76241f;
+}
+
+.provider-marketplace-warning p {
+  margin: 5px 0 0;
+  line-height: 1.5;
+}
+
+.provider-marketplace-providers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+}
+
+.provider-marketplace-providers article {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--line, #e5e9e5);
+  border-radius: 12px;
+  background: var(--paper, #fff);
+}
+
+.provider-marketplace-providers article span,
+.provider-marketplace-providers article small {
+  color: var(--muted, #66736d);
+  font-size: 0.8rem;
+}
+
+.provider-marketplace-cases {
+  display: grid;
+  gap: 8px;
+}
+
+.provider-marketplace-cases ol {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.provider-marketplace-cases li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line, #e5e9e5);
+  border-radius: 10px;
+  background: var(--paper, #fff);
+}
+
+.provider-marketplace-cases li > div {
+  display: grid;
+  gap: 4px;
+}
+
+.provider-marketplace-cases li small {
+  color: var(--muted, #66736d);
+}
+
+.provider-marketplace-cases li > span {
+  flex: 0 0 auto;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.provider-marketplace-cases li > span.is-passed {
+  color: #126148;
+}
+
+.provider-marketplace-cases li > span.is-failed {
+  color: #b3261e;
+}
+
 :is(.dark-theme, .storefront-page.storefront-theme-dark) .provider-mock-workspace {
   border-color: #3b5147;
   background: #14211b;

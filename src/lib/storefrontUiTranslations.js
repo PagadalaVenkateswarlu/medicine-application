@@ -17,7 +17,7 @@ Choose a safe demo route to browse listings or contact a pharmacy. No order, upl
 Collection example · mock only
 DEMO CATALOG
 DEMO ORDER OPTIONS
-Demo only. WhatsApp, prescription upload, phone ordering, checkout, and payment integrations are not connected.
+Demo only. External WhatsApp chat and notifications, prescription upload, phone ordering, checkout, and payment integrations are not connected in this demo.
 Do not upload prescriptions to the demo preview.
 Explore pharmacy listings with clear boundaries. Demo sample items are not orderable, and external contact paths are not configured.
 Location is optional
@@ -54,7 +54,15 @@ Contact details must be confirmed on the selected pharmacy listing; demo call li
 Browse local listings, choose a pharmacy, and use the in-app chat to ask about availability.
 Search synthetic demo listings or, when available, participating pharmacy listings in your area.
 VISA
-WhatsApp is not configured; no external message will be sent.
+WhatsApp opens this pharmacy in a separate app. Review the draft and press send yourself; your order or medicine details are not attached.
+This pharmacy has not published a WhatsApp-capable phone number. Use the in-app chat instead.
+Choose a store to open its published phone number in WhatsApp, or use in-app chat.
+Chat with {store} on WhatsApp
+Use the WhatsApp support button to contact a selected pharmacy with a public phone number.
+Pharmacy support
+WhatsApp order updates
+Get generic order status alerts at your verified sign-in phone by WhatsApp. No medicine or prescription details are included. You can turn this off anytime.
+WhatsApp notifications are unavailable in the local demo.
 {count} items in your demo list. No booking or payment was created.
 1 item in your demo list. No booking or payment was created.
 {count} sample options

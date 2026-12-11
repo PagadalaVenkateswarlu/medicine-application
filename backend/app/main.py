@@ -25,6 +25,7 @@ from urllib.parse import quote, urlsplit
 from uuid import uuid4
 
 import firebase_admin.auth as firebase_admin_auth
+from firebase_admin.exceptions import FirebaseError
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -34,6 +35,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import AuthenticatedUser, get_current_user, get_customer_activation_user, get_identity_platform_app, get_optional_verified_user, get_verified_user, require_customer, require_owner, require_platform_admin
 from app.database import get_customer_db, get_db, get_platform_admin_db, get_tenant_db
+from app.whatsapp import send_order_update as _send_whatsapp_order_update
 from app.AI.Agentic.insights_agent import build_insights
 from app.claude_ai import (
     ClaudeGatewayError,
@@ -910,6 +912,7 @@ class CustomerConsentInput(BaseModel):
         "subscriptions",
         "delivery_tracking",
         "compliance_workflows",
+        "whatsapp_order_updates",
     ]
     granted: bool
     notice_version: str = Field(min_length=1, max_length=40)
@@ -2674,6 +2677,47 @@ def _send_order_notification(email: str | None) -> str:
         return "failed"
 
 
+def _send_customer_whatsapp_order_update(
+    db: Session,
+    customer_uid: str,
+    verified_phone: str | None = None,
+) -> str:
+    db.execute(
+        text("select set_config('app.user_id', :user_id, true)"),
+        {"user_id": customer_uid},
+    )
+    consent = db.get(CustomerConsent, (customer_uid, "whatsapp_order_updates"))
+    if (
+        consent is None
+        or not getattr(consent, "consented", False)
+        or getattr(consent, "revoked_at", None) is not None
+    ):
+        db.rollback()
+        return "not_opted_in"
+
+    if (
+        os.environ.get("WHATSAPP_NOTIFICATION_MODE", "local").strip().lower() != "api"
+        or os.environ.get("APP_ENV", "development").strip().lower()
+        not in {"staging", "production"}
+    ):
+        db.rollback()
+        return _send_whatsapp_order_update(None)
+
+    phone_number = verified_phone
+    if not phone_number:
+        try:
+            identity = firebase_admin_auth.get_user(
+                customer_uid, app=get_identity_platform_app()
+            )
+            phone_number = identity.phone_number
+        except (FirebaseError, RuntimeError):
+            db.rollback()
+            logger.exception("Could not resolve verified WhatsApp recipient.")
+            return "failed"
+    db.rollback()
+    return _send_whatsapp_order_update(phone_number)
+
+
 @app.post("/api/public/orders", status_code=status.HTTP_201_CREATED)
 def create_public_order(
     body: PublicOrderInput,
@@ -2819,11 +2863,16 @@ def create_public_order(
             owner_id=store.id,
             subject_uid=prescription_scan.customer_uid,
         )
+    order_response = _jsonable_order(order)
     db.commit()
     notification_status = _send_order_notification(store.notification_email or store.contact_email)
+    whatsapp_notification_status = _send_customer_whatsapp_order_update(
+        db, order.customer_uid, getattr(user, "phone_number", None)
+    )
     return {
-        "order": _jsonable_order(order),
+        "order": order_response,
         "notification_status": notification_status,
+        "whatsapp_notification_status": whatsapp_notification_status,
         "message": "Request submitted. The pharmacist must review availability and any prescription before confirming. No payment or delivery is scheduled yet.",
     }
 
@@ -2870,11 +2919,16 @@ def create_sourcing_request(
         {"user_id": store.id},
     )
     _audit(db, store.id, user.actor_uid or user.uid, "online_order.sourcing_requested", "online_orders", 1)
+    order_response = _jsonable_order(order)
     db.commit()
     notification_status = _send_order_notification(store.notification_email or store.contact_email)
+    whatsapp_notification_status = _send_customer_whatsapp_order_update(
+        db, order.customer_uid, getattr(user, "phone_number", None)
+    )
     return {
-        "order": _jsonable_order(order),
+        "order": order_response,
         "notification_status": notification_status,
+        "whatsapp_notification_status": whatsapp_notification_status,
         "message": "Sourcing request sent to the pharmacy. A pharmacist must confirm availability, suitability, delivery, and final price before issuing a bill.",
     }
 
@@ -2987,8 +3041,12 @@ def update_store_order(
     order.status = body.status
     order.updated_at = datetime.now(timezone.utc)
     _audit(db, user.uid, user.actor_uid or user.uid, f"online_order.{body.status}", "online_orders", 1)
+    order_response = _jsonable_order(order)
     db.commit()
-    return _jsonable_order(order)
+    order_response["whatsapp_notification_status"] = (
+        _send_customer_whatsapp_order_update(db, order.customer_uid)
+    )
+    return order_response
 
 
 @app.get("/api/customer/chat")

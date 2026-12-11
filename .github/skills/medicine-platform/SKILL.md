@@ -148,6 +148,10 @@ For each request:
    choice affects architecture or safety (such as React Native vs. PWA, payment
    provider, delivery partner, verification model, or retention policy), ask
    the user before committing to it.
+   For multi-point requests, keep an ordered checklist in working context,
+   following the user's sequence. Implement and verify one point at a time
+   before moving to the next, then check every item again before calling the
+   request complete. Clearly report any item that is blocked or unresolved.
 3. Make the smallest end-to-end change. Follow existing API, auth, validation,
    migration, and UI conventions. Treat client validation as UX only; enforce
    authorization and business rules in the API/database.
@@ -155,8 +159,10 @@ For each request:
    cross-store isolation, invalid state transitions, and failure paths where
    relevant. Surface errors; do not return success-shaped defaults.
 5. Run the smallest relevant backend tests, frontend lint/build, migration
-   checks, or deployment validation. Report exactly what ran and what could not
-   be verified.
+   checks, or deployment validation. For UI changes, also inspect the live
+   rendered page at the relevant viewport/theme; a successful build alone does
+   not verify that the change is visible. Report exactly what ran and what
+   could not be verified.
 6. Update directly related documentation, especially `README.md` and
    `deploy/STAGING.md` when deployment/security gates change. State whether a
    feature is implemented, a scaffold, or still requires a provider, external

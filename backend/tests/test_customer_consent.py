@@ -1,7 +1,7 @@
 import os
 import unittest
 from datetime import datetime, timezone
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 os.environ.setdefault(
     "DATABASE_URL", "postgresql+psycopg://test:test@localhost:5432/medicine"
@@ -9,7 +9,11 @@ os.environ.setdefault(
 os.environ.setdefault("APP_ENV", "test")
 
 from app.auth import AuthenticatedUser
-from app.main import CustomerConsentInput, update_customer_consent
+from app.main import (
+    CustomerConsentInput,
+    _send_customer_whatsapp_order_update,
+    update_customer_consent,
+)
 from app.models import CustomerAuditEvent, CustomerConsent
 from pydantic import ValidationError
 
@@ -74,6 +78,37 @@ class CustomerConsentTests(unittest.TestCase):
                 granted="yes",
                 notice_version="v1",
             )
+
+    def test_whatsapp_order_updates_require_explicit_consent(self):
+        consent = Mock(consented=True, revoked_at=None)
+        db = Mock()
+        db.get.return_value = consent
+        user = AuthenticatedUser(
+            uid="customer-1",
+            email="customer@example.test",
+            name=None,
+            actor_uid="customer-1",
+            role="customer",
+        )
+
+        with patch.dict(
+            os.environ,
+            {"WHATSAPP_NOTIFICATION_MODE": "api", "APP_ENV": "staging"},
+        ), patch("app.main._send_whatsapp_order_update", return_value="accepted") as send:
+            result = _send_customer_whatsapp_order_update(
+                db, user.uid, "+919876543210"
+            )
+
+        self.assertEqual(result, "accepted")
+        send.assert_called_once_with("+919876543210")
+        db.rollback.assert_called_once()
+
+        db.reset_mock()
+        db.get.return_value = None
+        with patch("app.main._send_whatsapp_order_update") as send:
+            result = _send_customer_whatsapp_order_update(db, user.uid)
+        self.assertEqual(result, "not_opted_in")
+        send.assert_not_called()
 
     def test_audit_record_does_not_store_customer_content(self):
         event = CustomerAuditEvent(
