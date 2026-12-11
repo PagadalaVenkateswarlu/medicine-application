@@ -2572,7 +2572,7 @@ export function CustomerStorefront() {
     <footer className="storefront-footer">{t('Pharmacy listings and prices are provided by participating stores. Confirm current availability directly with the pharmacy.')}</footer>
   </main>
 
-  const customerQuickActions = <nav className="storefront-quick-chips" aria-label={t('Quick actions')}>
+  const customerQuickActions = <nav className="storefront-quick-chips storefront-customer-quick-actions" aria-label={t('Quick actions')}>
     <button type="button" onClick={() => navigateStorefrontPage('requests')}><StorefrontActionIcon name="requests" /><span><strong>{t('My requests')}</strong><small>{account ? t('Follow updates from pharmacies') : t('Sign in to view your request history')}</small></span></button>
     <button type="button" onClick={() => navigateStorefrontPage('account')}><StorefrontActionIcon name="account" /><span><strong>{t('My account')}</strong><small>{account ? t('View your profile and recent requests') : t('Sign in to view your account')}</small></span></button>
     <button type="button" onClick={() => navigateStorefrontPage('care')}><StorefrontActionIcon name="care" /><span><strong>{t('Health Hub')}</strong><small>{t('Keep your reports and care tools together')}</small></span></button>
@@ -2638,7 +2638,6 @@ export function CustomerStorefront() {
         </div>}
         </div>
     {activeStorefrontPage !== 'home' && <form className="storefront-header-search-bar" role="search" onSubmit={search}>
-      <label className="storefront-header-search-label" htmlFor="storefront-global-medicine-search">{t('Search medicines')}</label>
       <div className="storefront-header-search-row">
         <div className="storefront-header-search-input-wrap">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>

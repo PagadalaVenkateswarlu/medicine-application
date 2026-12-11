@@ -12021,12 +12021,6 @@
   box-shadow: 0 8px 22px rgb(26 56 40 / 5%);
 }
 
-.storefront-header-search-label {
-  color: #455e4d;
-  font-size: 12px;
-  font-weight: 750;
-}
-
 .storefront-header-search-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -12538,7 +12532,6 @@
   color: #f0d48e;
 }
 
-.storefront-theme-dark .storefront-header-search-label,
 .storefront-theme-dark .storefront-ai-search-consent,
 .storefront-theme-dark .storefront-directory-empty h2,
 .storefront-theme-dark .storefront-store-insights h2,

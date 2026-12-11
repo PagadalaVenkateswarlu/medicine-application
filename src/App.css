@@ -42,6 +42,8 @@ strong, b { font-weight: 700; }
 .nav-item:hover { color: #286550; background: #f6f9f6; }
 .nav-item.active { color: #286550; background: #eef5f0; font-weight: 700; }
 .nav-item.active svg { color: #397c64; }
+.nav-item { position: relative; }
+.nav-item.active::before { content: ''; position: absolute; inset: 8px auto 8px 0; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent, #397454); }
 .nav-count { margin-left: auto; height: 19px; min-width: 20px; padding: 0 6px; border-radius: 6px; display: grid; place-items: center; background: #fbefeb; color: #be725d; font-size: 10px; font-weight: 700; }
 .nav-count-green { background: #e8f3ec; color: #52836a; }
 .sidebar-bottom { margin-top: 16px; }
