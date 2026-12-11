@@ -11,6 +11,9 @@ patches:
       - op: replace
         path: /data/APP_ENV
         value: staging
+      - op: replace
+        path: /data/FEATURE_ADVANCED_SECURITY
+        value: "true"
       - op: add
         path: /data/FEATURE_PRESCRIPTION_SCAN
         value: "true"

@@ -163,6 +163,27 @@ data:
             [],
         )
 
+    def test_advanced_security_limiter_is_staging_only(self):
+        repository_root = Path(__file__).resolve().parents[2]
+        production_config = (
+            repository_root / "deploy/k8s/10-config.yaml"
+        ).read_text(encoding="utf-8")
+        staging_overlay = (
+            repository_root / "deploy/k8s/staging/kustomization.yaml"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn('FEATURE_ADVANCED_SECURITY: "false"', production_config)
+        self.assertRegex(
+            staging_overlay,
+            r'(?m)^        path: /data/APP_ENV\n'
+            r'        value: staging$',
+        )
+        self.assertRegex(
+            staging_overlay,
+            r'(?m)^        path: /data/FEATURE_ADVANCED_SECURITY\n'
+            r'        value: "true"$',
+        )
+
     def test_rejects_non_india_vertex_ai_location(self):
         config_path = self.root / "deploy/k8s/10-config.yaml"
         config_path.write_text(

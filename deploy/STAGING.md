@@ -18,8 +18,11 @@ member, and platform-admin identity; allowlist only their Identity Platform
 UIDs. Keep real people out of the allowlist.
 
 The staging overlay in `deploy/k8s/staging` enables the synthetic prescription
-and clinic-verification simulations, sets notifications to local-only, and
-keeps retention approval off. Replace the overlay's
+and clinic-verification simulations and the optional advanced-security
+controls, sets notifications to local-only, and keeps retention approval off.
+The mutation limiter allows 60 mutating `/api/` or `/mcp/` requests per minute
+per bearer-token fingerprint or client IP in each API process. It is not
+shared across replicas and does not replace Cloud Armor. Replace the overlay's
 `__REQUIRED_SYNTHETIC_TEST_USER_IDS__` value with comma-separated test UIDs
 before rendering it; also resolve all deployment placeholders. Review the
 rendered manifests and verify the image, project, database, namespace, secret
@@ -148,8 +151,18 @@ Before applying the API Deployment:
 - Verify retention stays suspended and exits before database access while
   `RETENTION_POLICY_APPROVED` is false. Do not enable it until counsel-approved
   retention periods, exceptions, and deletion/restore procedures are reviewed.
-- Restore a backup into a separate test instance and validate restore,
-  monitoring, incident-response, and rollback procedures.
+- Configure Cloud Monitoring uptime checks and alerts for the frontend and
+  API, and monitor API errors/latency, pod readiness/restarts, and Cloud SQL
+  availability/storage/connections. Send a test alert and verify the
+  notification route reaches the on-call owner. Measure the checklist's
+  availability and page-performance targets; do not claim they are met until
+  the measurements support them.
+- Confirm Cloud SQL automated backups and point-in-time recovery are configured
+  for the isolated staging instance. Restore a backup into a separate test
+  instance, verify the restored schema and synthetic workflows, and record the
+  measured recovery point and recovery time. Validate incident-response and
+  rollback procedures; a configured backup is not evidence of a successful
+  restore.
 
 After all checks pass and the schema migration/runtime grants are verified,
 apply the API Deployment and wait for it to become ready before applying the
@@ -171,5 +184,5 @@ rejects enabled development-auth and local-demo settings, then performs local/un
 checks and pushes image tags, but
 does not provision cloud infrastructure or prove live Identity Platform, database,
 Workload Identity, network, restore, legal, or security behavior. Configure
-Cloud Armor/rate limits and complete qualified Indian privacy, pharmacy, and
-accounting review before any real-data launch.
+Cloud Armor and a shared production rate-limit control, and complete qualified
+Indian privacy, pharmacy, and accounting review before any real-data launch.
