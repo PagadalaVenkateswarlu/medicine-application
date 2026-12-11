@@ -142,6 +142,44 @@ from app.medicine_safety import (
     normalize_expiry_date,
     safety_policy_from_environment,
 )
+from app.p1_safety import (
+    evaluate_batch,
+    evaluate_dispatch,
+    evaluate_mrp,
+    evaluate_prescription,
+    evaluate_remaining_quantity,
+    evaluate_schedule,
+    evaluate_store_license,
+)
+from app.p1_governance import (
+    breach_timer_decision,
+    erasure_plan,
+    grievance_timer_decision,
+    guardian_consent_decision,
+    latest_purpose_consent,
+    otp_abuse_decision,
+    payment_credential_check,
+    registered_notification_template_decision,
+    step_up_decision,
+    verify_audit_chain,
+)
+from app.p2_safety import (
+    adherence_reminder_decision,
+    caregiver_alert_decision,
+    chronic_refill_decision,
+    cold_chain_decision,
+    consult_or_lab_consent_decision,
+    substitution_comparison_decision,
+    teleconsult_drug_list_decision,
+    urgent_order_decision,
+)
+from app.p3_governance import (
+    abha_consent_decision,
+    model_governance_decision,
+    partner_distribution_decision,
+    supply_planning_decision,
+    trust_signal_decision,
+)
 from app.security import MutationRateLimitMiddleware
 from app.rag_support import retrieve_support_documents
 from app.vertex_ai import (
@@ -807,6 +845,64 @@ class ClinicVerificationReviewInput(BaseModel):
         return self
 
 
+class P1SafetyEvaluationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rule: Literal[
+        "schedule",
+        "prescription",
+        "remaining_quantity",
+        "mrp",
+        "dispatch",
+        "store_license",
+        "batch",
+    ]
+    payload: dict[str, Any] = Field(default_factory=dict, max_length=100)
+
+
+class P1GovernanceEvaluationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rule: Literal[
+        "latest_consent",
+        "guardian_consent",
+        "step_up",
+        "otp_abuse",
+        "audit_chain",
+        "erasure",
+        "grievance",
+        "breach",
+        "notification_template",
+        "payment_credentials",
+    ]
+    payload: dict[str, Any] = Field(default_factory=dict, max_length=100)
+
+
+class P2SafetyEvaluationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rule: Literal[
+        "substitution",
+        "consult_lab_consent",
+        "teleconsult_drug_list",
+        "chronic_refill",
+        "caregiver_alert",
+        "urgent_order",
+        "cold_chain",
+        "adherence_reminder",
+    ]
+    payload: dict[str, Any] = Field(default_factory=dict, max_length=100)
+
+
+class P3GovernanceEvaluationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rule: Literal[
+        "supply_planning",
+        "trust_signal",
+        "abha_consent",
+        "model_governance",
+        "partner_distribution",
+    ]
+    payload: dict[str, Any] = Field(default_factory=dict, max_length=100)
+
+
 class EmergencyCardInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     fields: dict[str, str] = Field(max_length=20)
@@ -1296,6 +1392,226 @@ def get_feature_flags() -> dict[str, Any]:
         "features": feature_flags(),
         "synthetic_test_mode": synthetic_test_environment(),
     }
+
+
+@app.post("/api/synthetic/p1/evaluate")
+def evaluate_p1_synthetic_rule(
+    body: P1SafetyEvaluationInput,
+    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+) -> dict[str, Any]:
+    require_feature("p1_safety_rules")
+    require_synthetic_test_identity(user)
+    payload = body.payload
+
+    try:
+        if body.rule == "schedule":
+            decision = evaluate_schedule(payload.get("schedule"), source_is_mock=True)
+        elif body.rule == "prescription":
+            expires_on = date.fromisoformat(payload["expires_on"]) if payload.get("expires_on") else None
+            decision = evaluate_prescription(
+                prescription_status=payload.get("prescription_status"),
+                expires_on=expires_on,
+                patient_uid=payload.get("patient_uid"),
+                order_patient_uid=payload.get("order_patient_uid"),
+                prescribed_quantity=payload.get("prescribed_quantity"),
+                dispensed_quantity=payload.get("dispensed_quantity", 0),
+                today=date.today(),
+            )
+        elif body.rule == "remaining_quantity":
+            decision = evaluate_remaining_quantity(
+                payload["prescribed_quantity"],
+                payload["previously_dispensed"],
+                payload["requested"],
+            )
+        elif body.rule == "mrp":
+            decision = evaluate_mrp(payload.get("price_paise"), payload.get("mrp_paise"))
+        elif body.rule == "dispatch":
+            decision = evaluate_dispatch(
+                pharmacist_check_status=payload.get("pharmacist_check_status"),
+                pharmacist_role=payload.get("pharmacist_role"),
+                pharmacist_store_uid=payload.get("pharmacist_store_uid"),
+                order_store_uid=payload.get("order_store_uid"),
+                registration_valid=payload.get("registration_valid"),
+            )
+        elif body.rule == "store_license":
+            valid_from = date.fromisoformat(payload["valid_from"]) if payload.get("valid_from") else None
+            valid_until = date.fromisoformat(payload["valid_until"]) if payload.get("valid_until") else None
+            decision = evaluate_store_license(
+                status=payload.get("status"),
+                license_number=payload.get("license_number"),
+                valid_from=valid_from,
+                valid_until=valid_until,
+                jurisdiction=payload.get("jurisdiction"),
+                dispatch_jurisdiction=payload.get("dispatch_jurisdiction"),
+                today=date.today(),
+            )
+        elif body.rule == "batch":
+            expiry = date.fromisoformat(payload["expiry"]) if payload.get("expiry") else None
+            decision = evaluate_batch(
+                expiry=expiry,
+                recalled=payload.get("recalled"),
+                on_hand=payload.get("on_hand"),
+                reserved=payload.get("reserved", 0),
+                requested=payload.get("requested", 0),
+                minimum_days_to_expiry=payload.get("minimum_days_to_expiry", 90),
+                today=date.today(),
+            )
+        else:
+            raise HTTPException(status_code=422, detail="Unsupported synthetic P1 rule.")
+    except (KeyError, ValueError, TypeError) as error:
+        raise HTTPException(status_code=422, detail="Invalid synthetic P1 rule payload.") from error
+
+    return {"rule": body.rule, **decision.as_dict()}
+
+
+@app.post("/api/synthetic/p1/governance/evaluate")
+def evaluate_p1_governance_rule(
+    body: P1GovernanceEvaluationInput,
+    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+) -> dict[str, Any]:
+    require_feature("p1_safety_rules")
+    require_synthetic_test_identity(user)
+    payload = body.payload
+
+    def parse_datetime(value: str | None) -> datetime | None:
+        if not value:
+            return None
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+    try:
+        if body.rule == "latest_consent":
+            decision = latest_purpose_consent(payload.get("events", []), payload["purpose"])
+        elif body.rule == "guardian_consent":
+            decision = guardian_consent_decision(
+                is_minor=payload.get("is_minor", False),
+                guardian_verified=payload.get("guardian_verified", False),
+                consent_granted=payload.get("consent_granted", False),
+            )
+        elif body.rule == "step_up":
+            decision = step_up_decision(
+                role=payload["role"],
+                action_sensitivity=payload["action_sensitivity"],
+                second_factor_present=payload.get("second_factor_present", False),
+                verified_at=parse_datetime(payload.get("verified_at")),
+                now=parse_datetime(payload.get("now")) or datetime.now(timezone.utc),
+            )
+        elif body.rule == "otp_abuse":
+            now = parse_datetime(payload.get("now"))
+            expires_at = parse_datetime(payload.get("expires_at"))
+            if now is None or expires_at is None:
+                raise ValueError("OTP timestamps are required.")
+            decision = otp_abuse_decision(
+                attempts=payload["attempts"],
+                resend_count=payload["resend_count"],
+                now=now,
+                expires_at=expires_at,
+                resend_locked_until=parse_datetime(payload.get("resend_locked_until")),
+            )
+        elif body.rule == "audit_chain":
+            decision = verify_audit_chain(payload.get("entries", []))
+        elif body.rule == "erasure":
+            removable = erasure_plan(payload.get("record_types", []))
+            return {
+                "rule": body.rule,
+                "outcome": "ALLOW",
+                "reason_codes": [],
+                "removable_record_types": list(removable),
+                "mock_only": True,
+            }
+        elif body.rule == "grievance":
+            now = parse_datetime(payload.get("now"))
+            due = parse_datetime(payload.get("resolution_due_at"))
+            if now is None or due is None:
+                raise ValueError("Grievance timestamps are required.")
+            decision = grievance_timer_decision(
+                now=now,
+                acknowledged_at=parse_datetime(payload.get("acknowledged_at")),
+                resolution_due_at=due,
+                status=payload.get("status", "open"),
+            )
+        elif body.rule == "breach":
+            now = parse_datetime(payload.get("now"))
+            discovered = parse_datetime(payload.get("discovered_at"))
+            due = parse_datetime(payload.get("notice_due_at"))
+            if now is None or discovered is None or due is None:
+                raise ValueError("Breach timestamps are required.")
+            decision = breach_timer_decision(
+                discovered_at=discovered,
+                now=now,
+                notice_due_at=due,
+                incident_status=payload.get("incident_status", "open"),
+            )
+        elif body.rule == "notification_template":
+            decision = registered_notification_template_decision(
+                payload.get("template_id"),
+                payload.get("registered_templates", []),
+            )
+        elif body.rule == "payment_credentials":
+            decision = payment_credential_check(payload)
+        else:
+            raise HTTPException(status_code=422, detail="Unsupported synthetic P1 governance rule.")
+    except (KeyError, ValueError, TypeError) as error:
+        raise HTTPException(status_code=422, detail="Invalid synthetic P1 governance payload.") from error
+
+    return {"rule": body.rule, **decision.as_dict()}
+
+
+@app.post("/api/synthetic/p2/evaluate")
+def evaluate_p2_synthetic_rule(
+    body: P2SafetyEvaluationInput,
+    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+) -> dict[str, Any]:
+    require_feature("p1_safety_rules")
+    require_synthetic_test_identity(user)
+    payload = body.payload
+    try:
+        if body.rule == "substitution":
+            decision = substitution_comparison_decision(**payload)
+        elif body.rule == "consult_lab_consent":
+            decision = consult_or_lab_consent_decision(**payload)
+        elif body.rule == "teleconsult_drug_list":
+            decision = teleconsult_drug_list_decision(**payload)
+        elif body.rule == "chronic_refill":
+            decision = chronic_refill_decision(**payload)
+        elif body.rule == "caregiver_alert":
+            decision = caregiver_alert_decision(**payload)
+        elif body.rule == "urgent_order":
+            decision = urgent_order_decision(**payload)
+        elif body.rule == "cold_chain":
+            decision = cold_chain_decision(**payload)
+        elif body.rule == "adherence_reminder":
+            decision = adherence_reminder_decision(**payload)
+        else:
+            raise HTTPException(status_code=422, detail="Unsupported synthetic P2 rule.")
+    except (KeyError, TypeError, ValueError) as error:
+        raise HTTPException(status_code=422, detail="Invalid synthetic P2 rule payload.") from error
+    return {"rule": body.rule, **decision.as_dict()}
+
+
+@app.post("/api/synthetic/p3/evaluate")
+def evaluate_p3_synthetic_rule(
+    body: P3GovernanceEvaluationInput,
+    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+) -> dict[str, Any]:
+    require_feature("p1_safety_rules")
+    require_synthetic_test_identity(user)
+    payload = body.payload
+    try:
+        if body.rule == "supply_planning":
+            decision = supply_planning_decision(**payload)
+        elif body.rule == "trust_signal":
+            decision = trust_signal_decision(**payload)
+        elif body.rule == "abha_consent":
+            decision = abha_consent_decision(**payload)
+        elif body.rule == "model_governance":
+            decision = model_governance_decision(**payload)
+        elif body.rule == "partner_distribution":
+            decision = partner_distribution_decision(**payload)
+        else:
+            raise HTTPException(status_code=422, detail="Unsupported synthetic P3 rule.")
+    except (KeyError, TypeError, ValueError) as error:
+        raise HTTPException(status_code=422, detail="Invalid synthetic P3 rule payload.") from error
+    return {"rule": body.rule, **decision.as_dict()}
 
 
 def _medicine_recall_response(recall: MedicineRecall) -> dict[str, Any]:

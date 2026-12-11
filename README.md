@@ -4,6 +4,23 @@ React/Vite frontend with Google Cloud Identity Platform and a FastAPI/PostgreSQL
 
 **This is deployment scaffolding, not authorization to store real customer or medicine-linked data.** There is no provisioned GCP project, verified production Identity Platform configuration, live PostgreSQL migration, restore test, independent security test, or legal review in this workspace. Prescription content and cabinet photos have field encryption when configured; customer contact, address, order, and chat data do not. Customer contact information linked to a medicine sale can reveal health information. Start with synthetic staging data only.
 
+**Synthetic P1 rules foundation:** `FEATURE_P1_SAFETY_RULES=true` enables an
+authenticated `POST /api/synthetic/p1/evaluate` test endpoint only in development
+or explicitly allowlisted staging. Its schedule, prescription, quantity, MRP,
+dispatch, licence, batch, and H1 helpers are deterministic fixtures and do not
+verify real medicines, people, pharmacies, prescribers, batches, or regulators.
+The companion `POST /api/synthetic/p1/governance/evaluate` endpoint exercises
+synthetic consent, guardian, step-up, OTP, audit-chain, erasure, grievance,
+breach, notification-template, and payment-credential cases. These helpers do
+not establish real compliance or audit tamper evidence.
+P2 and P3 synthetic modules additionally cover exact-field substitution,
+chronic-care, caregiver, cold-chain, urgent-review, supply, trust, ABHA,
+partner-distribution, and model-governance boundaries. These remain previews;
+they do not change real stock, consultations, records, dispensing, dispatch,
+payments, or provider state.
+The route and database order flows must not be described as dispensing clearance
+or legal/clinical approval.
+
 The India/Andhra Pradesh launch checklist is available at [`/compliance.html`](./public/compliance.html). It is informational, not legal advice or proof of licensing; each store and the platform operator must obtain qualified review and required approvals before launch.
 
 Production public pharmacy listings fail closed. Add a store ID to the backend-only `VERIFIED_PUBLIC_STORE_IDS` allowlist only after an operator has independently checked that pharmacy's current premise licence and responsible pharmacist credentials with the relevant authorities. The app does not perform that verification, and this allowlist is not a substitute for a documented reviewer, evidence, expiry/recheck, suspension, and complaint process. Local and synthetic staging listings do not use this production gate.

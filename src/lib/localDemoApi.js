@@ -2210,6 +2210,77 @@ async function responseFor(method, url, body, state, role) {
     state.invitations = state.invitations.filter((item) => item.accepted_by !== acceptedBy)
     return { deleted: true, mock_only: true }
   }
+  if (method === 'POST' && url.pathname === '/api/synthetic/p1/evaluate') {
+    const rule = body?.rule
+    const payload = body?.payload || {}
+    let outcome = 'ALLOW'
+    let reasonCodes = []
+    if (rule === 'schedule' && ['X', 'NDPS'].includes(String(payload.schedule || '').trim().toUpperCase())) {
+      outcome = 'BLOCK'
+      reasonCodes = ['prohibited_schedule']
+    } else if (rule === 'prescription' && payload.prescription_status !== 'reviewed') {
+      outcome = payload.prescription_status === 'submitted' ? 'REQUIRE' : 'BLOCK'
+      reasonCodes = payload.prescription_status === 'submitted' ? ['pharmacist_review'] : ['prescription_missing_or_invalid']
+    } else if (rule === 'remaining_quantity' && Number(payload.requested) > Number(payload.prescribed_quantity) - Number(payload.previously_dispensed || 0)) {
+      outcome = 'BLOCK'
+      reasonCodes = ['quantity_exceeds_remaining_rx']
+    } else if (rule === 'mrp' && Number(payload.price_paise) > Number(payload.mrp_paise)) {
+      outcome = 'BLOCK'
+      reasonCodes = ['price_exceeds_mrp']
+    }
+    return { rule, outcome, reason_codes: reasonCodes, mock_only: true }
+  }
+  if (method === 'POST' && url.pathname === '/api/synthetic/p1/governance/evaluate') {
+    const rule = body?.rule
+    const payload = body?.payload || {}
+    let outcome = 'ALLOW'
+    let reasonCodes = []
+    if (rule === 'latest_consent' && !payload.events?.some((event) => event.granted === true)) {
+      outcome = 'BLOCK'
+      reasonCodes = ['consent_missing_or_withdrawn']
+    } else if (rule === 'guardian_consent' && payload.is_minor && (!payload.guardian_verified || !payload.consent_granted)) {
+      outcome = 'BLOCK'
+      reasonCodes = ['guardian_authorization_missing']
+    } else if (rule === 'payment_credentials') {
+      outcome = ['card_number', 'cvv', 'upi_pin', 'otp', 'password', 'secret', 'private_key'].some((key) => Object.hasOwn(payload, key)) ? 'BLOCK' : 'ALLOW'
+      reasonCodes = outcome === 'BLOCK' ? ['payment_credentials_forbidden'] : []
+    }
+    return { rule, outcome, reason_codes: reasonCodes, mock_only: true }
+  }
+  if (method === 'POST' && url.pathname === '/api/synthetic/p2/evaluate') {
+    const rule = body?.rule
+    const payload = body?.payload || {}
+    let outcome = 'ALLOW'
+    let reasonCodes = []
+    if (rule === 'substitution' && (payload.candidate_strength !== payload.strength || payload.narrow_therapeutic_index)) {
+      outcome = payload.narrow_therapeutic_index ? 'BLOCK' : 'REQUIRE'
+      reasonCodes = [payload.narrow_therapeutic_index ? 'nti_requires_external_review' : 'exact_comparison_or_pharmacist_signoff']
+    } else if (rule === 'urgent_order' && !payload.pharmacist_available) {
+      outcome = 'REQUIRE'
+      reasonCodes = ['urgent_pharmacist_queue']
+    } else if (rule === 'cold_chain' && (!payload.temperature_evidence_present || payload.excursion_reported)) {
+      outcome = 'BLOCK'
+      reasonCodes = ['cold_chain_evidence_missing_or_excursion']
+    }
+    return { rule, outcome, reason_codes: reasonCodes, mock_only: true }
+  }
+  if (method === 'POST' && url.pathname === '/api/synthetic/p3/evaluate') {
+    const rule = body?.rule
+    const payload = body?.payload || {}
+    let outcome = 'ALLOW'
+    let reasonCodes = []
+    if (rule === 'abha_consent' && (!payload.purpose_consent || !payload.abha_sandbox)) {
+      outcome = 'BLOCK'
+      reasonCodes = ['abha_consent_or_sandbox_missing']
+    } else if (rule === 'partner_distribution' && (!payload.contract_approved || !payload.sandbox_only)) {
+      outcome = 'BLOCK'
+      reasonCodes = ['partner_contract_or_sandbox_missing']
+    } else if (rule === 'model_governance' && (!payload.kill_switch_enabled || !payload.human_override_present)) {
+      outcome = 'BLOCK'
+      reasonCodes = ['kill_switch_or_human_override_missing']
+    }
+    return { rule, outcome, reason_codes: reasonCodes, mock_only: true }
+  }
   throw new Error(`This endpoint is not implemented in the local mock demo: ${method} ${path}`)
 }
 

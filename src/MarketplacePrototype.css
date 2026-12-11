@@ -78,6 +78,17 @@
   color: var(--mp-ink);
 }
 
+.marketplace-prototype-replacement {
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px;
+  border: 1px solid #dfc36f;
+  border-radius: 12px;
+  background: #fff8df;
+  color: #765213;
+  font-size: 0.86rem;
+}
+
 .marketplace-prototype-links {
   display: flex;
   flex-wrap: wrap;

@@ -150,6 +150,11 @@ export default function AIMockWorkbench() {
       <span>This lab does not provide diagnosis, treatment, dose advice, medicine recommendations, prescription approval, dispensing, or verified clinical content. Clinical answers abstain because no licensed source corpus is connected.</span>
     </div>
 
+    <div className="ai-mock-replacement" role="note">
+      <strong>MOCK DATA · REPLACE BEFORE REAL USE</strong>
+      <span> Replace mock prompts, fixtures, sources, provider adapters, evaluation thresholds, and kill-switch configuration with approved licensed sources and independently evaluated production integrations.</span>
+    </div>
+
     <nav className="ai-mock-tabs" role="tablist" aria-label="AI workbench sections">
       {views.map(([id, label]) => <button
         key={id}

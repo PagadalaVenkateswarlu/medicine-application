@@ -401,6 +401,10 @@ export default function MarketplacePrototype() {
       <strong>Testing environment, not a real pharmacy service</strong>
       <span>Use no real patient, medicine, prescription, address, licence, or payment information. Synthetic approvals are not clinical review, legal verification, payment, fulfilment, or launch approval. Medical decisions remain with a qualified professional.</span>
     </div>
+    <div className="marketplace-prototype-replacement" role="note">
+      <strong>MOCK DATA · REPLACE BEFORE REAL USE</strong>
+      <span> Replace every DEMO/MOCK label, fixture API, synthetic catalogue, and provider name in this screen with approved real data and integrations. Keep clinical decisions, dispensing, payment, and dispatch server-side and human-reviewed.</span>
+    </div>
     <div className="marketplace-prototype-links" aria-label="Prototype boundaries">
       <span>API fixture: DEMO only</span><span>Drug source: synthetic</span><span>Prescriber registry: synthetic</span><span>Payment: simulation only</span><span>Courier: simulation only</span>
       <label className="marketplace-prototype-role">Preview role<select value={testRole} onChange={(event) => { setTestRole(event.target.value); setNotice(`Role preview changed to ${event.target.value}. This does not authenticate or change server permissions.`) }}><option value="patient">Patient</option><option value="caregiver">Caregiver</option><option value="pharmacist">Pharmacist</option><option value="pharmacy">Partner pharmacy</option><option value="delivery">Delivery partner</option><option value="doctor">Doctor</option><option value="support">Support agent</option><option value="admin">Compliance admin</option></select></label>

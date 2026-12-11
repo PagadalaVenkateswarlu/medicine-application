@@ -62,26 +62,26 @@ in production code. The rules-engine document supplies 20 cases per core rule.
 
 | Test | Stub / required assertion | Current status |
 |---|---|---|
-| T-01 | `test_schedule_rules.py::test_x_ndps_never_sellable_in_database_or_cart` | Not implemented |
-| T-02 | `test_prescription_rules.py::test_required_schedule_needs_verified_patient_rx` | Not implemented; synthetic review simulation does not satisfy this control |
-| T-03 | `test_dispatch_rules.py::test_dispatch_requires_recorded_valid_pharmacist_check` | Not implemented |
-| T-04 | `test_dispatch_rules.py::test_dispatch_requires_active_unexpired_store_license` | Not implemented |
-| T-05 | `test_prescription_rules.py::test_total_dispensed_never_exceeds_rx_quantity` | Not implemented |
-| T-06 | `test_order_pricing.py::test_unit_price_cannot_exceed_mrp_in_paise` | Not implemented |
-| T-07 | `test_batch_allocation.py::test_expired_recalled_or_short_shelf_batches_never_allocate` | Not implemented |
-| T-08 | `test_h1_register.py::test_h1_register_is_written_and_immutable` | Not implemented |
-| T-09 | `test_consent_processing.py::test_latest_purpose_consent_required_and_withdrawal_immediate` | Partial consent primitives |
-| T-10 | `test_guardian_consent.py::test_minor_order_and_consult_block_without_guardian_consent` | Not implemented |
-| T-11 | `test_auth_abuse.py::test_otp_expiry_attempt_resend_limits_and_no_enumeration` | Provider behavior not verified |
-| T-12 | `test_step_up_auth.py::test_sensitive_actions_require_recent_step_up` | Not implemented |
-| T-13 | `test_staff_mfa.py::test_staff_and_admin_require_mfa` | Platform-admin claim requires MFA; staff MFA remains optional and broader flow needs tests |
-| T-14 | `test_idor.py::test_subject_a_cannot_read_subject_b_or_other_store_data` | Partial RLS/owner predicates; full suite unverified |
-| T-15 | `test_audit_integrity.py::test_phi_access_is_logged_and_hash_chain_verifies` | Partial audit; no hash chain |
-| T-19 | `test_data_erasure.py::test_erasure_removes_nonretained_data_and_logs_exceptions` | Partial export/anonymization |
-| T-20 | `test_grievance_timers.py::test_acknowledgement_and_resolution_timers_escalate` | Not implemented |
-| T-21 | `test_breach_workflow.py::test_breach_incident_starts_required_notification_timers` | Not implemented |
-| T-22 | `test_payment_data.py::test_no_card_number_or_security_code_is_persisted` | No online payment; CI test absent |
-| T-23 | `test_notification_templates.py::test_send_blocked_without_registered_template` | Not implemented |
+| T-01 | `test_schedule_rules.py::test_x_ndps_never_sellable_in_database_or_cart` | Partial synthetic; executable fail-closed schedule rules reject X/NDPS and unknown/missing schedules. Database/cart and authoritative source enforcement remain not implemented. |
+| T-02 | `test_prescription_rules.py::test_required_schedule_needs_verified_patient_rx` | Partial synthetic; executable fixture rules block missing/mismatched/expired Rx and require review for submitted scans. No real registry, prescriber, reuse, or patient verification exists. |
+| T-03 | `test_dispatch_rules.py::test_dispatch_requires_recorded_valid_pharmacist_check` | Partial synthetic; fixture rules require an approved pharmacist check, pharmacist role, registration-valid flag, and store match. No real pharmacist or audit persistence exists. |
+| T-04 | `test_dispatch_rules.py::test_dispatch_requires_active_unexpired_store_license` | Partial synthetic; fixture rules require active status, licence number, valid dates, and jurisdiction match. No authoritative licence provider or database transition exists. |
+| T-05 | `test_prescription_rules.py::test_total_dispensed_never_exceeds_rx_quantity` | Partial synthetic; remaining-quantity and over-dispense fixtures pass in the P1 rule module. No transactional database reservation or concurrency enforcement exists. |
+| T-06 | `test_order_pricing.py::test_unit_price_cannot_exceed_mrp_in_paise` | Partial synthetic; integer-paise conversion and MRP checks are executable. No normalized order/pricing database constraints exist. |
+| T-07 | `test_batch_allocation.py::test_expired_recalled_or_short_shelf_batches_never_allocate` | Partial synthetic; expiry, recall, quantity, and reservation fixtures pass. No batch tables, FEFO allocation, cold-chain evidence, or concurrency control exist. |
+| T-08 | `test_h1_register.py::test_h1_register_is_written_and_immutable` | Partial synthetic; append-only in-memory helper rejects reused IDs and unapproved/unmarked entries. No database H1 register, role, or immutable audit model exists. |
+| T-09 | `test_consent_processing.py::test_latest_purpose_consent_required_and_withdrawal_immediate` | Partial; latest-purpose and withdrawal fixtures pass. Existing consent API/storage and audit records are not yet append-only-ledger complete. |
+| T-10 | `test_guardian_consent.py::test_minor_order_and_consult_block_without_guardian_consent` | Partial synthetic; guardian verification and consent helpers block minors without explicit consent. No guardian identity, family authorization, or real consult workflow exists. |
+| T-11 | `test_auth_abuse.py::test_otp_expiry_attempt_resend_limits_and_no_enumeration` | Partial synthetic; OTP expiry, attempt, resend, and lock fixtures pass. Identity Platform provider behavior and no-enumeration controls remain unverified. |
+| T-12 | `test_step_up_auth.py::test_sensitive_actions_require_recent_step_up` | Partial synthetic; sensitive and critical actions require recent privileged step-up. Provider-backed MFA and recent-session enforcement remain incomplete. |
+| T-13 | `test_staff_mfa.py::test_staff_and_admin_require_mfa` | Partial; platform-admin claim requires MFA. Staff MFA is still optional and broader flow tests remain outstanding. |
+| T-14 | `test_idor.py::test_subject_a_cannot_read_subject_b_or_other_store_data` | Partial; API owner predicates and RLS exist, but the full cross-subject/store suite is unverified. |
+| T-15 | `test_audit_integrity.py::test_phi_access_is_logged_and_hash_chain_verifies` | Partial synthetic; hash-chain helpers detect fixture tampering and audit paths exist. No production tamper-proof ledger or independent verification exists. |
+| T-19 | `test_data_erasure.py::test_erasure_removes_nonretained_data_and_logs_exceptions` | Partial; export and anonymization routes exist. Self-service deletion, retained exceptions, and lifecycle jobs remain incomplete. |
+| T-20 | `test_grievance_timers.py::test_acknowledgement_and_resolution_timers_escalate` | Partial synthetic; acknowledgement and resolution escalation helpers pass fixtures. No persistent grievance queue or named officer workflow exists. |
+| T-21 | `test_breach_workflow.py::test_breach_incident_starts_required_notification_timers` | Partial synthetic; breach timer escalation fixtures pass. No incident record, notice workflow, or provider-notice timers exist. |
+| T-22 | `test_payment_data.py::test_no_card_number_or_security_code_is_persisted` | Partial; no online payment or backend persistence. Browser and API mock suites reject UPI PIN, card number, CVV, OTP, secret, password, client secret, private key, and extra payment payload fields. |
+| T-23 | `test_notification_templates.py::test_send_blocked_without_registered_template` | Partial synthetic; unregistered template IDs are blocked by a fixture helper. No persistent template registry or approved provider integration exists. |
 
 The local demo now includes a browser-only full-marketplace prototype and
 scenario runner for missing/expired prescriptions, patient mismatch, excess
@@ -101,16 +101,16 @@ dispensing. No live payment or real customer data is needed for future tests.
 
 | Test IDs | Phase | Requirement | Current status |
 |---|---:|---|---|
-| T-16 | 2 | Consultation-mode and follow-up tele-list matrix | Not implemented; legal list `VERIFY` |
-| T-17 | 2 | E-prescription containing prohibited schedule rejected | Not implemented |
-| T-18 | 2 | Consult requires patient-purpose consent | Not implemented |
-| T-24 | 3 | AI-labelled outputs; uploaded prompt injection cannot change rules | Partial foundations; no complete suite |
-| T-25 | 3 | PHI redacted before model calls and absent from logs | Partial allowlists; not fully verified |
-| T-26 | 3 | Refusal, emergency handoff, and red-team evaluation | Partial deterministic guard; no full red-team suite |
-| T-27 | 3 | Verified test-set severe interactions always flagged | Not implemented; licensed source required |
-| T-28 | 5 | WCAG 2.2 AA checks, including large-text mode | Responsive UI exists; audit not run |
-| T-29 | 5 | Infrastructure check rejects non-India regions | Static policy checker and synthetic tests run in Cloud Build; provisioned resources/processing regions remain unverified |
-| T-30 | 5 | Agreed load/performance budgets are met | Budgets and load suite not defined |
+| T-16 | 2 | Consultation-mode and follow-up tele-list matrix | Partial synthetic; X/NDPS and unapproved tele-list fixtures are blocked. No official telemedicine drug list or provider integration exists. |
+| T-17 | 2 | E-prescription containing prohibited schedule rejected | Partial synthetic; prohibited schedules are rejected by P1/P2 fixtures. No verified e-prescription or prescriber registry exists. |
+| T-18 | 2 | Consult requires patient-purpose consent | Partial synthetic; purpose consent, identity, and configured-provider fixtures pass. No real consultation or lab booking workflow exists. |
+| T-24 | 3 | AI-labelled outputs; uploaded prompt injection cannot change rules | Partial foundations; local deterministic lab, injection/PII tests, and audit preview exist. No independent production validator or complete suite. |
+| T-25 | 3 | PHI redacted before model calls and absent from logs | Partial; allowlists and redaction fixtures exist. Provider/model-call verification remains incomplete. |
+| T-26 | 3 | Refusal, emergency handoff, and red-team evaluation | Partial; deterministic emergency/injection fixtures exist. Full red-team and human-handoff operations are not complete. |
+| T-27 | 3 | Verified test-set severe interactions always flagged | Not implemented; licensed interaction source and clinical-advisor threshold are required. |
+| T-28 | 5 | WCAG 2.2 AA checks, including large-text mode | Partial; responsive UI, draft large-text/high-contrast controls, and frontend tests exist. No WCAG 2.2 AA accessibility audit or device-accessibility signoff has run. |
+| T-29 | 5 | Infrastructure check rejects non-India regions | Partial; static policy checker and synthetic tests run in Cloud Build. Provisioned resources, processor locations, backups, and processing-region residency remain unverified. |
+| T-30 | 5 | Agreed load/performance budgets are met | Not implemented; budgets, load profiles, and production performance suite are not defined or verified. |
 
 ## Phase 1 gate
 

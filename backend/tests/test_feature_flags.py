@@ -44,6 +44,38 @@ class FeatureFlagTests(unittest.TestCase):
         with patch.dict(os.environ, {}, clear=True):
             self.assertFalse(feature_enabled("advanced_security"))
 
+    def test_development_mock_features_are_enabled_by_default(self):
+        with patch.dict(os.environ, {"APP_ENV": "development"}, clear=True):
+            for name in (
+                "pharmacy_os",
+                "teleconsultation",
+                "lab_requests",
+                "health_records",
+                "payments",
+                "subscriptions",
+                "delivery_tracking",
+                "compliance_workflows",
+                "mobile_apps",
+                "ai_expansion",
+                "p1_safety_rules",
+                "agent_platform",
+            ):
+                self.assertTrue(feature_enabled(name), name)
+
+    def test_p1_safety_rules_are_synthetic_only(self):
+        with patch.dict(
+            os.environ,
+            {"APP_ENV": "production", "FEATURE_P1_SAFETY_RULES": "true"},
+            clear=True,
+        ):
+            self.assertFalse(feature_enabled("p1_safety_rules"))
+        with patch.dict(
+            os.environ,
+            {"APP_ENV": "development", "FEATURE_P1_SAFETY_RULES": "true"},
+            clear=True,
+        ):
+            self.assertTrue(feature_enabled("p1_safety_rules"))
+
     def test_provider_dependent_flags_are_disabled_by_default(self):
         with patch.dict(os.environ, {}, clear=True):
             for name in (

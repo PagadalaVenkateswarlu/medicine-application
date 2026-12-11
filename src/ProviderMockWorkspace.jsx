@@ -73,6 +73,10 @@ const workflows = {
 }
 
 const customerTabs = [
+  ['roadmap_coverage', 'Full feature roadmap'],
+  ['p1_rule_lab', 'P1 safety lab'],
+  ['p2_rule_lab', 'P2 care lab'],
+  ['p3_rule_lab', 'P3 ecosystem lab'],
   ['teleconsultation', 'Consultations'],
   ['lab_request', 'Labs'],
   ['health_record', 'Health records'],
@@ -86,6 +90,10 @@ const customerTabs = [
 ]
 
 const storeTabs = [
+  ['roadmap_coverage', 'Full feature roadmap'],
+  ['p1_rule_lab', 'P1 safety lab'],
+  ['p2_rule_lab', 'P2 care lab'],
+  ['p3_rule_lab', 'P3 ecosystem lab'],
   ['pharmacy_os', 'Pharmacy OS'],
   ['teleconsultation', 'Consultations'],
   ['lab_request', 'Labs'],
@@ -126,6 +134,78 @@ function workflowPath(audience) {
     : '/api/customer/provider-workflows'
 }
 
+function SyntheticRuleLab({ phase }) {
+  const scenarios = {
+    p1: [
+      { id: 'schedule', label: 'Prohibited schedule', rule: 'schedule', payload: { schedule: 'NDPS' } },
+      { id: 'prescription', label: 'Submitted prescription', rule: 'prescription', payload: { prescription_status: 'submitted' } },
+      { id: 'quantity', label: 'Quantity over remaining Rx', rule: 'remaining_quantity', payload: { prescribed_quantity: 10, previously_dispensed: 8, requested: 3 } },
+      { id: 'mrp', label: 'Price above MRP', rule: 'mrp', payload: { price_paise: 1235, mrp_paise: 1234 } },
+      { id: 'guardian', label: 'Minor guardian consent', rule: 'guardian_consent', payload: { is_minor: true, guardian_verified: false, consent_granted: false } },
+      { id: 'payment_credentials', label: 'Payment credential rejection', rule: 'payment_credentials', payload: { card_number: '4111111111111111' } },
+    ],
+    p2: [
+      { id: 'substitution', label: 'Exact-field substitution check', rule: 'substitution', payload: { prescribed_brand: 'MOCK-BRAND', candidate_brand: 'MOCK-GENERIC', composition: 'Mock salt', strength: '500 mg', dosage_form: 'tablet', candidate_composition: 'Mock salt', candidate_strength: '250 mg', candidate_dosage_form: 'tablet', narrow_therapeutic_index: false, pharmacist_consent: true } },
+      { id: 'urgent', label: 'Urgent pharmacist review', rule: 'urgent_order', payload: { pharmacist_available: false, identity_verified: true, prescription_valid: true, schedule_allowed: true } },
+      { id: 'cold_chain', label: 'Cold-chain excursion', rule: 'cold_chain', payload: { cold_chain_required: true, temperature_evidence_present: true, excursion_reported: true } },
+      { id: 'adherence', label: 'User-entered reminder', rule: 'adherence_reminder', payload: { consent_granted: true, schedule_text: 'Take at 8 AM' } },
+    ],
+    p3: [
+      { id: 'abha', label: 'ABHA sandbox consent', rule: 'abha_consent', payload: { purpose_consent: true, abha_sandbox: true, provider_terms_accepted: true, legal_reviewed: true } },
+      { id: 'partner', label: 'Partner sandbox gate', rule: 'partner_distribution', payload: { contract_approved: true, sandbox_only: true, consented: true, rate_limited: true } },
+      { id: 'model', label: 'AI kill-switch/human override', rule: 'model_governance', payload: { kill_switch_enabled: true, intended_purpose_documented: true, eval_passed: true, human_override_present: true } },
+      { id: 'supply', label: 'Synthetic supply preview', rule: 'supply_planning', payload: { synthetic_records: true, cold_chain_evidence: true, approval_present: true } },
+    ],
+  }
+  const [scenarioId, setScenarioId] = useState(scenarios[phase][0].id)
+  const [result, setResult] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const selected = scenarios[phase].find((item) => item.id === scenarioId) || scenarios[phase][0]
+
+  async function runScenario() {
+    setBusy(true)
+    setError('')
+    setResult(null)
+    try {
+      const p1GovernanceRules = new Set(['guardian_consent', 'payment_credentials'])
+      const path = phase === 'p1'
+        ? (p1GovernanceRules.has(selected.rule) ? '/api/synthetic/p1/governance/evaluate' : '/api/synthetic/p1/evaluate')
+        : phase === 'p2'
+          ? '/api/synthetic/p2/evaluate'
+          : '/api/synthetic/p3/evaluate'
+      const response = await apiRequest(path, { method: 'POST', body: { rule: selected.rule, payload: selected.payload } })
+      setResult(response)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Synthetic rule could not run.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <section className="provider-rule-lab" aria-labelledby={`provider-${phase}-rule-title`}>
+    <header>
+      <p className="storefront-eyebrow">{phase.toUpperCase()} · INTERACTIVE MOCK RULE ENGINE</p>
+      <h3 id={`provider-${phase}-rule-title`}>{phase.toUpperCase()} synthetic control lab</h3>
+      <p>Run a deterministic fixture. Replace this mock source, payload, provider, and approval model before real use.</p>
+    </header>
+    <div className="provider-rule-controls">
+      <label>Scenario
+        <select value={scenarioId} onChange={(event) => { setScenarioId(event.target.value); setResult(null); setError('') }}>
+          {scenarios[phase].map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      </label>
+      <button type="button" className="storefront-button" onClick={() => void runScenario()} disabled={busy}>{busy ? 'Running…' : 'Run mock rule'}</button>
+    </div>
+    {error && <p className="provider-mock-alert is-error" role="alert">{error}</p>}
+    {result && <article className="provider-rule-result" role="status">
+      <strong>{result.outcome}</strong>
+      <span>{result.reason_codes?.length ? result.reason_codes.join(', ') : 'No blocking reason codes'}</span>
+      <small>MOCK DATA · replace fixture payload/provider before real use</small>
+    </article>}
+  </section>
+}
+
 function nextStatus(item) {
   if (item.kind === 'payment_request' && item.status === 'checkout_created_mock') {
     return item.payload?.outcome === 'failure' ? 'payment_failed_mock' : 'payment_succeeded_mock'
@@ -134,6 +214,45 @@ function nextStatus(item) {
   const sequence = workflows[item.kind]?.sequence || []
   const current = sequence.indexOf(item.status)
   return sequence[Math.min(current + 1, sequence.length - 1)] || item.status
+}
+
+function FullFeatureRoadmap() {
+  const sections = [
+    ['P0 · Compliance foundation', 'Mock readiness marks, region policy, synthetic isolation, release policy, and deployment placeholders.', 'Replace placeholder GCP values and run external licence, legal, privacy, payment, security, and residency review.'],
+    ['P1 · MVP', 'Catalog, cart/request, prescription fixture, pharmacist queue, safety rules, consent, privacy, support, and mock acceptance fixtures.', 'Replace mock fixtures with licensed drug data, verified pharmacist/licence sources, real database invariants, and production consent storage.'],
+    ['P2 · Service expansion', 'Substitutions, batch/cold-chain previews, care/lab requests, chronic refills, support, voice, languages, delivery, and urgent review fixtures.', 'Replace demo providers and fixtures with approved consultation, lab, courier, notification, voice, and licensed data providers.'],
+    ['P3 · Ecosystem', 'ABDM preview, subscriptions, partner APIs, corporate billing, supply planning, trust signals, and AI governance fixtures.', 'Replace sandbox placeholders with official provider credentials and approved contracts, consent flows, accounting, and legal terms.'],
+  ]
+  const aiModules = [
+    ['M1', 'Support agent'], ['M2', 'Report/medicine explainer'], ['M3', 'Symptom triage'],
+    ['M4', 'Substitution comparison'], ['M5', 'Conversational ordering'], ['M6', 'Personalisation'],
+    ['M7', 'Prescription understanding'], ['M8', 'Clinical safety rules'], ['M9', 'Personal medication agent'],
+    ['M10', 'Adherence assistant'], ['M11', 'Therapy-cost comparison'], ['M12', 'Supply planning'],
+    ['M13', 'Trust and safety'], ['M14', 'Indic voice-first'], ['M15', 'AI governance'], ['M16', 'ABDM/ABHA insights'],
+  ]
+
+  return <section className="provider-roadmap" aria-labelledby="provider-roadmap-title">
+    <div className="provider-roadmap-notice" role="note">
+      <strong>MOCK DATA · REPLACE BEFORE REAL USE</strong>
+      <p>Every feature below is visible and usable only with synthetic fixtures in this environment. Search for integration TODO comments and the data/provider labels on each screen, then replace fixtures with approved real data and providers.</p>
+    </div>
+    <header>
+      <p className="storefront-eyebrow">P0-P3 IMPLEMENTATION MAP</p>
+      <h3 id="provider-roadmap-title">Complete feature coverage</h3>
+    </header>
+    <div className="provider-roadmap-grid">
+      {sections.map(([title, implemented, replacement]) => <article key={title}>
+        <span>VISIBLE MOCK FEATURE</span>
+        <h4>{title}</h4>
+        <p><strong>Included now:</strong> {implemented}</p>
+        <p className="provider-roadmap-replace"><strong>Replace mock data with:</strong> {replacement}</p>
+      </article>)}
+    </div>
+    <div className="provider-roadmap-ai">
+      <h4>AI module coverage · M1-M16</h4>
+      <ul>{aiModules.map(([id, label]) => <li key={id}><strong>{id}</strong><span>{label}</span><small>MOCK DATA · replace provider/source</small></li>)}</ul>
+    </div>
+  </section>
 }
 
 function MockMarketplaceSafetyLab() {
@@ -400,6 +519,14 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
     {notice && <p className="provider-mock-alert" role="status">{notice}</p>}
 
     <div className="provider-mock-panel" role="tabpanel" id={`provider-panel-${audience}`} aria-labelledby={`provider-tab-${audience}-${activeTab}`}>
+      {activeTab !== 'roadmap_coverage' && <div className="provider-mock-replacement-note" role="note">
+        <strong>MOCK DATA · REPLACE BEFORE REAL USE</strong>
+        <span> This screen uses synthetic fixtures only. Replace the labeled mock source/provider with approved real data and integrations.</span>
+      </div>}
+      {activeTab === 'roadmap_coverage' && <FullFeatureRoadmap />}
+      {activeTab === 'p1_rule_lab' && <SyntheticRuleLab phase="p1" />}
+      {activeTab === 'p2_rule_lab' && <SyntheticRuleLab phase="p2" />}
+      {activeTab === 'p3_rule_lab' && <SyntheticRuleLab phase="p3" />}
       {!localDemo && <div className="provider-mock-info"><strong>{t('Local demo mode required')}</strong><p>{t('Interactive samples are available with the local mock owner/customer sign-in. No production service has been activated.')}</p></div>}
       {!isStore && !signedIn && <div className="provider-mock-info"><strong>{t('Sign in to test these mock workflows')}</strong><p>{t('Use the mock customer account. Keep all test entries synthetic.')}</p><a className="storefront-button secondary" href="#customer-account">{t('Customer sign in')}</a></div>}
 

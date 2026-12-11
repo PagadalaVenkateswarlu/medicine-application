@@ -46,6 +46,7 @@ FEATURE_ENV_VARS = {
     "pharmacy_os": "FEATURE_PHARMACY_OS",
     "compliance_workflows": "FEATURE_COMPLIANCE_WORKFLOWS",
     "ai_expansion": "FEATURE_AI_EXPANSION",
+    "p1_safety_rules": "FEATURE_P1_SAFETY_RULES",
 }
 
 _TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
@@ -54,7 +55,40 @@ _FALSE_VALUES = frozenset({"0", "false", "no", "off", ""})
 # reviewed local support text. Deployments may still explicitly disable them.
 _SAFE_SUPPORT_DEFAULTS = frozenset({"FEATURE_AGENT_PLATFORM", "FEATURE_RAG_ANSWERS"})
 _SYNTHETIC_ONLY_FEATURES = frozenset(
-    {"prescription_scan", "clinic_verification_mock"}
+    {"prescription_scan", "clinic_verification_mock", "p1_safety_rules"}
+)
+_LOCAL_SYNTHETIC_FEATURE_DEFAULTS = frozenset(
+    {
+        "pharmacy_os",
+        "teleconsultation",
+        "lab_requests",
+        "health_records",
+        "payments",
+        "subscriptions",
+        "delivery_tracking",
+        "compliance_workflows",
+        "mobile_apps",
+        "ai_expansion",
+        "medicine_cabinet",
+        "medicine_recall_admin",
+        "clinic_verification_mock",
+        "prescription_scan",
+        "p1_safety_rules",
+        "alternatives",
+        "care_access",
+        "interaction_checker",
+        "symptom_check",
+        "family_profiles",
+        "caregiver_alerts",
+        "optional_extras",
+        "agent_platform",
+        "availability_agent",
+        "concierge_agent",
+        "rag_answers",
+        "order_recovery_agent",
+        "pharmacist_copilot",
+        "agent_evals",
+    }
 )
 
 
@@ -123,7 +157,15 @@ def feature_enabled(name: str) -> bool:
     except KeyError as error:
         raise KeyError(f"Unknown feature flag: {name}") from error
 
-    default = "true" if variable in _SAFE_SUPPORT_DEFAULTS else "false"
+    local_mock_default = (
+        os.environ.get("APP_ENV", "production").strip().casefold() == "development"
+        and name in _LOCAL_SYNTHETIC_FEATURE_DEFAULTS
+    )
+    default = (
+        "true"
+        if variable in _SAFE_SUPPORT_DEFAULTS or local_mock_default
+        else "false"
+    )
     raw_value = os.environ.get(variable, default).strip().casefold()
     if raw_value in _TRUE_VALUES:
         if name in _SYNTHETIC_ONLY_FEATURES and not synthetic_test_environment():

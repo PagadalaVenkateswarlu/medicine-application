@@ -30,6 +30,10 @@ from app.main import (
     MedicineLabelInformationInput,
     MedicineRecallInput,
     MedicineRecallStatusInput,
+    P1SafetyEvaluationInput,
+    P1GovernanceEvaluationInput,
+    P2SafetyEvaluationInput,
+    P3GovernanceEvaluationInput,
     OrderStatusInput,
     PrescriptionReviewDecisionInput,
     PrivacySettingsInput,
@@ -61,6 +65,10 @@ from app.main import (
     require_staff_permission,
     _validate_order_transition,
     app,
+    evaluate_p1_synthetic_rule,
+    evaluate_p1_governance_rule,
+    evaluate_p2_synthetic_rule,
+    evaluate_p3_synthetic_rule,
     activate_customer_account,
     create_public_order,
     disable_api_response_caching,
@@ -117,6 +125,102 @@ class ApiSecurityTests(unittest.TestCase):
         with self.assertRaises(HTTPException) as raised:
             get_current_user(None)
         self.assertEqual(raised.exception.status_code, 401)
+
+    def test_p1_synthetic_rule_is_fail_closed_outside_development(self):
+        user = AuthenticatedUser(
+            uid="local-dev-customer",
+            email="dev-customer@local.test",
+            name="Local development customer",
+            actor_uid="local-dev-customer",
+            role="customer",
+        )
+        body = P1SafetyEvaluationInput(rule="schedule", payload={"schedule": "X"})
+        with patch.dict(
+            os.environ,
+            {"APP_ENV": "production", "FEATURE_P1_SAFETY_RULES": "true"},
+            clear=True,
+        ):
+            with self.assertRaises(HTTPException) as raised:
+                evaluate_p1_synthetic_rule(body, user)
+        self.assertEqual(raised.exception.status_code, 404)
+
+    def test_p1_synthetic_governance_rejects_payment_credentials(self):
+        user = AuthenticatedUser(
+            uid="local-dev-customer",
+            email="dev-customer@local.test",
+            name="Local development customer",
+            actor_uid="local-dev-customer",
+            role="customer",
+        )
+        body = P1GovernanceEvaluationInput(
+            rule="payment_credentials",
+            payload={"card_number": "4111111111111111"},
+        )
+        with patch.dict(
+            os.environ,
+            {"APP_ENV": "development", "FEATURE_P1_SAFETY_RULES": "true"},
+            clear=True,
+        ):
+            response = evaluate_p1_governance_rule(body, user)
+        self.assertEqual(response["outcome"], "BLOCK")
+        self.assertTrue(response["mock_only"])
+
+    def test_p2_p3_synthetic_routes_are_available_only_in_mock_environment(self):
+        user = AuthenticatedUser(
+            uid="local-dev-customer",
+            email="dev-customer@local.test",
+            name="Local development customer",
+            actor_uid="local-dev-customer",
+            role="customer",
+        )
+        with patch.dict(
+            os.environ,
+            {"APP_ENV": "development", "FEATURE_P1_SAFETY_RULES": "true"},
+            clear=True,
+        ):
+            p2 = evaluate_p2_synthetic_rule(
+                P2SafetyEvaluationInput(
+                    rule="urgent_order",
+                    payload={"pharmacist_available": False, "identity_verified": True, "prescription_valid": True, "schedule_allowed": True},
+                ),
+                user,
+            )
+            p3 = evaluate_p3_synthetic_rule(
+                P3GovernanceEvaluationInput(
+                    rule="abha_consent",
+                    payload={"purpose_consent": True, "abha_sandbox": True, "provider_terms_accepted": True, "legal_reviewed": True},
+                ),
+                user,
+            )
+        self.assertEqual(p2["outcome"], "REQUIRE")
+        self.assertEqual(p3["outcome"], "ALLOW")
+        self.assertTrue(p2["mock_only"])
+        self.assertTrue(p3["mock_only"])
+
+    def test_p1_synthetic_schedule_rule_blocks_x_and_allows_otc(self):
+        user = AuthenticatedUser(
+            uid="local-dev-customer",
+            email="dev-customer@local.test",
+            name="Local development customer",
+            actor_uid="local-dev-customer",
+            role="customer",
+        )
+        with patch.dict(
+            os.environ,
+            {"APP_ENV": "development", "FEATURE_P1_SAFETY_RULES": "true"},
+            clear=True,
+        ):
+            blocked = evaluate_p1_synthetic_rule(
+                P1SafetyEvaluationInput(rule="schedule", payload={"schedule": "NDPS"}),
+                user,
+            )
+            allowed = evaluate_p1_synthetic_rule(
+                P1SafetyEvaluationInput(rule="schedule", payload={"schedule": "OTC"}),
+                user,
+            )
+        self.assertEqual(blocked["outcome"], "BLOCK")
+        self.assertEqual(allowed["outcome"], "ALLOW")
+        self.assertTrue(blocked["mock_only"])
 
     def test_local_development_sessions_require_both_explicit_gates_and_preserve_roles(self):
         owner_credentials = HTTPAuthorizationCredentials(

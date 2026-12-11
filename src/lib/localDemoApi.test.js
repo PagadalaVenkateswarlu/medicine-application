@@ -428,6 +428,28 @@ test('requires synthetic care consent before saving a consultation preference', 
   })).length, 1)
 })
 
+test('exposes interactive P1-P3 synthetic rule endpoints', async () => {
+  const p1 = await handleLocalDemoRequest('/api/synthetic/p1/evaluate', {
+    method: 'POST',
+    role: 'customer',
+    body: { rule: 'schedule', payload: { schedule: 'X' } },
+  })
+  const p2 = await handleLocalDemoRequest('/api/synthetic/p2/evaluate', {
+    method: 'POST',
+    role: 'customer',
+    body: { rule: 'urgent_order', payload: { pharmacist_available: false } },
+  })
+  const p3 = await handleLocalDemoRequest('/api/synthetic/p3/evaluate', {
+    method: 'POST',
+    role: 'customer',
+    body: { rule: 'abha_consent', payload: { purpose_consent: true, abha_sandbox: true } },
+  })
+  assert.equal(p1.outcome, 'BLOCK')
+  assert.equal(p2.outcome, 'REQUIRE')
+  assert.equal(p3.outcome, 'ALLOW')
+  assert.equal(p1.mock_only, true)
+})
+
 test('captures provider workflows without accepting payment credentials', async () => {
   await assert.rejects(
     handleLocalDemoRequest('/api/customer/provider-workflows', {

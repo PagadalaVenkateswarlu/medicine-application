@@ -84,6 +84,17 @@
   color: var(--ai-ink);
 }
 
+.ai-mock-replacement {
+  display: grid;
+  gap: 4px;
+  padding: 10px 14px;
+  border: 1px solid #dfc36f;
+  border-radius: 12px;
+  background: #fff8df;
+  color: #765213;
+  font-size: 0.86rem;
+}
+
 .ai-mock-tabs {
   display: flex;
   gap: 6px;
