@@ -2850,7 +2850,6 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
 }
 
 #root .storefront-page:not(.storefront-theme-dark) :is(
-  .storefront-header-search-bar,
   .storefront-primary-nav,
   .storefront-page-heading,
   .storefront-directory-summary,
@@ -3337,15 +3336,16 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
   }
 }
 
-.storefront-page.storefront-customer-marketplace .storefront-header-search-bar {
+#root .storefront-page.storefront-customer-marketplace .storefront-header-search-bar {
   box-sizing: border-box;
   width: min(100%, 760px);
   max-width: 760px;
-  margin: 0 auto 12px;
+  margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 0;
   background: transparent;
+  background-image: none;
+  border-radius: 0;
   box-shadow: none;
 }
 
@@ -3544,9 +3544,10 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
   color: var(--storefront-accent);
 }
 
-#root .storefront-page:not(.storefront-theme-dark).storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-search-submit:hover:not(:disabled) {
+#root .storefront-page:not(.storefront-theme-dark).storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-search-submit:is(:hover, :focus-visible, :active):not(:disabled) {
   border-color: transparent;
   background: color-mix(in srgb, var(--storefront-accent) 8%, transparent);
+  color: var(--storefront-accent);
   box-shadow: none;
 }
 
@@ -3554,8 +3555,9 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
   color: var(--storefront-accent-hover);
 }
 
-#root .storefront-page.storefront-theme-dark.storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-search-submit:hover:not(:disabled) {
+#root .storefront-page.storefront-theme-dark.storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-search-submit:is(:hover, :focus-visible, :active):not(:disabled) {
   background: color-mix(in srgb, var(--storefront-accent-hover) 12%, transparent);
+  color: var(--storefront-accent-hover);
 }
 
 #root .storefront-page.storefront-customer-marketplace .storefront-header-search-actions {
@@ -3842,7 +3844,7 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
   align-items: stretch;
   justify-content: stretch;
   gap: 4px;
-  margin: 0 24px 14px;
+  margin: 16px 24px 14px 0;
   padding: 4px;
   overflow: visible;
   border: 1px solid var(--storefront-accent-border);
@@ -3988,6 +3990,8 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
   }
 
   #root .storefront-page.storefront-customer-marketplace .storefront-ai-search-actions {
+    box-sizing: border-box;
+    height: 40px;
     padding: 2px;
   }
 
