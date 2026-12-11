@@ -2,6 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { apiRequest } from './lib/api'
 import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
 import { localDemoProviderNames, localDemoReadinessChecks } from './lib/localDemoData'
+import {
+  customerTabs,
+  getFeatureCategories,
+  storeTabs,
+} from './lib/providerFeatureNavigation'
 import AIMockWorkbench from './AIMockWorkbench'
 import {
   getMockMarketplaceScenarios,
@@ -71,44 +76,6 @@ const workflows = {
     steps: ['Checklist open', 'Review started', 'Follow-up needed', 'Checklist marked complete'],
   },
 }
-
-const customerTabs = [
-  ['roadmap_coverage', 'Full feature roadmap'],
-  ['p1_rule_lab', 'P1 safety lab'],
-  ['p2_rule_lab', 'P2 care lab'],
-  ['p3_rule_lab', 'P3 ecosystem lab'],
-  ['teleconsultation', 'Consultations'],
-  ['lab_request', 'Labs'],
-  ['health_record', 'Health records'],
-  ['payment_request', 'Payments'],
-  ['delivery_tracking', 'Delivery'],
-  ['mobile_apps', 'Mobile app'],
-  ['marketplace_demo', 'Full marketplace demo'],
-  ['marketplace_safety', 'Marketplace safety tests'],
-  ['ai_expansion', 'AI safety'],
-  ['ai_workbench', 'AI module lab'],
-]
-
-const storeTabs = [
-  ['roadmap_coverage', 'Full feature roadmap'],
-  ['p1_rule_lab', 'P1 safety lab'],
-  ['p2_rule_lab', 'P2 care lab'],
-  ['p3_rule_lab', 'P3 ecosystem lab'],
-  ['pharmacy_os', 'Pharmacy OS'],
-  ['teleconsultation', 'Consultations'],
-  ['lab_request', 'Labs'],
-  ['payment_request', 'Payments'],
-  ['subscription', 'Subscriptions'],
-  ['delivery_tracking', 'Delivery'],
-  ['compliance', 'Compliance'],
-  ['readiness_lab', 'Readiness lab'],
-  ['medicine_share', 'Medicine share'],
-  ['mobile_apps', 'Mobile app'],
-  ['marketplace_demo', 'Full marketplace demo'],
-  ['marketplace_safety', 'Marketplace safety tests'],
-  ['ai_expansion', 'AI safety'],
-  ['ai_workbench', 'AI module lab'],
-]
 
 const consentPurpose = {
   teleconsultation: 'teleconsultation',
@@ -324,6 +291,10 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
   const localDemo = isLocalDemoBuild() && isLocalDemoMode()
   const tabs = useMemo(() => (isStore ? storeTabs : customerTabs).filter(([id]) =>
     localDemo || !['marketplace_demo', 'marketplace_safety', 'ai_workbench'].includes(id)), [isStore, localDemo])
+  const availableCategories = useMemo(() => getFeatureCategories(tabs), [tabs])
+  const activeCategory = availableCategories.find((category) => category.tabs.includes(activeTab))
+    || availableCategories[0]
+  const visibleTabs = tabs.filter(([id]) => activeCategory?.tabs.includes(id))
   const workflow = workflows[activeTab]
   const visibleRecords = useMemo(() => records.filter((record) => record.kind === activeTab), [records, activeTab])
   const consentKey = consentPurpose[activeTab]
@@ -501,8 +472,22 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
       <span className="provider-mock-badge">{t('MOCK DATA ONLY')}</span>
     </header>
 
-    <div className="provider-mock-tabs" role="tablist" aria-label={t('{title} pages').replace('{title}', title)}>
-      {tabs.map(([id, label]) => <button
+    <nav className="provider-mock-categories" aria-label={t('Feature categories')}>
+      {availableCategories.map((category) => <button
+        key={category.id}
+        type="button"
+        aria-current={activeCategory?.id === category.id ? 'page' : undefined}
+        className={activeCategory?.id === category.id ? 'is-active' : ''}
+        onClick={() => {
+          if (!category.tabs.includes(activeTab)) setActiveTab(category.tabs[0])
+          setError('')
+          setNotice('')
+        }}
+      >{t(category.label)} <span>{category.tabs.length}</span></button>)}
+    </nav>
+
+    <div className="provider-mock-tabs" role="tablist" aria-label={t('{category} features').replace('{category}', t(activeCategory?.label || 'Features'))}>
+      {visibleTabs.map(([id, label]) => <button
         key={id}
         type="button"
         role="tab"
@@ -513,7 +498,7 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
         onClick={() => { setActiveTab(id); setError(''); setNotice('') }}
       >{t(label)}</button>)}
     </div>
-    <p className="provider-mock-tabs-hint">{t('Swipe or scroll to see all workflows')} <span aria-hidden="true">→</span></p>
+    <p className="provider-mock-tabs-hint">{t('Choose a category, then select a feature. All features remain available.')}</p>
 
     {error && <p className="provider-mock-alert is-error" role="alert">{error}</p>}
     {notice && <p className="provider-mock-alert" role="status">{notice}</p>}

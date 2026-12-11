@@ -3083,8 +3083,12 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
 }
 
 #root .storefront-page:not(.storefront-theme-dark) .storefront-category-grid {
-  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   gap: 14px;
+}
+
+#root .storefront-page:not(.storefront-theme-dark) .storefront-home-category-browser .storefront-category-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
 }
 
 #root .storefront-page:not(.storefront-theme-dark) .storefront-category-grid button:hover,
@@ -3836,16 +3840,16 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
 #root .storefront-page.storefront-customer-marketplace .storefront-primary-nav {
   box-sizing: border-box;
   display: grid;
-  width: min(380px, calc(100% - 48px));
-  max-width: calc(100% - 48px);
+  width: 100%;
+  max-width: 100%;
   height: auto;
-  min-height: 0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-height: 64px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: stretch;
   justify-content: stretch;
-  gap: 4px;
-  margin: 16px 24px 14px 0;
-  padding: 4px;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 7px;
   overflow: visible;
   border: 1px solid var(--storefront-accent-border);
   border-radius: 16px;

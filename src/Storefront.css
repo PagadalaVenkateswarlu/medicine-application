@@ -12231,6 +12231,25 @@
   flex: 1 1 0;
 }
 
+.storefront-primary-nav .storefront-navigation-count {
+  display: inline-grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--storefront-accent) 10%, white);
+  color: var(--storefront-accent);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.storefront-theme-dark .storefront-primary-nav .storefront-navigation-count {
+  background: #294233;
+  color: #b6e2c5;
+}
+
 .storefront-customer-hub-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -12589,7 +12608,7 @@
   }
 
   .storefront-mobile-nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .storefront-pharmacy-detail-content {
@@ -13302,7 +13321,7 @@
   display: grid;
   width: 100%;
   min-height: 64px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: stretch;
   gap: 10px;
   margin: 0 0 18px;
@@ -13380,18 +13399,6 @@
 
   .storefront-customer-marketplace .storefront-ai-search-consent {
     gap: 8px;
-  }
-
-  .storefront-page.storefront-customer-marketplace .storefront-primary-nav {
-    display: grid;
-    min-height: 58px;
-    gap: 6px;
-    margin-bottom: 12px;
-  }
-
-  .storefront-page.storefront-customer-marketplace .storefront-primary-nav > button {
-    min-height: 44px;
-    padding-inline: 8px;
   }
 }
 
@@ -13558,4 +13565,22 @@
   #root .storefront-page:has(.storefront-location-landing) .storefront-header.storefront-header-location-only {
     padding-inline: 16px;
   }
+}
+
+.storefront-page .storefront-home-category-browser .storefront-category-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+
+.storefront-page .storefront-home-category-browser .storefront-category-grid > button {
+  min-width: 0;
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
+.storefront-page .storefront-home-category-browser .storefront-category-grid button strong {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.storefront-page .storefront-directory-category-browser .storefront-category-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
 }

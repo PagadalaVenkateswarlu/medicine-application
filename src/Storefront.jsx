@@ -31,16 +31,16 @@ import { demoConditionCategories, demoImagingCategories } from './lib/demoDiagno
 import { demoDiagnosticListings } from './lib/demoDiagnosticListings'
 import { FEATURE_PHOTOS, QUICK_ORDER_PHOTOS } from './lib/featurePhotoCatalog'
 import { getWhatsAppSupportUrl } from './lib/supportContact'
+import {
+  customerNavigationPageIds,
+  customerPageCategories,
+  customerPageTabs,
+  getCustomerCategoryForPage,
+} from './lib/customerFeatureNavigation'
 import './Storefront.css'
 
 const privacyNoticeVersion = '2026-11-09-v1'
 const inboxRefreshIntervalMs = 60 * 1000
-const customerNavigationTabs = [
-  { page: 'pharmacies', label: 'Pharmacy Directory', mobileLabel: 'Pharmacies', icon: 'pharmacy' },
-  { page: 'account', label: 'My MedVaidya', mobileLabel: 'My account', icon: 'account' },
-]
-const customerHubPageIds = new Set(['account', 'requests', 'care'])
-const customerNavigationPageIds = new Set([...customerNavigationTabs.map(({ page }) => page), ...customerHubPageIds, 'home', 'quick-order'])
 const diagnosticCategoryById = new Map(
   [...demoImagingCategories, ...demoConditionCategories].map((category) => [category.id, category]),
 )
@@ -2348,7 +2348,9 @@ export function CustomerStorefront() {
   const customerName = account?.displayName?.trim()
     || orders.find((order) => order.customer_name?.trim())?.customer_name?.trim()
     || (isDevAuthUser(account) ? 'Venkat' : 'Customer')
-  const isCustomerHubPage = customerHubPageIds.has(activeStorefrontPage) || activeStorefrontPage === 'diagnostic-category'
+  const activeCustomerCategory = getCustomerCategoryForPage(activeStorefrontPage)
+  const activeCustomerPage = activeStorefrontPage === 'diagnostic-category' ? 'care' : activeStorefrontPage
+  const visibleCustomerPageTabs = customerPageTabs.filter(({ category }) => category === activeCustomerCategory.id)
   const reminderConsentActive = Boolean(account && reminderConsent && reminderConsentSubject === account.uid)
   const reminderEnabled = Boolean(featureFlags?.medication_reminders)
   const reportConsentActive = Boolean(account && reportConsent && reportConsentSubject === account.uid)
@@ -2708,31 +2710,32 @@ export function CustomerStorefront() {
       </div>
     </form>}
     </header>
-    <nav className="storefront-primary-nav" aria-label={t('Main navigation')}>
-      {customerNavigationTabs.map(({ page, label }) => {
-        const isCurrent = (page === 'account' ? isCustomerHubPage : activeStorefrontPage === page)
-          || (activeStorefrontPage === 'diagnostic-category' && page === 'care')
+    <nav className="storefront-primary-nav storefront-customer-category-nav" aria-label={t('Customer feature categories')}>
+      {customerPageCategories.map((category) => {
+        const isCurrent = activeCustomerCategory.id === category.id
         return <button
-          key={page}
+          key={category.id}
           type="button"
           className={isCurrent ? 'active' : ''}
           aria-current={isCurrent ? 'page' : undefined}
-          onClick={() => navigateStorefrontPage(page)}
-        >{t(label)}</button>
+          onClick={() => navigateStorefrontPage(category.pages[0].page)}
+        >
+          {t(category.label)}
+          <span className="storefront-navigation-count" aria-hidden="true">{category.pages.length}</span>
+        </button>
       })}
     </nav>
-    {isCustomerHubPage && <nav className="storefront-customer-hub-tabs" aria-label={t('My MedVaidya sections')}>
-      {[
-        ['account', t('Overview')],
-        ['requests', t('Requests and orders')],
-        ['care', t('Health and cabinet')],
-      ].map(([page, label]) => <button
+    {visibleCustomerPageTabs.length > 1 && <nav
+      className="storefront-customer-hub-tabs storefront-customer-page-tabs"
+      aria-label={t('{category} pages').replace('{category}', t(activeCustomerCategory.label))}
+    >
+      {visibleCustomerPageTabs.map(({ page, label }) => <button
         type="button"
         key={page}
-        className={activeStorefrontPage === page || (page === 'care' && activeStorefrontPage === 'diagnostic-category') ? 'active' : ''}
-        aria-current={activeStorefrontPage === page ? 'page' : undefined}
+        className={activeCustomerPage === page ? 'active' : ''}
+        aria-current={activeCustomerPage === page ? 'page' : undefined}
         onClick={() => navigateStorefrontPage(page)}
-      >{label}</button>)}
+      >{t(label)}</button>)}
     </nav>}
     {activeStorefrontPage === 'diagnostic-category' && selectedDiagnosticCategory && <DiagnosticCategoryPage
       key={selectedDiagnosticCategory.id}
@@ -3735,20 +3738,20 @@ export function CustomerStorefront() {
       <p className="storefront-chat-widget-note">For availability and store information only. When AI assist is enabled, chat text may be processed by Vertex AI to match catalog names or classify store-support questions for fixed replies. For medical advice, contact a pharmacist.</p>
     </section>}
     <footer className="storefront-footer">Availability can change. A licensed pharmacist must review prescription medicines and confirm every order. This service does not provide diagnosis or medical advice.</footer>
-    <nav className="storefront-mobile-nav" aria-label="Customer navigation">
-      {customerNavigationTabs.map(({ page, label, mobileLabel, icon }) => {
-        const isCurrent = page === 'account' ? isCustomerHubPage : activeStorefrontPage === page
+    <nav className="storefront-mobile-nav" aria-label={t('Customer feature categories')}>
+      {customerPageCategories.map((category) => {
+        const isCurrent = activeCustomerCategory.id === category.id
         return <button
-          key={page}
+          key={category.id}
           type="button"
-          aria-label={t(label)}
+          aria-label={t(category.label)}
           className={isCurrent ? 'active' : ''}
           aria-current={isCurrent ? 'page' : undefined}
-          onClick={() => navigateStorefrontPage(page)}
+          onClick={() => navigateStorefrontPage(category.pages[0].page)}
         >
-          <span className="storefront-mobile-nav-icon" aria-hidden="true"><StorefrontActionIcon name={icon} /></span>
-          <span className="storefront-mobile-nav-label">{t(mobileLabel || label)}</span>
-          {page === 'account' && Object.keys(cart).length > 0 && <small>{Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}</small>}
+          <span className="storefront-mobile-nav-icon" aria-hidden="true"><StorefrontActionIcon name={category.icon} /></span>
+          <span className="storefront-mobile-nav-label">{t(category.mobileLabel)}</span>
+          {category.id === 'account' && Object.keys(cart).length > 0 && <small>{Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}</small>}
         </button>
       })}
     </nav>
