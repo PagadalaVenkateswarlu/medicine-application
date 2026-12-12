@@ -635,6 +635,13 @@ class OrderStatusInput(BaseModel):
     pharmacist_review_completed: bool = False
 
 
+class PharmacistApprovalInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pharmacist_name: str = Field(min_length=2, max_length=120)
+    state_council_registration: str = Field(min_length=4, max_length=80)
+    clinical_rationale: str = Field(min_length=10, max_length=2000)
+
+
 class CustomerChatInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     store_id: str = Field(min_length=1, max_length=128)
@@ -2857,14 +2864,32 @@ def _order_bill(order: OnlineOrder) -> dict[str, Any] | None:
 
 def _jsonable_order(order: OnlineOrder) -> dict[str, Any]:
     scan = getattr(order, "prescription_scan", None)
+    customer_name_enc = getattr(order, "customer_name_enc", None)
+    customer_phone_enc = getattr(order, "customer_phone_enc", None)
+    delivery_address_enc = getattr(order, "delivery_address_enc", None)
+    customer_name = (
+        field_encryptor.decrypt_field(customer_name_enc)
+        if customer_name_enc
+        else order.customer_name
+    )
+    customer_phone = (
+        field_encryptor.decrypt_field(customer_phone_enc)
+        if customer_phone_enc
+        else order.customer_phone
+    )
+    delivery_address = (
+        field_encryptor.decrypt_field(delivery_address_enc)
+        if delivery_address_enc
+        else order.delivery_address
+    )
     return {
         "id": order.id,
         "store_id": order.owner_id,
         "store_name": order.store_name,
         "customer_email": order.customer_email,
-        "customer_name": order.customer_name,
-        "customer_phone": order.customer_phone,
-        "delivery_address": order.delivery_address,
+        "customer_name": customer_name,
+        "customer_phone": customer_phone,
+        "delivery_address": delivery_address,
         "region": order.region,
         "items": _order_items(order),
         "sourcing_medicine_name": order.sourcing_medicine_name,
@@ -2876,6 +2901,8 @@ def _jsonable_order(order: OnlineOrder) -> dict[str, Any]:
         "family_profile_id": getattr(order, "family_profile_id", None),
         "status": order.status,
         "requires_pharmacist_review": order.requires_pharmacist_review,
+        "clinical_guardrail_status": getattr(order, "clinical_guardrail_status", "PENDING_CHECK"),
+        "pharmacist_verified_by": getattr(order, "pharmacist_verified_by", None),
         "created_at": order.created_at.isoformat(),
         "updated_at": order.updated_at.isoformat(),
     }
@@ -3429,6 +3456,57 @@ def get_store_order_screenshot(
     if order is None or not order.screenshot_data:
         raise HTTPException(status_code=404, detail="Order screenshot not found.")
     return {"screenshot_data": order.screenshot_data}
+
+
+@app.post("/api/orders/{order_id}/pharmacist-approve")
+def pharmacist_approve_order(
+    order_id: int,
+    body: PharmacistApprovalInput,
+    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Session = Depends(get_tenant_db),
+) -> dict[str, Any]:
+    if user.role not in {"owner", "staff"}:
+        raise HTTPException(status_code=403, detail="A store pharmacist or authorized store account is required.")
+
+    order = db.scalar(
+        select(OnlineOrder)
+        .where(OnlineOrder.owner_id == user.uid, OnlineOrder.id == order_id)
+        .with_for_update()
+    )
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order request not found.")
+    if order.clinical_guardrail_status not in {"FLAGGED_PHARMACIST_REVIEW", "PENDING_CHECK"}:
+        if order.clinical_guardrail_status == "APPROVED":
+            return _jsonable_order(order)
+        raise HTTPException(
+            status_code=409,
+            detail=f"Clinical guardrail state {order.clinical_guardrail_status} cannot be approved.",
+        )
+
+    verification = {
+        "pharmacist_uid": user.actor_uid or user.uid,
+        "pharmacist_name": body.pharmacist_name,
+        "state_council_registration": body.state_council_registration,
+        "clinical_rationale": body.clinical_rationale,
+    }
+    order.clinical_guardrail_status = "APPROVED"
+    order.pharmacist_verified_by = json.dumps(verification, ensure_ascii=False)
+    order.requires_pharmacist_review = False
+    order.updated_at = datetime.now(timezone.utc)
+    _audit(
+        db,
+        user.uid,
+        user.actor_uid or user.uid,
+        "online_order.pharmacist_approved",
+        "online_orders",
+        1,
+    )
+    db.flush()
+    response = _jsonable_order(order)
+    response["clinical_guardrail_status"] = "APPROVED"
+    response["pharmacist_verified_by"] = verification
+    db.commit()
+    return response
 
 
 @app.patch("/api/orders/{order_id}")

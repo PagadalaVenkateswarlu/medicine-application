@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import get_tenant_db
+from app.auth import AuthenticatedUser, get_current_user
 
 router = APIRouter(prefix="/api/payments", tags=["payments"])
 
@@ -31,7 +32,34 @@ async def create_split_order(
     amount_paise: int,
     pharmacy_linked_account_id: str,
     commission_bps: int = 1200,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: Session = Depends(get_tenant_db),
 ):
+    if user.role not in {"owner", "staff"}:
+        raise HTTPException(status_code=403, detail="Only an authorized pharmacy account can create a split order.")
+    try:
+        parsed_order_id = int(order_id)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="A valid order ID is required.")
+    order = db.execute(
+        text(
+            "SELECT owner_id, clinical_guardrail_status "
+            "FROM online_orders WHERE id = :oid"
+        ),
+        {"oid": parsed_order_id},
+    ).mappings().first()
+    if order is None or order["owner_id"] != user.uid:
+        raise HTTPException(status_code=404, detail="Order request not found.")
+    if order["clinical_guardrail_status"] in {"FLAGGED_PHARMACIST_REVIEW", "PENDING_CHECK"}:
+        raise HTTPException(
+            status_code=409,
+            detail="Pharmacist approval is required before payment capture.",
+        )
+    if order["clinical_guardrail_status"] != "APPROVED":
+        raise HTTPException(
+            status_code=409,
+            detail="The order is not approved for payment capture.",
+        )
     if amount_paise < 100 or commission_bps < 0 or commission_bps >= 10000:
         raise HTTPException(status_code=400, detail="Invalid split-payment parameters.")
     platform_fee = int(amount_paise * commission_bps / 10000)
