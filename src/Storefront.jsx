@@ -16,6 +16,8 @@ import AccessibilityControls from './AccessibilityControls'
 import MedicineCabinet from './MedicineCabinet'
 import CaregiverAndSosPanel from './components/CaregiverAndSosPanel'
 import VisionPillScanner from './components/VisionPillScanner'
+import LongitudinalHealthCard from './components/LongitudinalHealthCard'
+import VoiceAssistantPanel from './components/VoiceAssistantPanel'
 import MedicineShareLab from './MedicineShareLab'
 import MedicineProductImage from './MedicineProductImage'
 import ProviderMockWorkspace from './ProviderMockWorkspace'
@@ -3124,6 +3126,16 @@ export function CustomerStorefront() {
         ] : []}
         onTriggerRefill={prepareCaregiverRefill}
       />
+      {account && <>
+        <LongitudinalHealthCard
+          isAuthenticated={Boolean(account)}
+          demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+        />
+        <VoiceAssistantPanel
+          isAuthenticated={Boolean(account)}
+          demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+        />
+      </>}
     {account && <section className="storefront-health-timeline" aria-labelledby="storefront-health-timeline-title">
       <div className="storefront-health-timeline-heading">
         <div>

@@ -1,0 +1,122 @@
+from __future__ import annotations
+
+import os
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.auth import AuthenticatedUser, get_current_user
+from app.database import get_tenant_db
+from app.feature_flags import require_feature
+
+router = APIRouter(prefix="/api/pharmacist", tags=["pharmacist safety"])
+
+
+class PrescriptionItemInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=120)
+    strength: str | None = Field(default=None, max_length=80)
+    salt: str | None = Field(default=None, max_length=120)
+    ambiguous: bool = False
+
+
+class PharmacistCopilotInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    items: list[PrescriptionItemInput] = Field(min_length=1, max_length=20)
+
+
+def _is_store_verified(user: AuthenticatedUser) -> bool:
+    verified_store_ids = {
+        value.strip()
+        for value in os.environ.get("VERIFIED_PUBLIC_STORE_IDS", "").split(",")
+        if value.strip() and not value.strip().startswith(("__REQUIRED_", "YOUR_"))
+    }
+    if user.uid not in verified_store_ids:
+        return False
+    return user.role == "owner" or (
+        user.role == "staff"
+        and user.pharmacist_verified
+        and bool(user.pharmacist_registration)
+    )
+
+
+def build_lasa_warnings(
+    medicine_names: list[str],
+    pairs: list[dict[str, object]],
+) -> list[dict[str, object]]:
+    normalized_items = [name.casefold().strip() for name in medicine_names]
+    warnings: list[dict[str, str]] = []
+    for pair in pairs:
+        brand_a = str(pair["brand_a"]).casefold().strip()
+        brand_b = str(pair["brand_b"]).casefold().strip()
+        if not any(
+            item == brand_a or item == brand_b
+            or brand_a in item or brand_b in item
+            for item in normalized_items
+        ):
+            continue
+        warnings.append(
+            {
+                "brand_pair": f"{pair['brand_a']} / {pair['brand_b']}",
+                "instruction": str(pair["check_instruction"]),
+                "requires_double_check": True,
+            }
+        )
+    return warnings
+
+
+@router.post("/copilot-assist")
+def pharmacist_copilot_assist(
+    payload: PharmacistCopilotInput,
+    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Session = Depends(get_tenant_db),
+) -> dict[str, object]:
+    require_feature("pharmacist_copilot")
+    if user.role not in {"owner", "staff"}:
+        raise HTTPException(status_code=403, detail="Store pharmacist access is required.")
+    development = os.environ.get("APP_ENV", "production").strip().casefold() == "development"
+    if user.role == "staff":
+        if not user.pharmacist_verified or not user.pharmacist_registration:
+            raise HTTPException(status_code=403, detail="A verified pharmacist claim is required.")
+    if not _is_store_verified(user) and not development:
+        raise HTTPException(status_code=403, detail="A verified pharmacy and pharmacist are required.")
+
+    pairs = db.execute(
+        text(
+            """
+            SELECT brand_a, brand_b, check_instruction
+            FROM lasa_drug_pairs
+            WHERE active IS TRUE
+            ORDER BY id
+            """
+        )
+    ).mappings().all()
+    warnings = build_lasa_warnings(
+        [item.name for item in payload.items],
+        [dict(pair) for pair in pairs],
+    )
+
+    clarification = None
+    if any(item.ambiguous for item in payload.items):
+        clarification = {
+            "subject": "Clarification requested on prescription",
+            "message": (
+                "Could you please confirm the intended medicine name, active ingredient, "
+                "strength, dosage form, route, frequency, and duration for the unclear item(s)? "
+                "Please confirm before the request is processed. No substitutions have been made."
+            ),
+        }
+    return {
+        "mode": "deterministic_lasa_rules",
+        "synthetic": development,
+        "verified_operator": _is_store_verified(user),
+        "lasa_warnings": warnings,
+        "draft_doctor_clarification": clarification,
+        "disclaimer": (
+            "This is a non-diagnostic double-check aid. Confirm against the original prescription; "
+            "it does not approve, prescribe, or substitute medicines."
+        ),
+    }

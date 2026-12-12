@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import re
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -81,12 +82,13 @@ async def receive_whatsapp_event(request: Request):
 async def handle_interactive_reply(db: Session, phone_e164: str, button_id: str) -> None:
     if button_id.startswith("DOSE_TAKEN:"):
         schedule_id = button_id.split(":", 1)[1]
+        phone_hash = _set_phone_hash_context(db, phone_e164, "adherence_phone_hash")
         db.execute(
             text(
                 "INSERT INTO adherence_logs (schedule_id, phone_hash, status, logged_at) "
-                "VALUES (:sid, encode(sha256(:phone::bytea), 'hex'), 'TAKEN', NOW())"
+                "VALUES (:sid, :phone_hash, 'TAKEN', NOW())"
             ),
-            {"sid": schedule_id, "phone": phone_e164},
+            {"sid": schedule_id, "phone_hash": phone_hash},
         )
         db.commit()
         await send_whatsapp_text(phone_e164, "Dose logged as taken. Your caregiver dashboard has been updated.")
@@ -102,12 +104,13 @@ async def handle_interactive_reply(db: Session, phone_e164: str, button_id: str)
         db.commit()
         await send_whatsapp_text(phone_e164, "Refill request notified to your caregiver and linked pharmacy.")
     elif button_id.startswith("SIDE_EFFECT:"):
+        phone_hash = _set_phone_hash_context(db, phone_e164, "escalation_phone_hash")
         db.execute(
             text(
-                "INSERT INTO clinical_escalation_queue (phone_hash, trigger_source, priority, created_at) "
-                "VALUES (encode(sha256(:phone::bytea), 'hex'), 'WHATSAPP_SIDE_EFFECT_BTN', 'HIGH', NOW())"
+                "INSERT INTO clinical_escalation_queue (phone_hash, trigger_source, priority, signal_kind, created_at) "
+                "VALUES (:phone_hash, 'WHATSAPP_SIDE_EFFECT_BTN', 'HIGH', 'ADVERSE_REACTION', NOW())"
             ),
-            {"phone": phone_e164},
+            {"phone_hash": phone_hash},
         )
         db.commit()
         await send_whatsapp_text(
@@ -119,12 +122,13 @@ async def handle_interactive_reply(db: Session, phone_e164: str, button_id: str)
 async def handle_text_reply(db: Session, phone_e164: str, text_body: str) -> None:
     normalized = text_body.lower()
     if any(keyword in normalized for keyword in EMERGENCY_KEYWORDS):
+        phone_hash = _set_phone_hash_context(db, phone_e164, "escalation_phone_hash")
         db.execute(
             text(
                 "INSERT INTO clinical_escalation_queue (phone_hash, trigger_source, priority, created_at) "
-                "VALUES (encode(sha256(:phone::bytea), 'hex'), 'EMERGENCY_KEYWORD', 'CRITICAL', NOW())"
+                "VALUES (:phone_hash, 'EMERGENCY_KEYWORD', 'CRITICAL', NOW())"
             ),
-            {"phone": phone_e164},
+            {"phone_hash": phone_hash},
         )
         db.commit()
         await send_whatsapp_text(
@@ -136,6 +140,20 @@ async def handle_text_reply(db: Session, phone_e164: str, text_body: str) -> Non
         phone_e164,
         "Thank you. Your note has been shared with your assigned pharmacy team.",
     )
+
+
+def _set_phone_hash_context(db: Session, phone_e164: str, setting: str) -> str:
+    if setting not in {"adherence_phone_hash", "escalation_phone_hash"}:
+        raise ValueError("Unsupported phone-hash RLS context.")
+    digits = re.sub(r"\D", "", phone_e164)
+    if not digits:
+        raise ValueError("A valid sender phone number is required.")
+    phone_hash = hashlib.sha256(f"+{digits}".encode("utf-8")).hexdigest()
+    db.execute(
+        text(f"SELECT set_config('app.{setting}', :phone_hash, true)"),
+        {"phone_hash": phone_hash},
+    )
+    return phone_hash
 
 
 async def send_adherence_checkin_buttons(

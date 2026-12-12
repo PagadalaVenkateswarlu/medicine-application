@@ -129,6 +129,7 @@ from app.core.kms_crypto import field_encryptor
 from app.jobs.cdsco_sync import evaluate_checkout_safety as evaluate_checkout_safety_sync
 from app.api import payments as payments_api
 from app.api import caregiver as caregiver_api
+from app.api import longitudinal_health, pharmacist_copilot, pharmacovigilance, voice_assistant
 from app.api import whatsapp_webhook
 from app.api import abdm_and_labs, clinic_pad, erp_sync, generics_and_teleconsult, store_analytics
 from app.api import logistics as logistics_api
@@ -137,6 +138,7 @@ from app.api import privacy_and_push, vision_scanner
 from app.middleware.rate_limiter import distributed_rate_limit
 from app.services.provider_adapters import ProviderUnavailable
 from app.services.push_notifications import send_customer_notification
+from app.ai_safety import schedule_x_blocks_online_order
 
 logger = logging.getLogger(__name__)
 from app.feature_flags import (
@@ -243,6 +245,10 @@ app.include_router(clinic_pad.router)
 app.include_router(privacy_and_push.router)
 app.include_router(store_analytics.router)
 app.include_router(orders_and_shipments.router)
+app.include_router(voice_assistant.router)
+app.include_router(longitudinal_health.router)
+app.include_router(pharmacovigilance.router)
+app.include_router(pharmacist_copilot.router)
 
 
 @app.middleware("http")
@@ -1489,7 +1495,7 @@ async def evaluate_and_create_order(
     user: Annotated[AuthenticatedUser, Depends(require_customer)],
     db: Session = Depends(get_customer_db),
 ) -> dict[str, Any]:
-    if any(item.schedule_type.upper() == "X" for item in payload.items):
+    if any(schedule_x_blocks_online_order(item.schedule_type) for item in payload.items):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Schedule X medicines cannot be ordered online under Indian law.",
@@ -2699,6 +2705,8 @@ def _search_public_catalog(
         return []
     store_ids = [store.id for store in stores]
     search = query.strip()[:100]
+    if search and normalized_region:
+        store_analytics.record_public_search_topic(db, normalized_region, search)
     medicines_query = select(Medicine).where(
         Medicine.owner_id.in_(store_ids),
         Medicine.public_listed.is_(True),

@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import math
-from datetime import datetime, timedelta, timezone
+import os
+import re
+import unicodedata
+from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Any
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import text
@@ -15,6 +19,112 @@ router = APIRouter(prefix="/api/store/analytics", tags=["store analytics"])
 _FORECAST_DAYS = 7
 _STOCKOUT_WINDOW_DAYS = 5
 _SYNTHETIC_DAILY_BASELINE = 1.0
+_TOPIC_TERMS = {
+    "fever": (
+        "fever", "malaria", "dengue", "chikungunya", "mosquito",
+        "జ్వరం", "మలేరియా", "డెంగ్యూ", "बुखार", "मलेरिया", "डेंगू",
+        "காய்ச்சல்", "மலேரியா", "ডেঙ্গু", "ताप",
+    ),
+    "respiratory": (
+        "cough", "cold", "flu", "respiratory", "breathing",
+        "దగ్గు", "జలుబు", "खांसी", "सर्दी", "खोकला",
+        "இருமல்", "சளி", "কাশি",
+    ),
+    "gastrointestinal": (
+        "diarrhea", "diarrhoea", "stomach", "vomiting", "gastro",
+        "విరేచనాలు", "కడుపు", "दस्त", "उल्टी", "जुलाब",
+        "வயிற்றுப்போக்கு", "வாந்தி", "ডায়রিয়া",
+    ),
+}
+_TOPIC_LABELS = {
+    "fever": "Vector-borne / monsoon-fever search interest",
+    "respiratory": "Respiratory / winter search interest",
+    "gastrointestinal": "Gastrointestinal / summer search interest",
+}
+
+
+def _normalized_region(region: str) -> str:
+    value = unicodedata.normalize("NFKC", region).casefold()
+    return re.sub(r"\s+", " ", value).strip()[:120]
+
+
+def _classify_search_topic(query: str) -> str | None:
+    normalized = unicodedata.normalize("NFKC", query).casefold()
+    matches = [
+        topic
+        for topic, terms in _TOPIC_TERMS.items()
+        if any(term.casefold() in normalized for term in terms)
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+def record_public_search_topic(db: Session, region: str, query: str) -> None:
+    """Persist only coarse daily topic counts; never store the query or a user identifier."""
+    region_key = _normalized_region(region)
+    topic = _classify_search_topic(query)
+    if not topic or len(region_key) < 2:
+        return
+    db.execute(
+        text("SELECT set_config('app.search_aggregate_write', 'true', true)")
+    )
+    db.execute(
+        text(
+            """
+            INSERT INTO regional_search_topic_daily (
+                region_key, topic, search_date, search_count
+            )
+            VALUES (:region_key, :topic, CURRENT_DATE, 1)
+            ON CONFLICT (region_key, topic, search_date)
+            DO UPDATE SET search_count = regional_search_topic_daily.search_count + 1
+            """
+        ),
+        {"region_key": region_key, "topic": topic},
+    )
+    db.commit()
+
+
+def build_outbreak_estimates(
+    aggregate_rows: list[dict[str, Any]],
+    current_month: int,
+) -> list[dict[str, object]]:
+    seasonal_weights = {
+        "fever": 1.35 if current_month in {6, 7, 8, 9} else 1.0,
+        "respiratory": 1.3 if current_month in {11, 12, 1, 2} else 1.0,
+        "gastrointestinal": 1.2 if current_month in {3, 4, 5, 6} else 1.0,
+    }
+    estimates: list[dict[str, object]] = []
+    for row in aggregate_rows:
+        topic = str(row["topic"])
+        if topic not in seasonal_weights:
+            continue
+        recent = max(0, int(row.get("recent_count") or 0))
+        prior = max(0, int(row.get("prior_count") or 0))
+        if recent < 5:
+            continue
+        recent_velocity = recent / 7
+        prior_velocity = prior / 23
+        velocity_ratio = recent_velocity / max(prior_velocity, 0.2)
+        seasonal_weight = seasonal_weights[topic]
+        adjusted_estimate = round(velocity_ratio * seasonal_weight, 2)
+        if adjusted_estimate < 1.25:
+            continue
+        estimates.append(
+            {
+                "topic": topic,
+                "label": _TOPIC_LABELS[topic],
+                "recent_7d_searches": recent,
+                "prior_23d_searches": prior,
+                "seasonal_weight": seasonal_weight,
+                "adjusted_velocity_estimate": adjusted_estimate,
+                "alert_level": "review" if adjusted_estimate < 2 else "elevated_review",
+                "action": "Review local safety-stock policy with an authorized wholesaler; no purchase quantity is calculated.",
+                "is_outbreak_diagnosis": False,
+            }
+        )
+    return sorted(
+        estimates,
+        key=lambda item: (-float(item["adjusted_velocity_estimate"]), str(item["topic"])),
+    )
 
 
 def build_demand_forecast(
@@ -79,7 +189,6 @@ def get_demand_forecast(
             "forecasts": [],
             "disclaimer": "No store record is available for this forecast.",
         }
-
     created_at = store.created_at
     if created_at.tzinfo is None:
         created_at = created_at.replace(tzinfo=timezone.utc)
@@ -166,4 +275,69 @@ def get_demand_forecast(
             if uses_synthetic_baseline
             else "Forecasts use recorded sales and confirmed or completed online-order quantities; they are not purchase orders."
         ),
+    }
+
+
+@router.get("/outbreak-signals")
+def get_outbreak_signals(
+    user: Annotated[AuthenticatedUser, Depends(require_owner)],
+    db: Session = Depends(get_tenant_db),
+) -> dict[str, object]:
+    store = db.execute(
+        text("SELECT region FROM stores WHERE id = :owner_id"),
+        {"owner_id": user.uid},
+    ).first()
+    if store is None or not store.region:
+        return {
+            "synthetic": False,
+            "signals": [],
+            "disclaimer": "A store region is required before regional aggregate estimates can be shown.",
+        }
+    region_key = _normalized_region(store.region)
+    rows = db.execute(
+        text(
+            """
+            SELECT
+                topic,
+                SUM(search_count) FILTER (
+                    WHERE search_date >= CURRENT_DATE - INTERVAL '6 days'
+                ) AS recent_count,
+                SUM(search_count) FILTER (
+                    WHERE search_date < CURRENT_DATE - INTERVAL '6 days'
+                      AND search_date >= CURRENT_DATE - INTERVAL '29 days'
+                ) AS prior_count
+            FROM regional_search_topic_daily
+            WHERE region_key = :region_key
+              AND search_date >= CURRENT_DATE - INTERVAL '29 days'
+            GROUP BY topic
+            """
+        ),
+        {"region_key": region_key},
+    ).mappings().all()
+    signals = build_outbreak_estimates(
+        [dict(row) for row in rows],
+        datetime.now(ZoneInfo("Asia/Kolkata")).month,
+    )
+    synthetic = False
+    if not rows and os.environ.get("APP_ENV", "production").strip().casefold() == "development":
+        synthetic = True
+        signals = [
+            {
+                "topic": "fever",
+                "label": _TOPIC_LABELS["fever"],
+                "recent_7d_searches": 11,
+                "prior_23d_searches": 12,
+                "seasonal_weight": 1.35,
+                "adjusted_velocity_estimate": 1.77,
+                "alert_level": "review",
+                "action": "Review local safety-stock policy with an authorized wholesaler; no purchase quantity is calculated.",
+                "is_outbreak_diagnosis": False,
+                "synthetic": True,
+            }
+        ]
+    return {
+        "synthetic": synthetic,
+        "signals": signals,
+        "privacy": "Only broad topic and region/day counts are stored; raw search text, account IDs, and network addresses are not retained.",
+        "disclaimer": "Statistical estimates of search interest only, not an outbreak declaration, diagnosis, purchase order, or medicine recommendation. Counts below five are suppressed.",
     }

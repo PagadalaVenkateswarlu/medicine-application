@@ -13,6 +13,7 @@ import PageGuideDialog from './PageGuide'
 import { StoreFeatureAvailability } from './FeatureAvailability'
 import ProviderMockWorkspace from './ProviderMockWorkspace'
 import PlatformAdmin from './PlatformAdmin'
+import OutbreakSignals from './components/OutbreakSignals'
 import { formatLocalizedDate, formatLocalizedDateTime, translateTemplate, useLocalization } from './lib/localization'
 import LanguageSelector from './LanguageSelector'
 import MedVBrand from './MedVBrand'
@@ -55,7 +56,7 @@ function supplierSearchUrl(supplier, medicine) {
 const navGroups = [
   { label: 'WORKSPACE', items: [['Overview', 'grid'], ['Inventory', 'box'], ['Out of stock', 'alert'], ['Sales', 'trend'], ['Bills', 'receipt'], ['Purchases', 'cart'], ['Calendar', 'calendar']] },
   { label: 'MANAGE', items: [['Online orders', 'globe'], ['Pharmacy OS', 'grid'], ['Profile', 'store'], ['Customer chat', 'chat'], ['Notifications', 'inbox'], ['Customer history', 'users'], ['Team access', 'users'], ['New medicines', 'bookmark'], ['Reports', 'chart']] },
-  { label: 'INTELLIGENCE', items: [['AI insights', 'spark'], ['Feature status', 'spark'], ['Connections', 'link']] },
+  { label: 'INTELLIGENCE', items: [['Analytics', 'chart'], ['AI insights', 'spark'], ['Feature status', 'spark'], ['Connections', 'link']] },
 ]
 
 const staffNavigation = new Set(['Overview', 'Inventory', 'Out of stock', 'Sales'])
@@ -1729,6 +1730,7 @@ function App() {
         {active === 'Team access' && authRole === 'owner' && <TeamAccess />}
         {active === 'New medicines' && authRole === 'owner' && <NewMedicines onSave={saveNote} notes={savedNotes} />}
         {active === 'Reports' && authRole === 'owner' && <Reports stockCount={stockCount} sales={sales} purchases={purchases} onOpenInventory={() => navigateToSection('Inventory')} />}
+        {active === 'Analytics' && authRole === 'owner' && <OutbreakSignals demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'} />}
         {active === 'AI insights' && authRole === 'owner' && <Insights medicines={medicines} lowStock={lowStock} outOfStock={outOfStock} onSelectInsight={(insight) => setDetailView({ type: 'insight', data: insight })} />}
         {active === 'Connections' && authRole === 'owner' && <Connections medicines={medicines} onPurchase={(company, medicineId) => openTransaction('purchase', company, medicineId)} />}
         {active === 'Privacy & data' && authRole === 'owner' && <PrivacyPage

@@ -28,6 +28,65 @@ They are not expanded into clinical answer generation by this prototype.
 `AI Module Lab` results cannot authorize a prescription, order, substitution,
 payment, dispensing, or fulfillment.
 
+## Deterministic API safety modules
+
+Separate from the local-only lab, the API now exposes a small set of bounded,
+deterministic adapters. They do not invoke Vertex AI, Bhashini, Sarvam, or a
+clinical language model. Their modes and limits are returned to clients and
+documented in `.env.example`.
+
+- **Vernacular voice assistant** (`POST /api/ai/voice-assistant`):
+  `VOICE_AGENT_MODE=synthetic_voice` is available only in development or
+  allowlisted synthetic staging. Emergency phrase checks run first and record
+  a `CRITICAL` event using a phone hash, then return fixed 112/108 guidance.
+  Non-emergency requests map only to refill, dose-timing handoff, or
+  pharmacist-handoff intents. The API never returns dosage instructions,
+  places an order, stores the transcript, or accepts raw audio. Browser speech
+  recognition and synthesis are optional device features, not a provider
+  service. `vertex_live` currently returns an explicit unavailable response.
+- **Longitudinal health summary**
+  (`GET /api/health/longitudinal-summary`): authenticated customer reads are
+  scoped by `app.user_id`; biomarker JSON is decrypted only for the response.
+  It shows stored values, adherence-log counts, cabinet medicine names, and a
+  fixed five-point pre-consult brief. It does not interpret trends, diagnose,
+  or recommend treatment. If fewer than two lab records exist, a separate,
+  clearly synthetic fixture is returned and never mixed into actual records.
+- **PvPI draft signals** (`GET /api/admin/pharmacovigilance/signals`):
+  platform-admin access requires an MFA second-factor claim. It groups only
+  `ADVERSE_REACTION` events that already have a trusted salt or batch key,
+  requires at least two reports in a 30-day window, checks batch links against
+  the local recall registry, and persists a minimized PII-free draft. There
+  is no adverse-event intake provider; emergency events and generic
+  WhatsApp side-effect clicks without a salt/batch are not treated as cluster
+  evidence. Draft signals are not causality findings or regulatory filings.
+- **Pharmacist LASA co-pilot**
+  (`POST /api/pharmacist/copilot-assist`): deterministic seeded pairs surface
+  exact-name double-check warnings. Production requires the manually verified
+  store allowlist; staff additionally need an Identity Platform
+  `pharmacist_verified` claim and State Council registration metadata. It
+  never approves an order, selects a substitute, or resolves an ambiguous
+  prescription; it only drafts a request for clarification.
+- **Regional search-interest estimates**
+  (`GET /api/store/analytics/outbreak-signals`): owner-only and RLS-scoped to
+  the store region. Catalog search persists only daily counts for one of
+  three broad topic categories and a normalized selected region; it does not
+  retain raw terms, account IDs, or network addresses. Groups below five are
+  suppressed and `app_retention` may remove rows older than 90 days. Seasonal
+  weights are statistical heuristics, not surveillance or clinical findings.
+  Safety-stock copy is a reminder to review local policy, not a quantity or
+  purchase order.
+- **Automated regression suite**
+  (`scripts/run_ai_redteam_suite.py`) runs deterministic multilingual
+  emergency, prompt-injection, Schedule X, interaction, renal, and LASA cases
+  without a database or provider. Cloud Build runs it before container image
+  builds. It is a regression guard, not a clinical validation study.
+
+These modules use explicitly synthetic fallbacks only in permitted development
+or synthetic-staging environments. Production feature flags, the verified
+store allowlist, MFA, customer-scoped RLS, and professional review remain
+required. External infrastructure provisioning, live commercial data feeds,
+CERT-In VAPT, and licensing verification remain pre-launch operational gates.
+
 ## Target architecture
 
 ```mermaid

@@ -353,6 +353,7 @@ class ApiSecurityTests(unittest.TestCase):
 
         self.assertEqual(user.role, "platform_admin")
         self.assertEqual(user.uid, "admin-1")
+        self.assertTrue(user.mfa_verified)
         self.assertIs(require_platform_admin(user), user)
 
         verify.return_value["firebase"] = {"sign_in_provider": "password"}

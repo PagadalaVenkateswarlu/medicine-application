@@ -28,6 +28,9 @@ class AuthenticatedUser:
     role: str = "owner"
     staff_permissions: tuple[str, ...] | None = None
     phone_number: str | None = None
+    mfa_verified: bool = False
+    pharmacist_verified: bool = False
+    pharmacist_registration: str | None = None
 
 
 @lru_cache(maxsize=1)
@@ -171,6 +174,7 @@ def _get_authenticated_user(
             name=claims.get("name"),
             actor_uid=actor_uid,
             role="platform_admin",
+            mfa_verified=True,
         )
     if role == "customer":
         if (
@@ -218,6 +222,13 @@ def _get_authenticated_user(
         actor_uid=actor_uid,
         role=role,
         phone_number=claims.get("phone_number") if role == "customer" else None,
+        mfa_verified=_mfa_claim_present(claims),
+        pharmacist_verified=claims.get("pharmacist_verified") is True,
+        pharmacist_registration=(
+            claims.get("state_council_registration")
+            if isinstance(claims.get("state_council_registration"), str)
+            else None
+        ),
     )
 
 

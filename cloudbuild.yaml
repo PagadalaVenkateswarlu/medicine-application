@@ -19,6 +19,7 @@ steps:
         PYTHONPATH=backend python -m compileall -q backend/app backend/migrations
         PYTHONPATH=backend python -m alembic -c backend/alembic.ini upgrade head --sql >/dev/null
         PYTHONPATH=backend python -m unittest discover -s backend/tests -v
+        python scripts/run_ai_redteam_suite.py
     env:
       - APP_ENV=test
       - DATABASE_URL=postgresql+psycopg://test:test@127.0.0.1:5432/test
