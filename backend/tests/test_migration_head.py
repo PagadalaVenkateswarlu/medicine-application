@@ -7,4 +7,4 @@ def test_migration_graph_has_single_head():
     config.set_main_option("script_location", "backend/migrations")
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == ["20261219_0029"]
+    assert script.get_heads() == ["20261220_0030"]

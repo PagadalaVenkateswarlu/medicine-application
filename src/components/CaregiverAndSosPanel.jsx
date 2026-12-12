@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../lib/api'
+import ClinicQrPad from './ClinicQrPad'
+import PushNotificationsOptIn from './PushNotificationsOptIn'
+import VisionPillScanner from './VisionPillScanner'
 import './CaregiverAndSosPanel.css'
 
 const SOS_STORAGE_KEY = 'med_app_offline_sos_v1'
@@ -141,6 +144,14 @@ export default function CaregiverAndSosPanel({
             </div>
           </div>
         </section>
+      )}
+
+      {(isAuthenticated || DEMO_MODE) && (
+        <>
+          <VisionPillScanner isAuthenticated={isAuthenticated} offline={isOffline} />
+          <ClinicQrPad isAuthenticated={isAuthenticated} offline={isOffline} />
+          <PushNotificationsOptIn isAuthenticated={isAuthenticated} />
+        </>
       )}
 
       <section className="caregiver-family-panel" aria-labelledby="caregiver-family-title">

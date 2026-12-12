@@ -1,0 +1,98 @@
+.market-parity-card {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+  padding: 18px;
+  border: 1px solid var(--border, #d7e2e8);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  color: var(--text, #17313e);
+}
+
+.market-parity-card h2,
+.market-parity-card p {
+  margin: 0;
+}
+
+.market-parity-card h2 {
+  font-size: 1.15rem;
+}
+
+.market-parity-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.market-parity-fields label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.market-parity-fields select,
+.market-parity-fields input {
+  max-width: 100%;
+  min-height: 42px;
+}
+
+.market-parity-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 0.94rem;
+}
+
+.market-parity-consent input {
+  margin-top: 3px;
+}
+
+.market-parity-card button {
+  width: fit-content;
+  min-height: 42px;
+  padding: 8px 14px;
+}
+
+.market-parity-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.market-parity-card button.secondary {
+  background: transparent;
+  color: inherit;
+}
+
+.market-parity-notice,
+.market-parity-muted {
+  color: var(--muted, #526a76);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.market-parity-error {
+  color: #a32020;
+}
+
+.market-parity-result {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface-muted, #f3f7f9);
+}
+
+.market-parity-result ul {
+  margin: 8px 0;
+}
+
+.market-parity-qr {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+@media (max-width: 520px) {
+  .market-parity-card {
+    padding: 14px;
+  }
+}

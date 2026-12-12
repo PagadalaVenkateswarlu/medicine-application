@@ -130,7 +130,12 @@ from app.jobs.cdsco_sync import evaluate_checkout_safety as evaluate_checkout_sa
 from app.api import payments as payments_api
 from app.api import caregiver as caregiver_api
 from app.api import whatsapp_webhook
+from app.api import abdm_and_labs, clinic_pad, erp_sync, generics_and_teleconsult
+from app.api import logistics as logistics_api
+from app.api import privacy_and_push, vision_scanner
 from app.middleware.rate_limiter import distributed_rate_limit
+from app.services.provider_adapters import ProviderUnavailable
+from app.services.push_notifications import send_customer_notification
 
 logger = logging.getLogger(__name__)
 from app.feature_flags import (
@@ -228,6 +233,13 @@ app.add_middleware(MutationRateLimitMiddleware)
 app.include_router(payments_api.router)
 app.include_router(caregiver_api.router)
 app.include_router(whatsapp_webhook.router)
+app.include_router(vision_scanner.router)
+app.include_router(generics_and_teleconsult.router)
+app.include_router(logistics_api.router)
+app.include_router(erp_sync.router)
+app.include_router(abdm_and_labs.router)
+app.include_router(clinic_pad.router)
+app.include_router(privacy_and_push.router)
 
 
 @app.middleware("http")
@@ -1033,6 +1045,11 @@ class CustomerConsentInput(BaseModel):
         "delivery_tracking",
         "compliance_workflows",
         "whatsapp_order_updates",
+        "vision_scanner",
+        "abdm_health_vault",
+        "lab_booking",
+        "push_notifications",
+        "clinic_pad",
     ]
     granted: bool
     notice_version: str = Field(min_length=1, max_length=40)
@@ -2252,6 +2269,17 @@ def update_customer_consent(
                     owner_id=scan.owner_id,
                     subject_uid=scan.customer_uid,
                 )
+    if body.purpose == "push_notifications" and not body.granted:
+        db.execute(
+            text(
+                """
+                UPDATE push_devices
+                SET revoked_at = :revoked_at
+                WHERE subject_uid = :subject_uid AND revoked_at IS NULL
+                """
+            ),
+            {"revoked_at": now, "subject_uid": user.uid},
+        )
     _audit_customer_event(
         db,
         user,
@@ -3573,6 +3601,25 @@ def update_store_order(
     order_response["whatsapp_notification_status"] = (
         _send_customer_whatsapp_order_update(db, order.customer_uid)
     )
+    if feature_enabled("push_notifications"):
+        try:
+            delivered_count = send_customer_notification(
+                db,
+                order.customer_uid,
+                "order_update",
+                order_id=order.id,
+                owner_uid=user.uid,
+            )
+        except ProviderUnavailable as error:
+            logger.warning("Order push notification failed: %s", error)
+            order_response["push_notification_status"] = "failed"
+            order_response["push_notification_error"] = str(error)
+        else:
+            order_response["push_notification_status"] = (
+                "sent" if delivered_count else "no_active_devices"
+            )
+    else:
+        order_response["push_notification_status"] = "disabled"
     return order_response
 
 

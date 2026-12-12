@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
+from uuid import UUID
 
 from sqlalchemy import (
     BigInteger,
@@ -22,6 +23,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    Uuid,
     func,
     text,
 )
@@ -350,6 +352,7 @@ class OnlineOrder(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    order_group_id: Mapped[UUID | None] = mapped_column(Uuid)
     owner_id: Mapped[str] = mapped_column(
         ForeignKey("stores.id", ondelete="CASCADE"), nullable=False
     )

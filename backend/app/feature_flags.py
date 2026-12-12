@@ -43,6 +43,13 @@ FEATURE_ENV_VARS = {
     "payments": "FEATURE_PAYMENTS",
     "subscriptions": "FEATURE_SUBSCRIPTIONS",
     "delivery_tracking": "FEATURE_DELIVERY_TRACKING",
+    "vision_scanner": "FEATURE_VISION_SCANNER",
+    "logistics": "FEATURE_LOGISTICS",
+    "erp_sync": "FEATURE_ERP_SYNC",
+    "abdm_health_vault": "FEATURE_ABDM_HEALTH_VAULT",
+    "clinic_pad": "FEATURE_CLINIC_PAD",
+    "push_notifications": "FEATURE_PUSH_NOTIFICATIONS",
+    "self_erasure": "FEATURE_SELF_ERASURE",
     "pharmacy_os": "FEATURE_PHARMACY_OS",
     "compliance_workflows": "FEATURE_COMPLIANCE_WORKFLOWS",
     "ai_expansion": "FEATURE_AI_EXPANSION",
@@ -55,7 +62,12 @@ _FALSE_VALUES = frozenset({"0", "false", "no", "off", ""})
 # reviewed local support text. Deployments may still explicitly disable them.
 _SAFE_SUPPORT_DEFAULTS = frozenset({"FEATURE_AGENT_PLATFORM", "FEATURE_RAG_ANSWERS"})
 _SYNTHETIC_ONLY_FEATURES = frozenset(
-    {"prescription_scan", "clinic_verification_mock", "p1_safety_rules"}
+    {
+        "prescription_scan",
+        "clinic_verification_mock",
+        "clinic_pad",
+        "p1_safety_rules",
+    }
 )
 _LOCAL_SYNTHETIC_FEATURE_DEFAULTS = frozenset(
     {
@@ -66,6 +78,13 @@ _LOCAL_SYNTHETIC_FEATURE_DEFAULTS = frozenset(
         "payments",
         "subscriptions",
         "delivery_tracking",
+        "vision_scanner",
+        "logistics",
+        "erp_sync",
+        "abdm_health_vault",
+        "clinic_pad",
+        "push_notifications",
+        "self_erasure",
         "compliance_workflows",
         "mobile_apps",
         "ai_expansion",
