@@ -52,6 +52,16 @@ python -m pip install -r backend/requirements-dev.txt
 PYTHONPATH=backend python -m pytest backend/tests -q
 ```
 
+The repository also provides a Python 3.12 virtual-environment runner:
+
+```sh
+npm run test:backend
+```
+
+The runner requires `.venv` and will report a clear setup failure if it is not
+Python 3.11+ or the dependencies are missing. Set `DATABASE_URL` explicitly to
+an isolated disposable PostgreSQL database before running database-backed tests.
+
 The Firebase Admin SDK and optional Vertex AI integration obtain Google Cloud Application Default Credentials from `gcloud auth application-default login` locally. Set `GOOGLE_CLOUD_PROJECT` to the same GCP project, enable the Vertex AI API, and grant the local principal the required Vertex AI permissions before enabling AI assist. Never check credentials into the repository.
 
 ### Feature flags and Phase 0 consent records

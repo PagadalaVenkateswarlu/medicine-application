@@ -11,7 +11,9 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <LocaleProvider>
       <PageScrollProgress />
-      {window.location.pathname === '/shop' ? <CustomerStorefront /> : <App />}
+      {window.location.pathname === '/shop' || window.location.pathname === '/health-hub'
+        ? <CustomerStorefront />
+        : <App />}
     </LocaleProvider>
   </StrictMode>,
 )

@@ -125,6 +125,11 @@ from app.agent_platform import (
     sanitize_audit_payload,
 )
 from app.permissions import DEFAULT_STAFF_PERMISSIONS, STAFF_PERMISSION_KEYS
+from app.core.kms_crypto import field_encryptor
+from app.jobs.cdsco_sync import evaluate_checkout_safety
+from app.api import payments as payments_api
+from app.api import whatsapp_webhook
+from app.middleware.rate_limiter import distributed_rate_limit
 
 logger = logging.getLogger(__name__)
 from app.feature_flags import (
@@ -219,6 +224,21 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 app.add_middleware(MutationRateLimitMiddleware)
+app.include_router(payments_api.router)
+app.include_router(whatsapp_webhook.router)
+
+
+@app.middleware("http")
+async def distributed_security_and_rate_limit(request: Request, call_next: Any) -> Response:
+    path = request.url.path
+    if (
+        path not in ("/healthz", "/readyz")
+        and not path.startswith("/api/webhooks/")
+        and (request.method in {"POST", "PUT", "PATCH", "DELETE"} or path.startswith("/api/ai/"))
+    ):
+        limit = 30 if request.method in {"POST", "PUT", "PATCH", "DELETE"} or path.startswith("/api/ai/") else 120
+        await distributed_rate_limit(request, limit=limit, window_seconds=60)
+    return await call_next(request)
 
 
 def _public_storefront_is_available(store: Store | None) -> bool:
@@ -1377,6 +1397,11 @@ def liveness() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/healthz")
+def healthz() -> dict[str, str]:
+    return {"status": "ok"}
+
+
 @app.get("/health/ready")
 def readiness(db: Session = Depends(get_db)) -> dict[str, str]:
     try:
@@ -1384,6 +1409,102 @@ def readiness(db: Session = Depends(get_db)) -> dict[str, str]:
     except SQLAlchemyError as error:
         raise HTTPException(status_code=503, detail="Database unavailable.") from error
     return {"status": "ready"}
+
+
+@app.get("/readyz")
+def readyz(db: Session = Depends(get_db)) -> dict[str, str]:
+    try:
+        db.execute(select(1))
+    except SQLAlchemyError as error:
+        raise HTTPException(status_code=503, detail="Database unavailable.") from error
+    return {"status": "ready"}
+
+
+class CheckoutItem(BaseModel):
+    drug_id: str
+    salt_name: str
+    schedule_type: str
+    quantity: int = Field(gt=0)
+
+
+class SecureOrderRequest(BaseModel):
+    store_id: str
+    customer_name: str
+    customer_phone: str
+    delivery_address: str
+    patient_egfr: float | None = None
+    items: list[CheckoutItem]
+
+
+@app.post("/api/orders/evaluate-and-create")
+def evaluate_and_create_order(
+    payload: SecureOrderRequest,
+    user: Annotated[AuthenticatedUser, Depends(require_customer)],
+    db: Session = Depends(get_customer_db),
+) -> dict[str, Any]:
+    if any(item.schedule_type.upper() == "X" for item in payload.items):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Schedule X medicines cannot be ordered online under Indian law.",
+        )
+
+    safety_result = evaluate_checkout_safety(
+        db=db,
+        user_id=user.uid,
+        cart_salts=[item.salt_name for item in payload.items],
+        patient_egfr=payload.patient_egfr,
+    )
+    requires_review = safety_result["requires_pharmacist_review"] or any(
+        item.schedule_type.upper() in {"H", "H1"} for item in payload.items
+    )
+    guardrail_status = "FLAGGED_PHARMACIST_REVIEW" if requires_review else "PASSED"
+
+    enc_name = field_encryptor.encrypt_field(payload.customer_name)
+    enc_phone = field_encryptor.encrypt_field(payload.customer_phone)
+    enc_address = field_encryptor.encrypt_field(payload.delivery_address)
+
+    res = db.execute(
+        text(
+            """
+            INSERT INTO online_orders (
+                owner_id, customer_uid, customer_email, store_name, region,
+                customer_name, customer_phone, delivery_address, items,
+                customer_notice_version, customer_name_enc, customer_phone_enc,
+                delivery_address_enc, clinical_guardrail_status, payment_status,
+                requires_pharmacist_review
+            )
+            VALUES (
+                :sid, :uid, :email, '', '', :name, :phone, :address, :items,
+                :notice, :enc_name, :enc_phone, :enc_address, :guardrail,
+                'UNPAID', :requires_review
+            )
+            RETURNING id
+            """
+        ),
+        {
+            "sid": payload.store_id,
+            "uid": user.uid,
+            "email": user.email or "",
+            "name": payload.customer_name,
+            "phone": payload.customer_phone,
+            "address": payload.delivery_address,
+            "items": [item.model_dump() for item in payload.items],
+            "notice": "2026-12-05-v2",
+            "enc_name": enc_name,
+            "enc_phone": enc_phone,
+            "enc_address": enc_address,
+            "guardrail": guardrail_status,
+            "requires_review": requires_review,
+        },
+    )
+    order_id = str(res.scalar_one())
+    db.commit()
+    return {
+        "order_id": order_id,
+        "clinical_guardrail_status": guardrail_status,
+        "requires_pharmacist_review": requires_review,
+        "safety_alerts": safety_result["alerts"],
+    }
 
 
 @app.get("/api/features")

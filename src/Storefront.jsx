@@ -14,6 +14,7 @@ import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
 import { followSystemTheme, getInitialTheme, saveThemePreference } from './lib/themePreference'
 import AccessibilityControls from './AccessibilityControls'
 import MedicineCabinet from './MedicineCabinet'
+import CaregiverAndSosPanel from './components/CaregiverAndSosPanel'
 import MedicineShareLab from './MedicineShareLab'
 import MedicineProductImage from './MedicineProductImage'
 import ProviderMockWorkspace from './ProviderMockWorkspace'
@@ -87,6 +88,9 @@ const categoryDisplayNames = new Map([
 function getStorefrontRouteFromLocation() {
   const searchParams = new URLSearchParams(window.location.search)
   const page = searchParams.get('page')
+  if (window.location.pathname === '/health-hub') {
+    return { page: 'care', category: null, pharmacyId: '' }
+  }
   if (page === 'diagnostic-category') {
     const category = diagnosticCategoryById.get(searchParams.get('category'))
     return category && isLocalDemoBuild()
@@ -907,6 +911,7 @@ export function CustomerStorefront() {
   const [locationSelected, setLocationSelected] = useState(false)
   const [locationName, setLocationName] = useState('')
   const [locationLabel, setLocationLabel] = useState('')
+  const [caregiverNotice, setCaregiverNotice] = useState('')
   const [locationDetailsOpen, setLocationDetailsOpen] = useState(false)
   const locationControlRef = useRef(null)
   const [showMap, setShowMap] = useState(false)
@@ -2497,7 +2502,7 @@ export function CustomerStorefront() {
     onClose={closeCustomerAccount}
   />
 
-  if (!locationSelected) return <main className={storefrontClassName}>
+  if (!locationSelected && window.location.pathname !== '/health-hub') return <main className={storefrontClassName}>
     <header className="storefront-header storefront-header-location-only">
       <a className="storefront-brand" href="/"><MedVBrand /></a>
       <div className="storefront-header-actions is-signed-out">
@@ -3082,6 +3087,21 @@ export function CustomerStorefront() {
     </section>}
     </>}
     {activeStorefrontPage === 'care' && <>
+      {caregiverNotice && <p className="storefront-alert" role="status">{caregiverNotice}</p>}
+      <CaregiverAndSosPanel
+        activeProfile={account ? {
+          name: account.displayName || 'MedVaidya customer',
+          bloodGroup: 'Not Set',
+          allergies: ['None recorded'],
+          activeMedicines: [],
+          emergencyContact: '',
+          abhaAddress: 'Not Linked',
+        } : null}
+        familyProfiles={isLocalDemoBuild() ? [
+          { id: 'demo-family-1', name: 'Synthetic family member', adherencePct: 82, city: 'Demo location', daysOfStockLeft: 4, nextRefillTotal: '₹0 demo' },
+        ] : []}
+        onTriggerRefill={(memberId) => setCaregiverNotice(`Synthetic refill preview for ${memberId}. No payment or order was created.`)}
+      />
     {account && <section className="storefront-health-timeline" aria-labelledby="storefront-health-timeline-title">
       <div className="storefront-health-timeline-heading">
         <div>

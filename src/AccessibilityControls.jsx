@@ -10,7 +10,16 @@ import './AccessibilityControls.css'
 
 export default function AccessibilityControls() {
   const { t } = useLocalization()
-  const [preferences, setPreferences] = useState(() => ({ ...DEFAULT_ACCESSIBILITY_PREFERENCES }))
+  const [preferences, setPreferences] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('medv-accessibility-preferences') || 'null')
+      return saved && typeof saved === 'object'
+        ? { highContrast: saved.highContrast === true, textScale: Number(saved.textScale) || DEFAULT_ACCESSIBILITY_PREFERENCES.textScale }
+        : { ...DEFAULT_ACCESSIBILITY_PREFERENCES }
+    } catch {
+      return { ...DEFAULT_ACCESSIBILITY_PREFERENCES }
+    }
+  })
   const [open, setOpen] = useState(false)
   const controlsRef = useRef(null)
   const triggerRef = useRef(null)
@@ -20,6 +29,11 @@ export default function AccessibilityControls() {
     root.dataset.accessibilityContrast = preferences.highContrast ? 'high' : 'normal'
     root.dataset.textScale = String(preferences.textScale)
     root.style.fontSize = `${preferences.textScale}%`
+    try {
+      localStorage.setItem('medv-accessibility-preferences', JSON.stringify(preferences))
+    } catch {
+      // Preferences remain active for this session when storage is unavailable.
+    }
   }, [preferences])
 
   useEffect(() => {

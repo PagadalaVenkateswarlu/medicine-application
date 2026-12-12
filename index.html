@@ -2,11 +2,24 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#a64e77" />
     <meta name="description" content="MedVaidya pharmacy workspace and customer directory." />
     <link rel="icon" type="image/svg+xml" href="/medv.svg" />
     <title>MedVaidya | Pharmacy workspace</title>
+    <script>
+      try {
+        var prefs = JSON.parse(localStorage.getItem("medv-accessibility-preferences") || "null");
+        if (prefs && typeof prefs === "object") {
+          document.documentElement.dataset.accessibilityContrast = prefs.highContrast ? "high" : "normal";
+          var scale = Number(prefs.textScale);
+          if (Number.isFinite(scale) && scale >= 80 && scale <= 200) {
+            document.documentElement.dataset.textScale = String(scale);
+            document.documentElement.style.fontSize = scale + "%";
+          }
+        }
+      } catch (error) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

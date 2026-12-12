@@ -19,6 +19,7 @@ import MedVBrand from './MedVBrand'
 import ReadAloudButton from './ReadAloudButton'
 import { StorefrontAdmin, StorefrontChatInbox, StorefrontProfile } from './Storefront'
 import VoiceInputButton from './VoiceInputButton'
+import { getUrlTab, setUrlTab } from './utils/platformNavigation'
 import {
   applyActionCode,
   confirmPasswordReset,
@@ -490,7 +491,15 @@ function App() {
     const saved = Number(localStorage.getItem('vm-idle-lock-minutes'))
     return [1, 2, 5, 10].includes(saved) ? saved : 5
   })
-  const [active, setActive] = useState('Overview')
+  const [active, setActive] = useState(() => getUrlTab('Overview'))
+  useEffect(() => {
+    setUrlTab(active)
+  }, [active])
+  useEffect(() => {
+    const syncFromUrl = () => setActive(getUrlTab('Overview'))
+    window.addEventListener('popstate', syncFromUrl)
+    return () => window.removeEventListener('popstate', syncFromUrl)
+  }, [])
   const [medicines, setMedicines] = useState([])
   const [query, setQuery] = useState('')
   const [inventorySearchQuery, setInventorySearchQuery] = useState('')

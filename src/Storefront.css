@@ -13653,3 +13653,56 @@
     transition: none;
   }
 }
+
+/* Production mobile WebView and checkout polish */
+.storefront-page {
+  min-height: 100dvh;
+  padding-right: max(6vw, var(--safe-area-right));
+  padding-bottom: max(40px, calc(var(--safe-area-bottom) + 24px));
+  padding-left: max(6vw, var(--safe-area-left));
+}
+
+.storefront-footer {
+  margin-bottom: var(--safe-area-bottom);
+  contain: layout paint;
+}
+
+.storefront-page :is(button, .storefront-button) {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+.storefront-page :is(input, select, textarea) {
+  scroll-margin-top: 12px;
+}
+
+@media (max-width: 680px) {
+  .storefront-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    padding-top: var(--safe-area-top);
+  }
+
+  .storefront-footer {
+    grid-template-columns: 1fr;
+  }
+
+  .storefront-footer-newsletter,
+  .storefront-footer-columns {
+    width: 100%;
+  }
+
+  .storefront-footer-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .storefront-page :is(.storefront-button, .storefront-footer button),
+  .storefront-page :is(.storefront-quick-order-card button) {
+    width: 100%;
+  }
+
+  .storefront-page [class*="checkout"] {
+    max-width: 100%;
+  }
+}

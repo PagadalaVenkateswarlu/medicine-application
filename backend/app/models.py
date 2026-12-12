@@ -360,6 +360,18 @@ class OnlineOrder(Base):
     customer_name: Mapped[str] = mapped_column(String(100), nullable=False)
     customer_phone: Mapped[str] = mapped_column(String(32), nullable=False)
     delivery_address: Mapped[str] = mapped_column(String(600), nullable=False)
+    customer_name_enc: Mapped[str | None] = mapped_column(Text)
+    customer_phone_enc: Mapped[str | None] = mapped_column(Text)
+    delivery_address_enc: Mapped[str | None] = mapped_column(Text)
+    payment_status: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="UNPAID", server_default="UNPAID"
+    )
+    razorpay_order_id: Mapped[str | None] = mapped_column(String(100))
+    razorpay_payment_id: Mapped[str | None] = mapped_column(String(100))
+    clinical_guardrail_status: Mapped[str] = mapped_column(
+        String(40), nullable=False, default="PENDING_CHECK", server_default="PENDING_CHECK"
+    )
+    pharmacist_verified_by: Mapped[str | None] = mapped_column(String(128))
     items: Mapped[list[dict[str, object]]] = mapped_column(JSONB, nullable=False)
     sourcing_medicine_name: Mapped[str | None] = mapped_column(String(160))
     sourcing_quantity: Mapped[int | None] = mapped_column(Integer)
@@ -614,6 +626,10 @@ class MedicineCabinetItem(Base):
     is_controlled: Mapped[bool | None] = mapped_column(Boolean)
     is_injectable: Mapped[bool | None] = mapped_column(Boolean)
     prescription_required: Mapped[bool | None] = mapped_column(Boolean)
+    safety_status: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="CLEAR", server_default="CLEAR"
+    )
+    safety_alert_note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 

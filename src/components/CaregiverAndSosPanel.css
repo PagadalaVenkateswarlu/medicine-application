@@ -1,0 +1,29 @@
+.caregiver-sos-panel { display: grid; gap: 18px; margin: 18px 0; }
+.caregiver-sos-offline { border-left: 4px solid #b7791f; border-radius: 8px; background: #fff7d6; color: #704a0b; padding: 12px 14px; font-size: 14px; font-weight: 700; }
+.caregiver-sos-card { border: 2px solid #b93f3f; border-radius: 14px; background: #fff4f3; padding: 18px; box-shadow: 0 8px 24px rgb(120 45 45 / 10%); }
+.caregiver-sos-card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 1px solid #ecc6c3; padding-bottom: 12px; }
+.caregiver-sos-badge { display: inline-block; border-radius: 999px; background: #b93f3f; color: #fff; padding: 5px 9px; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.caregiver-sos-card-heading h2 { margin-top: 6px; font-size: 22px; }
+.caregiver-sos-blood { text-align: right; }
+.caregiver-sos-blood span { display: block; color: #6f7772; font-size: 12px; }
+.caregiver-sos-blood strong { color: #a72f2f; font-size: 28px; }
+.caregiver-sos-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.caregiver-sos-medicines { grid-column: 1 / -1; }
+.caregiver-sos-grid p { margin: 4px 0 0; }
+.caregiver-sos-grid ul { margin: 6px 0 0; padding-left: 20px; }
+.caregiver-family-panel { border: 1px solid #dfe7df; border-radius: 14px; background: #fff; padding: 18px; }
+.caregiver-family-panel h2 { margin: 0 0 12px; }
+.caregiver-family-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.caregiver-family-card { display: flex; min-height: 130px; flex-direction: column; justify-content: space-between; border: 1px solid #e1e7e1; border-radius: 10px; padding: 14px; }
+.caregiver-family-card-heading { display: flex; justify-content: space-between; gap: 10px; }
+.caregiver-family-card-heading span { border-radius: 999px; padding: 3px 7px; font-size: 11px; font-weight: 800; }
+.caregiver-family-card-heading .good { background: #dff3e6; color: #22643f; }
+.caregiver-family-card-heading .review { background: #fde8e6; color: #9b3636; }
+.caregiver-family-card p { color: #69756f; font-size: 13px; }
+.caregiver-family-card button { width: 100%; min-height: 42px; border: 0; border-radius: 8px; background: #397c64; color: #fff; font-weight: 800; }
+.caregiver-family-empty { color: #69756f; }
+@media (max-width: 680px) {
+  .caregiver-sos-grid, .caregiver-family-grid { grid-template-columns: 1fr; }
+  .caregiver-sos-medicines { grid-column: auto; }
+  .caregiver-sos-card-heading { flex-direction: row; }
+}

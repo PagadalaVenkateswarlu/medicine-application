@@ -11,6 +11,8 @@
     "mobile:build": "node scripts/build-mobile.mjs",
     "mobile:demo": "node scripts/build-mobile-demo.mjs",
     "test:demo": "node --test src/lib/localDemoApi.test.js src/lib/medicineShareRules.test.js src/lib/medicineShareApi.test.js src/lib/mockMarketplaceSafety.test.js src/lib/mockAiOrchestrator.test.js src/lib/featurePhotoCatalog.test.js src/lib/supportContact.test.js src/lib/providerFeatureNavigation.test.js src/lib/customerFeatureNavigation.test.js scripts/production-build-policy.test.js scripts/localization-coverage.test.js src/lib/themePreference.test.js src/lib/accessibilityPreferences.test.js",
+    "check:i18n": "node scripts/check_i18n_keys.mjs",
+    "test:backend": "bash scripts/run-backend-tests.sh",
     "lint": "oxlint",
     "preview": "vite preview --host 0.0.0.0 --port 4173"
   },
