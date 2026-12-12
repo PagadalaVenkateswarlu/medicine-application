@@ -41,6 +41,46 @@ spec:
               value: /var/run/secrets/database/sendgrid-api-key
             - name: PRESCRIPTION_ENCRYPTION_KEY_FILE
               value: /var/run/secrets/database/prescription-encryption-keyring.json
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: api-database-credentials
+                  key: REDIS_URL
+            - name: RAZORPAY_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: api-database-credentials
+                  key: RAZORPAY_KEY_ID
+            - name: RAZORPAY_KEY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: api-database-credentials
+                  key: RAZORPAY_KEY_SECRET
+            - name: RAZORPAY_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: api-database-credentials
+                  key: RAZORPAY_WEBHOOK_SECRET
+            - name: WHATSAPP_VERIFY_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: api-database-credentials
+                  key: WHATSAPP_VERIFY_TOKEN
+            - name: WHATSAPP_APP_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: api-database-credentials
+                  key: WHATSAPP_APP_SECRET
+            - name: WHATSAPP_ACCESS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: api-database-credentials
+                  key: WHATSAPP_ACCESS_TOKEN
+            - name: WHATSAPP_PHONE_NUMBER_ID
+              valueFrom:
+                secretKeyRef:
+                  name: api-database-credentials
+                  key: WHATSAPP_PHONE_NUMBER_ID
           ports:
             - name: http
               containerPort: 8000
