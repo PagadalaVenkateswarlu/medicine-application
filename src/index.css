@@ -51,3 +51,14 @@ textarea:focus-visible {
   background: #dcebdd;
   color: #2e5941;
 }
+
+html[data-theme="high-contrast"] {
+  --ink: #000;
+  --muted: #262626;
+  --line: #4d4d4d;
+  --paper: #fff;
+  --page: #fff;
+  background: #fff;
+  color: #000;
+  filter: contrast(1.12);
+}

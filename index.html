@@ -8,17 +8,18 @@
     <link rel="icon" type="image/svg+xml" href="/medv.svg" />
     <title>MedVaidya | Pharmacy workspace</title>
     <script>
-      try {
-        var prefs = JSON.parse(localStorage.getItem("medv-accessibility-preferences") || "null");
-        if (prefs && typeof prefs === "object") {
-          document.documentElement.dataset.accessibilityContrast = prefs.highContrast ? "high" : "normal";
-          var scale = Number(prefs.textScale);
-          if (Number.isFinite(scale) && scale >= 80 && scale <= 200) {
-            document.documentElement.dataset.textScale = String(scale);
+      (function () {
+        try {
+          var contrast = localStorage.getItem("med_ui_contrast_v1");
+          if (contrast === "high-contrast") {
+            document.documentElement.setAttribute("data-theme", "high-contrast");
+          }
+          var scale = Number(localStorage.getItem("med_ui_text_scale_v1"));
+          if (scale >= 80 && scale <= 200) {
             document.documentElement.style.fontSize = scale + "%";
           }
-        }
-      } catch (error) {}
+        } catch (error) {}
+      })();
     </script>
   </head>
   <body>

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import asyncio
 import hashlib
 import html
 import json
@@ -126,7 +127,7 @@ from app.agent_platform import (
 )
 from app.permissions import DEFAULT_STAFF_PERMISSIONS, STAFF_PERMISSION_KEYS
 from app.core.kms_crypto import field_encryptor
-from app.jobs.cdsco_sync import evaluate_checkout_safety
+from app.jobs.cdsco_sync import evaluate_checkout_safety as evaluate_checkout_safety_sync
 from app.api import payments as payments_api
 from app.api import whatsapp_webhook
 from app.middleware.rate_limiter import distributed_rate_limit
@@ -1436,8 +1437,23 @@ class SecureOrderRequest(BaseModel):
     items: list[CheckoutItem]
 
 
+async def evaluate_checkout_safety(
+    db: Session,
+    user_id: str,
+    cart_salts: list[str],
+    patient_egfr: float | None,
+) -> dict[str, Any]:
+    return await asyncio.to_thread(
+        evaluate_checkout_safety_sync,
+        db=db,
+        user_id=user_id,
+        cart_salts=cart_salts,
+        patient_egfr=patient_egfr,
+    )
+
+
 @app.post("/api/orders/evaluate-and-create")
-def evaluate_and_create_order(
+async def evaluate_and_create_order(
     payload: SecureOrderRequest,
     user: Annotated[AuthenticatedUser, Depends(require_customer)],
     db: Session = Depends(get_customer_db),
@@ -1448,7 +1464,7 @@ def evaluate_and_create_order(
             detail="Schedule X medicines cannot be ordered online under Indian law.",
         )
 
-    safety_result = evaluate_checkout_safety(
+    safety_result = await evaluate_checkout_safety(
         db=db,
         user_id=user.uid,
         cart_salts=[item.salt_name for item in payload.items],
