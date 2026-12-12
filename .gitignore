@@ -34,3 +34,6 @@ __pycache__/
 *.njsproj
 *.sln
 *.sw?
+
+# Filled GCP production placeholder values
+gcp-prod-values.json

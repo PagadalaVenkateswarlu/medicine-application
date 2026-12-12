@@ -1,105 +1,97 @@
 #!/usr/bin/env python3
-"""Configure production Kubernetes placeholders and run the release policy gate."""
 
-from __future__ import annotations
+"""
+Replaces all __REQUIRED_...__ placeholders in deploy/k8s/*.yaml with real GCP values
+and runs scripts/check_release_policy.py --deployment-ready to verify readiness.
+"""
 
-import argparse
-import getpass
+import glob
 import json
-import re
+import os
 import subprocess
 import sys
-from pathlib import Path
+
+REQUIRED_KEYS = [
+    "__REQUIRED_PROJECT_ID__",
+    "__REQUIRED_NAMESPACE__",
+    "__REQUIRED_DOMAIN__",
+    "__REQUIRED_CLOUD_SQL_INSTANCE__",
+    "__REQUIRED_DATABASE_NAME__",
+    "__REQUIRED_ARTIFACT_REPOSITORY__",
+    "__REQUIRED_IMAGE_TAG__",
+    "__REQUIRED_MEDICINE_IMAGE_BUCKET__",
+    "__REQUIRED_VERIFIED_SENDER_EMAIL__",
+    "__REQUIRED_CLOUD_ARMOR_POLICY__",
+    "__REQUIRED_API_GSA_EMAIL__",
+    "__REQUIRED_MIGRATION_GSA_EMAIL__",
+    "__REQUIRED_RETENTION_GSA_EMAIL__",
+    "__REQUIRED_DB_USER_SECRET__",
+    "__REQUIRED_DB_PASSWORD_SECRET__",
+    "__REQUIRED_MIGRATION_DB_USER_SECRET__",
+    "__REQUIRED_MIGRATION_DB_PASSWORD_SECRET__",
+    "__REQUIRED_RETENTION_DB_USER_SECRET__",
+    "__REQUIRED_RETENTION_DB_PASSWORD_SECRET__",
+    "__REQUIRED_PRESCRIPTION_ENCRYPTION_SECRET__",
+    "__REQUIRED_SENDGRID_SECRET__",
+    "__REQUIRED_REDIS_URL_SECRET__",
+    "__REQUIRED_RAZORPAY_KEY_ID_SECRET__",
+    "__REQUIRED_RAZORPAY_KEY_SECRET_SECRET__",
+    "__REQUIRED_RAZORPAY_WEBHOOK_SECRET_SECRET__",
+    "__REQUIRED_WHATSAPP_VERIFY_TOKEN_SECRET__",
+    "__REQUIRED_WHATSAPP_APP_SECRET_SECRET__",
+    "__REQUIRED_WHATSAPP_ACCESS_TOKEN_SECRET__",
+    "__REQUIRED_WHATSAPP_PHONE_ID_SECRET__",
+]
 
 
-ROOT = Path(__file__).resolve().parents[1]
-K8S_DIR = ROOT / "deploy" / "k8s"
-PLACEHOLDER_PATTERN = re.compile(r"__REQUIRED_[A-Z0-9_]+__")
+def main():
+    values = {}
 
+    if len(sys.argv) == 2 and os.path.isfile(sys.argv[1]):
+        with open(sys.argv[1], "r", encoding="utf-8") as file:
+            values = json.load(file)
 
-def discover_placeholders() -> list[str]:
-    placeholders: set[str] = set()
-    for path in sorted(K8S_DIR.glob("*.yaml")):
-        placeholders.update(PLACEHOLDER_PATTERN.findall(path.read_text(encoding="utf-8")))
-    return sorted(placeholders)
+        missing = [key for key in REQUIRED_KEYS if not str(values.get(key, "")).strip()]
+        if missing:
+            print("Aborted: missing values for:")
+            for key in missing:
+                print(f"- {key}")
+            sys.exit(1)
+    else:
+        print("Enter your GCP production values (leave blank to abort):")
+        for key in REQUIRED_KEYS:
+            value = input(f"{key}: ").strip()
+            if not value:
+                print(f"Aborted: {key} cannot be empty.")
+                sys.exit(1)
+            values[key] = value
 
+    replacement_values = dict(values)
+    if "__REQUIRED_API_GSA_EMAIL__" in replacement_values:
+        replacement_values["__REQUIRED_GSA_EMAIL__"] = replacement_values[
+            "__REQUIRED_API_GSA_EMAIL__"
+        ]
 
-def load_values(config_path: Path | None, placeholders: list[str]) -> dict[str, str]:
-    values: dict[str, str] = {}
-    if config_path is not None:
-        data = json.loads(config_path.read_text(encoding="utf-8"))
-        if not isinstance(data, dict):
-            raise ValueError("JSON configuration must contain a top-level object.")
-        values.update({str(key): str(value).strip() for key, value in data.items()})
+    yaml_files = sorted(glob.glob("deploy/k8s/*.yaml"))
 
-    if sys.stdin.isatty() and not config_path:
-        print("Enter each Kubernetes placeholder value:")
-        for placeholder in placeholders:
-            label = placeholder.strip("_").lower()
-            if "SECRET" in placeholder or "PASSWORD" in placeholder:
-                value = getpass.getpass(f"{placeholder}: ")
-            else:
-                value = input(f"{placeholder}: ").strip()
-            values[placeholder] = value
+    for filepath in yaml_files:
+        with open(filepath, "r", encoding="utf-8") as file:
+            content = file.read()
 
-    missing = [placeholder for placeholder in placeholders if not values.get(placeholder)]
-    if missing:
-        raise ValueError(
-            "Missing values for: " + ", ".join(missing)
-        )
-    return values
+        for placeholder, real_value in replacement_values.items():
+            content = content.replace(placeholder, str(real_value))
 
+        with open(filepath, "w", encoding="utf-8") as file:
+            file.write(content)
 
-def replace_placeholders(values: dict[str, str]) -> list[Path]:
-    changed: list[Path] = []
-    for path in sorted(K8S_DIR.glob("*.yaml")):
-        original = path.read_text(encoding="utf-8")
-        updated = original
-        for placeholder, value in values.items():
-            updated = updated.replace(placeholder, value)
-        if updated != original:
-            path.write_text(updated, encoding="utf-8")
-            changed.append(path)
-    return changed
+        print(f"Updated: {filepath}")
 
-
-def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Replace deployment placeholders and verify production policy."
+    print("\nRunning release policy verification gate...")
+    result = subprocess.run(
+        [sys.executable, "scripts/check_release_policy.py", "--deployment-ready"]
     )
-    parser.add_argument(
-        "--config",
-        type=Path,
-        help="JSON object mapping __REQUIRED_...__ placeholders to real values.",
-    )
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="List discovered placeholders without changing or prompting.",
-    )
-    args = parser.parse_args()
-
-    placeholders = discover_placeholders()
-    if args.dry_run:
-        print("\n".join(placeholders))
-        return 0
-
-    try:
-        values = load_values(args.config, placeholders)
-    except (OSError, json.JSONDecodeError, ValueError) as error:
-        print(f"Configuration error: {error}", file=sys.stderr)
-        return 2
-
-    changed = replace_placeholders(values)
-    print(f"Updated {len(changed)} Kubernetes manifest(s).")
-
-    policy = subprocess.run(
-        [sys.executable, "scripts/check_release_policy.py", "--deployment-ready"],
-        cwd=ROOT,
-        check=False,
-    )
-    return policy.returncode
+    sys.exit(result.returncode)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()
