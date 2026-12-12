@@ -130,8 +130,9 @@ from app.jobs.cdsco_sync import evaluate_checkout_safety as evaluate_checkout_sa
 from app.api import payments as payments_api
 from app.api import caregiver as caregiver_api
 from app.api import whatsapp_webhook
-from app.api import abdm_and_labs, clinic_pad, erp_sync, generics_and_teleconsult
+from app.api import abdm_and_labs, clinic_pad, erp_sync, generics_and_teleconsult, store_analytics
 from app.api import logistics as logistics_api
+from app.api import orders_and_shipments
 from app.api import privacy_and_push, vision_scanner
 from app.middleware.rate_limiter import distributed_rate_limit
 from app.services.provider_adapters import ProviderUnavailable
@@ -240,6 +241,8 @@ app.include_router(erp_sync.router)
 app.include_router(abdm_and_labs.router)
 app.include_router(clinic_pad.router)
 app.include_router(privacy_and_push.router)
+app.include_router(store_analytics.router)
+app.include_router(orders_and_shipments.router)
 
 
 @app.middleware("http")
@@ -1227,7 +1230,12 @@ def _build_label_information(
     }
 
 
+def _medicine_reserved_qty(row: Medicine) -> int:
+    return int(getattr(row, "reserved_qty", 0) or 0)
+
+
 def _jsonable_medicine(row: Medicine, *, include_sales: bool = True) -> dict[str, Any]:
+    reserved_qty = _medicine_reserved_qty(row)
     value = {
         "id": int(row.id),
         "name": row.name,
@@ -1239,6 +1247,8 @@ def _jsonable_medicine(row: Medicine, *, include_sales: bool = True) -> dict[str
         "company": row.company,
         "category": row.category,
         "stock": row.stock,
+        "reserved_qty": reserved_qty,
+        "available_stock": max(0, row.stock - reserved_qty),
         "price": float(row.price),
         "expiry": row.expiry,
         "icon": row.icon,
@@ -1404,7 +1414,8 @@ def _staff_workspace_data(
         medicines = [
             medicine
             for medicine in medicines
-            if medicine.get("stock", 0) > 0 and not medicine.get("prescription_required")
+            if medicine.get("available_stock", medicine.get("stock", 0)) > 0
+            and not medicine.get("prescription_required")
         ]
     return {
         "medicines": medicines,
@@ -2763,7 +2774,7 @@ def _search_public_catalog(
                 "company": medicine.company,
                 "category": medicine.category,
                 "price": str(medicine.price),
-                "available": medicine.stock > 0,
+                "available": medicine.stock > _medicine_reserved_qty(medicine),
                 "prescription_required": medicine.prescription_required,
                 "image_url": public_product_image_url(
                     getattr(medicine, "image_object_name", None)
@@ -3100,7 +3111,7 @@ def _store_chat_bot_reply(
         medicine = max(matches, key=lambda item: len(item.name))
         availability = (
             "currently listed as available"
-            if medicine.stock > 0
+            if medicine.stock > _medicine_reserved_qty(medicine)
             else "currently listed as out of stock"
         )
         prescription = (
@@ -3311,7 +3322,7 @@ def create_public_order(
     requires_review = prescription_scan is not None
     for line in body.items:
         medicine = medicine_map[line.medicine_id]
-        if medicine.stock < line.quantity:
+        if medicine.stock - _medicine_reserved_qty(medicine) < line.quantity:
             raise HTTPException(
                 status_code=409,
                 detail=f"{medicine.name} does not have enough stock for this request.",
@@ -3575,6 +3586,49 @@ def update_store_order(
                     prescription_scan.encryption_key_version,
                 )
                 order.bill = None
+    if order.stock_reserved and body.status in {"declined", "completed"}:
+        for item in _order_items(order):
+            try:
+                medicine_id = int(item.get("drug_id", item.get("medicine_id")))
+                quantity = int(item.get("quantity"))
+            except (AttributeError, TypeError, ValueError) as error:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Reserved order items could not be verified; the order status was not changed.",
+                ) from error
+            if medicine_id <= 0 or quantity <= 0:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Reserved order items could not be verified; the order status was not changed.",
+                )
+            stock_update = db.execute(
+                text(
+                    """
+                    UPDATE medicines
+                    SET reserved_qty = reserved_qty - :quantity,
+                        stock = CASE
+                            WHEN :consume_stock THEN stock - :quantity
+                            ELSE stock
+                        END
+                    WHERE id = :medicine_id
+                      AND owner_id = :owner_id
+                      AND reserved_qty >= :quantity
+                      AND (NOT :consume_stock OR stock >= :quantity)
+                    """
+                ),
+                {
+                    "quantity": quantity,
+                    "medicine_id": medicine_id,
+                    "owner_id": user.uid,
+                    "consume_stock": body.status == "completed",
+                },
+            )
+            if stock_update.rowcount != 1:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Reserved stock could not be reconciled; the order status was not changed.",
+                )
+        order.stock_reserved = False
     if prescription_scan is not None:
         if body.status == "reviewing":
             prescription_scan.review_status = "in_review"
@@ -5249,7 +5303,7 @@ def get_owner_insights(
     low_stock = db.scalar(
         select(func.count(Medicine.id)).where(
             Medicine.owner_id == user.uid,
-            Medicine.stock <= 10,
+            Medicine.stock - Medicine.reserved_qty <= 10,
         )
     ) or 0
     expiring = db.scalar(
@@ -6186,7 +6240,7 @@ def customer_ai_chat(
             "id": medicine.id,
             "name": medicine.name,
             "price": str(medicine.price),
-            "available": medicine.stock > 0,
+            "available": medicine.stock > _medicine_reserved_qty(medicine),
             "prescription_required": medicine.prescription_required,
         }
         for medicine in medicines
@@ -6895,6 +6949,12 @@ def update_medicine(
     )
     if medicine is None:
         raise HTTPException(status_code=404, detail="Medicine not found.")
+    reserved_qty = _medicine_reserved_qty(medicine)
+    if body.stock < reserved_qty:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Stock cannot be reduced below {reserved_qty} units reserved for orders.",
+        )
     if user.role == "staff" and (
         body.public_listed != medicine.public_listed
         or body.prescription_required != medicine.prescription_required
@@ -6943,6 +7003,11 @@ def delete_medicine(
     )
     if medicine is None:
         raise HTTPException(status_code=404, detail="Medicine not found.")
+    if _medicine_reserved_qty(medicine):
+        raise HTTPException(
+            status_code=409,
+            detail="This medicine cannot be deleted while stock is reserved for customer orders.",
+        )
     if medicine.image_object_name:
         try:
             delete_product_image(medicine.image_object_name)
@@ -6997,7 +7062,10 @@ def record_transaction(
             raise HTTPException(status_code=422, detail="Explicit customer consent is required.")
         if settings is None or not settings.privacy_contact_email:
             raise HTTPException(status_code=422, detail="Configure a privacy contact before saving customer details.")
-    if body.type == "sale" and medicine.stock < body.quantity:
+    if (
+        body.type == "sale"
+        and medicine.stock - _medicine_reserved_qty(medicine) < body.quantity
+    ):
         raise HTTPException(status_code=422, detail="Insufficient stock.")
 
     total = (body.unitPrice * body.quantity).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)

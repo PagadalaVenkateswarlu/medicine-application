@@ -91,6 +91,72 @@ class PrivacySettings(Base):
     store: Mapped[Store] = relationship(back_populates="privacy")
 
 
+class PatientBiomarker(Base):
+    __tablename__ = "patient_biomarkers"
+    __table_args__ = (
+        Index("ix_patient_biomarkers_subject_created", "subject_uid", "created_at"),
+        CheckConstraint(
+            "source IN ('local_pdf', 'synthetic_biomarker', 'vertex_gemini')",
+            name="ck_patient_biomarkers_source",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    subject_uid: Mapped[str] = mapped_column(String(128), nullable=False)
+    values_enc: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class Shipment(Base):
+    __tablename__ = "shipments"
+    __table_args__ = (
+        UniqueConstraint("order_id", name="uq_shipments_order"),
+        CheckConstraint(
+            "pickup_latitude BETWEEN -90 AND 90 AND drop_latitude BETWEEN -90 AND 90",
+            name="ck_shipments_latitude_bounds",
+        ),
+        CheckConstraint(
+            "pickup_longitude BETWEEN -180 AND 180 AND drop_longitude BETWEEN -180 AND 180",
+            name="ck_shipments_longitude_bounds",
+        ),
+        CheckConstraint(
+            "status IN ('OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED')",
+            name="ck_shipments_status",
+        ),
+        Index("ix_shipments_owner_created", "owner_id", "created_at"),
+        Index("ix_shipments_customer_created", "customer_uid", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    order_id: Mapped[int] = mapped_column(
+        ForeignKey("online_orders.id", ondelete="CASCADE"), nullable=False
+    )
+    owner_id: Mapped[str] = mapped_column(
+        ForeignKey("stores.id", ondelete="CASCADE"), nullable=False
+    )
+    customer_uid: Mapped[str] = mapped_column(String(128), nullable=False)
+    pickup_latitude: Mapped[float] = mapped_column(Float, nullable=False)
+    pickup_longitude: Mapped[float] = mapped_column(Float, nullable=False)
+    drop_latitude: Mapped[float] = mapped_column(Float, nullable=False)
+    drop_longitude: Mapped[float] = mapped_column(Float, nullable=False)
+    cold_chain_required: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="OUT_FOR_DELIVERY", server_default="OUT_FOR_DELIVERY"
+    )
+    telemetry_json: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
 class Medicine(Base):
     __tablename__ = "medicines"
     __table_args__ = (
@@ -113,6 +179,7 @@ class Medicine(Base):
     stock: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=0, server_default="0")
     sales: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    reserved_qty: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     expiry: Mapped[str | None] = mapped_column(String(32))
     icon: Mapped[str] = mapped_column(String(32), nullable=False, default="pill", server_default="pill")
     tone: Mapped[str] = mapped_column(String(32), nullable=False, default="mint", server_default="mint")
@@ -301,14 +368,19 @@ class PrivacyRequestLog(Base):
     __table_args__ = (Index("ix_privacy_request_owner_completed", "owner_id", "completed_at"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    owner_id: Mapped[str] = mapped_column(
-        ForeignKey("stores.id", ondelete="CASCADE"), nullable=False
+    owner_id: Mapped[str | None] = mapped_column(
+        ForeignKey("stores.id", ondelete="CASCADE")
     )
+    subject_uid: Mapped[str | None] = mapped_column(String(128))
     request_type: Mapped[str] = mapped_column(String(40), nullable=False)
     verification_method: Mapped[str] = mapped_column(String(40), nullable=False)
     records_anonymized: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    itemized_counts: Mapped[dict | None] = mapped_column(JSONB)
+    previous_receipt_hash: Mapped[str | None] = mapped_column(String(64))
+    receipt_hash: Mapped[str | None] = mapped_column(String(64))
+    dry_run: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     completed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -353,6 +425,9 @@ class OnlineOrder(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     order_group_id: Mapped[UUID | None] = mapped_column(Uuid)
+    stock_reserved: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     owner_id: Mapped[str] = mapped_column(
         ForeignKey("stores.id", ondelete="CASCADE"), nullable=False
     )

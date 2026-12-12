@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import asyncio
+import os
 import re
 from typing import Annotated, Literal
 from uuid import uuid4
@@ -22,6 +22,18 @@ from app.services.logistics_router import group_by_store, synthetic_delivery_quo
 from app.services.provider_adapters import adapter_mode
 
 router = APIRouter(tags=["logistics"])
+
+
+def _atomic_stock_reservation_enabled() -> bool:
+    value = os.environ.get("ENABLE_ATOMIC_STOCK_RESERVATION", "true").strip().casefold()
+    if value in {"1", "true", "yes", "on"}:
+        return True
+    if value in {"0", "false", "no", "off"}:
+        return False
+    raise HTTPException(
+        status_code=503,
+        detail="ENABLE_ATOMIC_STOCK_RESERVATION must be a boolean value.",
+    )
 
 
 class SplitOrderItem(BaseModel):
@@ -51,7 +63,7 @@ class DeliveryQuoteInput(BaseModel):
 
 
 @router.post("/api/orders/split", status_code=status.HTTP_201_CREATED)
-async def create_split_orders(
+def create_split_orders(
     body: SplitOrderInput,
     user: Annotated[AuthenticatedUser, Depends(require_customer)],
     db: Session = Depends(get_customer_db),
@@ -62,16 +74,21 @@ async def create_split_orders(
     if len({item.medicine_id for item in body.items}) != len(body.items):
         raise HTTPException(status_code=422, detail="Each medicine may appear only once in a split order.")
 
+    reserve_stock = _atomic_stock_reservation_enabled()
+    lock_clause = "FOR UPDATE OF medicine" if reserve_stock else ""
     medicine_rows = db.execute(
         text(
-            """
+            f"""
             SELECT medicine.id, medicine.owner_id, medicine.name, medicine.generic,
-                   medicine.category, medicine.prescription_required, store.store_name,
-                   store.region, medicine.public_listed
+                   medicine.category, medicine.prescription_required, medicine.stock,
+                   medicine.reserved_qty, medicine.public_listed,
+                   store.store_name, store.region
             FROM medicines AS medicine
             JOIN stores AS store ON store.id = medicine.owner_id
             WHERE medicine.id = ANY(:medicine_ids)
               AND store.public_storefront_enabled IS TRUE
+            ORDER BY medicine.id
+            {lock_clause}
             """
         ),
         {"medicine_ids": [item.medicine_id for item in body.items]},
@@ -85,6 +102,11 @@ async def create_split_orders(
         row = by_id[item.medicine_id]
         if not row["public_listed"] or row["owner_id"] != item.store_id:
             raise HTTPException(status_code=404, detail="One or more requested medicines are unavailable.")
+        if reserve_stock and int(row["stock"]) - int(row["reserved_qty"]) < item.quantity:
+            raise HTTPException(
+                status_code=409,
+                detail=f"{row['name']} does not have enough unreserved stock.",
+            )
         category = str(row["category"] or "").strip()
         if re.fullmatch(r"(?:schedule[\s-]*)?x", category, flags=re.IGNORECASE):
             raise HTTPException(
@@ -114,8 +136,7 @@ async def create_split_orders(
         raise HTTPException(status_code=422, detail="A split order must include at least two stores.")
 
     salts = [str(item["salt_name"]) for item in enriched if item["salt_name"]]
-    safety_result = await asyncio.to_thread(
-        evaluate_checkout_safety,
+    safety_result = evaluate_checkout_safety(
         db=db,
         user_id=user.uid,
         cart_salts=salts,
@@ -135,6 +156,41 @@ async def create_split_orders(
         store = by_id[int(items[0]["medicine_id"])]
         if str(store["owner_id"]) != store_id:
             raise HTTPException(status_code=409, detail="Store ownership changed during order validation.")
+        if reserve_stock:
+            for item in items:
+                db.execute(
+                    text(
+                        "SELECT set_config('app.stock_reservation_medicine_id', :medicine_id, true), "
+                        "set_config('app.stock_reservation_owner_id', :owner_id, true), "
+                        "set_config('app.stock_reservation_customer_uid', :customer_uid, true)"
+                    ),
+                    {
+                        "medicine_id": str(item["medicine_id"]),
+                        "owner_id": store_id,
+                        "customer_uid": user.uid,
+                    },
+                )
+                reservation = db.execute(
+                    text(
+                        """
+                        UPDATE medicines
+                        SET reserved_qty = reserved_qty + :quantity
+                        WHERE id = :medicine_id
+                          AND owner_id = :owner_id
+                          AND stock - reserved_qty >= :quantity
+                        """
+                    ),
+                    {
+                        "quantity": item["quantity"],
+                        "medicine_id": item["medicine_id"],
+                        "owner_id": store_id,
+                    },
+                )
+                if reservation.rowcount != 1:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"{item['name']} no longer has enough unreserved stock.",
+                    )
         result = db.execute(
             text(
                 """
@@ -143,13 +199,13 @@ async def create_split_orders(
                     customer_name, customer_phone, delivery_address, items,
                     customer_notice_version, customer_name_enc, customer_phone_enc,
                     delivery_address_enc, clinical_guardrail_status, payment_status,
-                    requires_pharmacist_review, order_group_id
+                    requires_pharmacist_review, order_group_id, stock_reserved
                 )
                 VALUES (
                     :owner_id, :customer_uid, '', :store_name, :region,
                     '', '', '', :items, '2026-12-05-v2', :customer_name_enc,
                     :customer_phone_enc, :delivery_address_enc, :guardrail_status,
-                    'UNPAID', :requires_review, :order_group_id
+                    'UNPAID', :requires_review, :order_group_id, :stock_reserved
                 )
                 RETURNING id
                 """
@@ -175,6 +231,7 @@ async def create_split_orders(
                 "guardrail_status": guardrail_status,
                 "requires_review": requires_review,
                 "order_group_id": order_group_id,
+                "stock_reserved": reserve_stock,
             },
         )
         created_orders.append(
@@ -187,6 +244,7 @@ async def create_split_orders(
         "orders": created_orders,
         "clinical_guardrail_status": guardrail_status,
         "requires_pharmacist_review": requires_review,
+        "stock_reserved": reserve_stock,
         "payment_status": "UNPAID",
         "safety_alerts": safety_result["alerts"],
         "delivery_booking_created": False,

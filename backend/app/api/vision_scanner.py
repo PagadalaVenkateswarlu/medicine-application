@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import binascii
 import os
+import re
 import shutil
 import subprocess
 from io import BytesIO
@@ -49,6 +50,43 @@ def _require_consent(db: Session, subject_uid: str, notice_version: str) -> None
         raise HTTPException(status_code=409, detail="Vision scanner consent notice changed; review and consent again.")
 
 
+def _cdsco_recall_check(db: Session, recognized_text: str) -> dict[str, object]:
+    match = re.search(
+        r"\b(?:batch(?:\s*(?:no\.?|number))?|lot)\s*(?:no\.?)?\s*[:#-]?\s*"
+        r"([A-Z0-9][A-Z0-9/-]{2,29})\b",
+        recognized_text,
+        flags=re.IGNORECASE,
+    )
+    if match is None:
+        return {"status": "batch_unreadable", "matches": []}
+    batch_number = match.group(1).strip().upper()
+    matches = db.execute(
+        text(
+            """
+            SELECT drug_name, manufacturer, reason, alert_date
+            FROM cdsco_recall_registry
+            WHERE UPPER(TRIM(batch_number)) = :batch_number
+            ORDER BY alert_date DESC
+            LIMIT 5
+            """
+        ),
+        {"batch_number": batch_number},
+    ).mappings().all()
+    return {
+        "status": "match_found" if matches else "no_match_found",
+        "batch_number": batch_number,
+        "matches": [
+            {
+                "drug_name": row["drug_name"],
+                "manufacturer": row["manufacturer"],
+                "reason": row["reason"],
+                "alert_date": row["alert_date"].isoformat(),
+            }
+            for row in matches
+        ],
+    }
+
+
 @router.post("/scan")
 def scan_image(
     body: VisionScanInput,
@@ -60,16 +98,20 @@ def scan_image(
     environment = os.environ.get("APP_ENV", "production").strip().casefold()
     mode = os.environ.get("VISION_SCANNER_MODE")
     if mode is None:
-        mode = "synthetic" if environment == "development" else "disabled"
+        mode = "synthetic_vlm" if environment == "development" else "disabled"
     mode = mode.strip().casefold()
-    if mode not in {"synthetic", "local_ocr", "disabled"}:
+    if mode == "synthetic":
+        mode = "synthetic_vlm"
+    if mode not in {"synthetic_vlm", "local_ocr", "vertex_gemini", "disabled"}:
         raise HTTPException(
             status_code=503,
-            detail="VISION_SCANNER_MODE must be synthetic, local_ocr, or disabled.",
+            detail="VISION_SCANNER_MODE must be synthetic_vlm, local_ocr, vertex_gemini, or disabled.",
         )
     if mode == "disabled":
         raise HTTPException(status_code=503, detail="Vision scanning is not configured.")
-    if mode == "synthetic":
+    if mode == "vertex_gemini":
+        raise HTTPException(status_code=503, detail="The Vertex Gemini vision adapter is not configured.")
+    if mode == "synthetic_vlm":
         require_synthetic_test_identity(user)
     elif environment == "staging":
         require_synthetic_test_identity(user)
@@ -123,6 +165,7 @@ def scan_image(
             extracted_text = result.stdout.decode("utf-8").strip()[:10000]
         except UnicodeDecodeError as error:
             raise HTTPException(status_code=422, detail="Local OCR returned invalid text.") from error
+        recall_check = _cdsco_recall_check(db, extracted_text)
         db.execute(
             text(
                 """
@@ -136,8 +179,17 @@ def scan_image(
         db.commit()
         return {
             "status": "local_ocr",
+            "mode": "local_ocr",
             "scan_type": body.scan_type,
             "recognized_text": extracted_text,
+            "structured_extraction": {
+                "medicine_name": None,
+                "strength": None,
+                "batch_number": recall_check.get("batch_number"),
+                "expiry_date": None,
+                "confidence": 0.0,
+            },
+            "recall_check": recall_check,
             "provider": "local_tesseract",
             "image_stored": False,
             "image_sent_to_provider": False,
@@ -145,19 +197,24 @@ def scan_image(
             "disclaimer": "This is unverified OCR text, not an AI identification, diagnosis, substitution, or dispensing decision. Confirm the exact product with a pharmacist.",
         }
 
-    sample_name = "SYNTHETIC SAMPLE LABEL"
     return {
         "status": "synthetic_preview",
+        "mode": "synthetic_vlm",
         "scan_type": body.scan_type,
-        "candidates": [
-            {
-                "label": sample_name,
-                "strength": "not extracted",
-                "confidence": 0.0,
-            }
-        ],
+        "structured_extraction": {
+            "medicine_name": None,
+            "strength": None,
+            "batch_number": None,
+            "expiry_date": None,
+            "confidence": 0.0,
+        },
+        "recall_check": {
+            "status": "not_checked",
+            "matches": [],
+        },
+        "synthetic": True,
         "image_stored": False,
         "image_sent_to_provider": False,
         "requires_pharmacist_review": True,
-        "disclaimer": "This sample is not derived from the uploaded image. OCR/AI is not enabled; do not use it to identify or dispense medicine.",
+        "disclaimer": "This deterministic synthetic VLM response is not derived from the uploaded image. It does not identify a medicine or check the CDSCO recall registry; do not use it to identify or dispense medicine.",
     }

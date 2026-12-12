@@ -1776,6 +1776,46 @@ function PageHeading({ eyebrow, title, description, action }) {
 
 function Overview({ medicines, sales, stockCount, lowStock, outOfStock, orderCount, setActive, onNewSale, canRecordSale, isStaff }) {
   const { language, t } = useLocalization()
+  const [demandForecast, setDemandForecast] = useState(null)
+  const [forecastLoading, setForecastLoading] = useState(!isStaff)
+  const [forecastError, setForecastError] = useState('')
+  useEffect(() => {
+    if (isStaff) return undefined
+    if (isLocalDemoMode()) {
+      setDemandForecast({
+        history_days: 3,
+        synthetic_baseline: true,
+        forecasts: [{
+          sku_id: 'demo-1',
+          medicine_name: 'Synthetic Sample Tablets',
+          current_stock: 3,
+          daily_burn_rate: 1,
+          days_until_stockout: 3,
+          suggested_reorder_qty: 4,
+          synthetic_baseline: true,
+        }],
+        disclaimer: 'Local demo fixture only. No store inventory or sales data was read.',
+      })
+      setForecastLoading(false)
+      return undefined
+    }
+    let active = true
+    apiRequest('/api/store/analytics/demand-forecast')
+      .then((response) => {
+        if (!active) return
+        if (!response || !Array.isArray(response.forecasts)) {
+          throw new Error('The demand forecast returned an invalid response.')
+        }
+        setDemandForecast(response)
+      })
+      .catch((error) => {
+        if (active) setForecastError(error.message || 'The demand forecast is unavailable.')
+      })
+      .finally(() => {
+        if (active) setForecastLoading(false)
+      })
+    return () => { active = false }
+  }, [isStaff])
   const saleableCount = medicines.filter((medicine) => medicine.stock > 0 && (!isStaff || !medicine.prescription_required)).length
   const [salesRange, setSalesRange] = useState('7d')
   const now = new Date()
@@ -1851,6 +1891,25 @@ function Overview({ medicines, sales, stockCount, lowStock, outOfStock, orderCou
         <button className="restock-button" onClick={() => setActive('Out of stock')}>{t('Review stock list')} <Icon name="arrow" size={15} /></button>
       </section>
     </div>
+    {!isStaff && <section className="panel stockout-forecast-panel" aria-labelledby="stockout-forecast-heading">
+      <div className="panel-heading">
+        <div><span className="panel-kicker">{t('STOCK & REFILL FORECAST')}</span><h2 id="stockout-forecast-heading">{t('Stockout & Refill Forecast')}</h2></div>
+        <span className="stat-icon icon-peach"><Icon name="alert" size={17} /></span>
+      </div>
+      {forecastLoading && <p role="status">{t('Loading the seven-day demand forecast…')}</p>}
+      {forecastError && <p className="stockout-forecast-error" role="alert">{forecastError}</p>}
+      {demandForecast && <>
+        <p>{t(demandForecast.disclaimer)}</p>
+        {demandForecast.synthetic_baseline && <p className="market-parity-notice">{t('Synthetic baseline in use because this store has less than seven days of recorded history.')}</p>}
+        {demandForecast.forecasts.length ? <div className="stockout-forecast-list">
+          {demandForecast.forecasts.map((item) => <article className="stockout-forecast-row" key={item.sku_id}>
+            <div><strong>{item.medicine_name}</strong><small>SKU #{item.sku_id} · {item.days_until_stockout} days to projected stockout</small></div>
+            <div><span>{item.current_stock} available</span><small>{item.daily_burn_rate} units/day</small></div>
+            <strong>Suggested reorder: {item.suggested_reorder_qty}</strong>
+          </article>)}
+        </div> : <p>{t('No stockouts are projected within five days from the available records.')}</p>}
+      </>}
+    </section>}
     {isStaff ? <div className="lower-grid">
       <section className="panel best-panel staff-lookup-card"><div className="panel-heading"><div><span className="panel-kicker">{t('STOCK LOOKUP')}</span><h2>{t('Find a medicine')}</h2></div><span className="stat-icon icon-mint"><Icon name="search" size={17} /></span></div><p>{t('Search the store inventory to check current stock and the listed customer price.')}</p><button className="secondary-button" onClick={() => setActive('Inventory')}>{t('Search medicine stock')} <Icon name="arrow" size={14} /></button></section>
     </div> : <div className="lower-grid">

@@ -1,10 +1,23 @@
 import json
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
 
 from app.api.generics_and_teleconsult import _jan_aushadhi_prices
-from app.services.lab_report_parser import parse_biomarker_lines
+from app.api.orders_and_shipments import (
+    _distance_km,
+    _simulated_telemetry,
+    _synthetic_drop_coordinates,
+)
+from app.api.store_analytics import build_demand_forecast
+from app.jobs import cdsco_sync
+from app.jobs.erasure_worker import (
+    ErasureExecutionConfigurationError,
+    execute_dpdp_erasure,
+)
+from app.services.lab_report_parser import normalize_biomarkers, parse_biomarker_lines
 from app.services.logistics_router import (
     distance_km,
     group_by_store,
@@ -56,6 +69,180 @@ def test_lab_parser_extracts_values_without_interpreting_them():
         {"name": "Hemoglobin", "value": "12.5", "unit": "g/dL"},
         {"name": "Glucose", "value": "98", "unit": "mg/dL"},
     ]
+
+
+def test_lab_parser_keeps_egfr_only_with_supported_units():
+    biomarkers = normalize_biomarkers(
+        [
+            {"name": "eGFR", "value": "99", "unit": "mg/dL"},
+            {"name": "eGFR", "value": "34", "unit": "mL/min/1.73 m²"},
+        ]
+    )
+
+    assert biomarkers == {"egfr": {"value": 34.0, "unit": "mL/min/1.73 m²"}}
+
+
+def test_checkout_safety_uses_latest_encrypted_egfr(monkeypatch):
+    class FakeDb:
+        def __init__(self):
+            self.statements = []
+
+        def execute(self, statement, params=None):
+            sql = str(statement)
+            self.statements.append(sql)
+            if "SELECT values_enc" in sql:
+                return SimpleNamespace(first=lambda: ("encrypted",))
+            if "SELECT DISTINCT medicine_name" in sql:
+                return SimpleNamespace(fetchall=lambda: [])
+            if "FROM renal_dosing_rules" in sql:
+                return SimpleNamespace(
+                    fetchall=lambda: [
+                        SimpleNamespace(
+                            salt_name="example",
+                            egfr_cutoff=45,
+                            adjustment_note="pharmacist review",
+                        )
+                    ]
+                )
+            raise AssertionError(f"Unexpected query: {sql}")
+
+    monkeypatch.setattr(
+        cdsco_sync.field_encryptor,
+        "decrypt_field",
+        lambda _value: json.dumps(
+            {"egfr": {"value": 34, "unit": "mL/min/1.73 m2"}}
+        ),
+    )
+    db = FakeDb()
+
+    result = cdsco_sync.evaluate_checkout_safety(db, "patient-1", ["example"], None)
+
+    assert result["requires_pharmacist_review"] is True
+    assert result["alerts"][0]["type"] == "RENAL_DOSE_FLAG"
+    assert any("SELECT values_enc" in sql for sql in db.statements)
+
+
+def test_forecast_uses_short_history_baseline_and_unreserved_stock_only():
+    forecasts = build_demand_forecast(
+        [
+            {"id": 1, "name": "Low stock", "stock": 5, "reserved_qty": 2},
+            {"id": 2, "name": "Plenty", "stock": 20, "reserved_qty": 0},
+        ],
+        units_sold={},
+        history_days=3,
+    )
+
+    assert forecasts == [
+        {
+            "sku_id": 1,
+            "medicine_name": "Low stock",
+            "current_stock": 3,
+            "daily_burn_rate": 1.0,
+            "days_until_stockout": 3.0,
+            "suggested_reorder_qty": 4,
+            "synthetic_baseline": True,
+        }
+    ]
+
+
+def test_simulated_shipment_telemetry_interpolates_and_marks_cold_chain():
+    now = datetime.now(timezone.utc)
+    origin = (19.0, 72.0)
+    destination = (19.1, 72.0)
+    duration = max(600, min(5400, int(_distance_km(origin, destination) * 180)))
+    shipment = SimpleNamespace(
+        id="shipment-1",
+        created_at=now - timedelta(seconds=duration / 2),
+        pickup_latitude=origin[0],
+        pickup_longitude=origin[1],
+        drop_latitude=destination[0],
+        drop_longitude=destination[1],
+        cold_chain_required=True,
+    )
+
+    telemetry = _simulated_telemetry(shipment, now)
+
+    assert telemetry["synthetic"] is True
+    assert telemetry["latitude"] == pytest.approx(19.05, abs=0.001)
+    assert telemetry["cold_chain_temp_c"] == 4.2
+    assert telemetry["eta_minutes"] > 0
+
+
+def test_synthetic_shipment_destination_does_not_accept_customer_coordinates():
+    first = _synthetic_drop_coordinates(42, 19.0, 72.0)
+    second = _synthetic_drop_coordinates(42, 19.0, 72.0)
+
+    assert first == second
+    assert first != (19.0, 72.0)
+
+
+def test_erasure_dry_run_counts_and_appends_receipt_without_deleting(monkeypatch):
+    class FakeResult:
+        def __init__(self, value=None):
+            self.value = value
+
+        def mappings(self):
+            return self
+
+        def first(self):
+            return self.value
+
+        def scalar_one(self):
+            return 2
+
+        def scalar_one_or_none(self):
+            return None
+
+    class FakeDb:
+        def __init__(self):
+            self.statements = []
+            self.receipt_params = None
+            self.commits = 0
+
+        def execute(self, statement, params=None):
+            sql = str(statement)
+            self.statements.append(sql)
+            if "SELECT id, status, identity_disable_status" in sql:
+                return FakeResult(
+                    {
+                        "id": "00000000-0000-0000-0000-000000000001",
+                        "status": "pending_policy_review",
+                        "identity_disable_status": "not_requested",
+                    }
+                )
+            if "SELECT count(*)" in sql or "pg_advisory_xact_lock" in sql:
+                return FakeResult()
+            if "SELECT receipt_hash" in sql:
+                return FakeResult()
+            if "INSERT INTO privacy_request_log" in sql:
+                self.receipt_params = params
+                return FakeResult()
+            if "set_config" in sql:
+                return FakeResult()
+            raise AssertionError(f"Unexpected SQL in dry-run: {sql}")
+
+        def commit(self):
+            self.commits += 1
+
+    monkeypatch.setenv("ERASURE_EXECUTION_MODE", "dry_run")
+    monkeypatch.setenv("APP_ENV", "test")
+    db = FakeDb()
+
+    result = execute_dpdp_erasure(db, "customer-1", dry_run=True)
+
+    assert result["dry_run"] is True
+    assert result["deleted"] is False
+    assert sum(result["itemized_counts"].values()) == 14
+    assert db.commits == 1
+    assert db.receipt_params["records_anonymized"] == 0
+    assert not any(sql.lstrip().startswith(("DELETE", "UPDATE")) for sql in db.statements)
+
+
+def test_erasure_enforcement_fails_closed_when_mode_is_dry_run(monkeypatch):
+    monkeypatch.setenv("ERASURE_EXECUTION_MODE", "dry_run")
+
+    with pytest.raises(ErasureExecutionConfigurationError, match="Destructive erasure is disabled"):
+        execute_dpdp_erasure(None, "customer-1", dry_run=False)
 
 
 def test_jan_aushadhi_index_requires_exact_match_and_finite_price(tmp_path, monkeypatch):

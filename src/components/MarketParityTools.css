@@ -81,6 +81,60 @@
   background: var(--surface-muted, #f3f7f9);
 }
 
+.market-parity-result dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.market-parity-result dl div {
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--surface, #fff);
+}
+
+.market-parity-result dt {
+  color: var(--muted, #526a76);
+  font-size: 0.8rem;
+  text-transform: capitalize;
+}
+
+.market-parity-result dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.market-parity-speech-controls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.market-parity-speech-controls label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.9rem;
+}
+
+.market-parity-recall-alert {
+  padding: 12px;
+  border: 1px solid #b42318;
+  border-left-width: 5px;
+  border-radius: 8px;
+  background: #fff1f0;
+  color: #7a1712;
+}
+
+.market-parity-recall-alert.is-confirmed {
+  background: #ffe3e0;
+}
+
+.market-parity-recall-alert p {
+  margin-top: 5px;
+}
+
 .market-parity-result ul {
   margin: 8px 0;
 }

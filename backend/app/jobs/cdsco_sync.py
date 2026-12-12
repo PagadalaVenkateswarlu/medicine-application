@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import json
+import math
 from datetime import datetime, timezone
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+
+from app.core.kms_crypto import field_encryptor
 
 
 def ingest_cdsco_recall_records(db: Session, recall_rows: list[dict]) -> None:
@@ -48,6 +52,57 @@ def evaluate_checkout_safety(
     cart_salts: list[str],
     patient_egfr: float | None,
 ) -> dict:
+    if patient_egfr is None:
+        biomarker_row = db.execute(
+            text(
+                """
+                SELECT values_enc
+                FROM patient_biomarkers
+                WHERE subject_uid = :user_id
+                ORDER BY created_at DESC, id DESC
+                LIMIT 1
+                """
+            ),
+            {"user_id": user_id},
+        ).first()
+        if biomarker_row is not None:
+            try:
+                decrypted_values = field_encryptor.decrypt_field(biomarker_row[0]) or ""
+                stored_values = json.loads(decrypted_values)
+            except (TypeError, ValueError, json.JSONDecodeError) as error:
+                raise RuntimeError("The latest stored eGFR biomarker could not be read safely.") from error
+            if not isinstance(stored_values, dict):
+                raise RuntimeError("The latest stored biomarker record has an invalid shape.")
+            egfr_entry = stored_values.get("egfr")
+            if egfr_entry is None:
+                stored_egfr = None
+            elif isinstance(egfr_entry, dict):
+                stored_egfr = egfr_entry.get("value")
+                unit = egfr_entry.get("unit")
+                if stored_egfr is not None:
+                    normalized_unit = "".join(
+                        character
+                        for character in str(unit or "").casefold().replace("\u00b2", "2")
+                        if character.isalnum()
+                    )
+                    if normalized_unit != "mlmin173m2":
+                        raise RuntimeError("The latest stored eGFR biomarker has an unsupported unit.")
+            else:
+                raise RuntimeError("The latest stored eGFR biomarker has an invalid shape.")
+            if stored_egfr is not None:
+                if isinstance(stored_egfr, bool):
+                    raise RuntimeError("The latest stored eGFR biomarker is invalid.")
+                try:
+                    parsed_egfr = float(stored_egfr)
+                except (TypeError, ValueError) as error:
+                    raise RuntimeError("The latest stored eGFR biomarker could not be read safely.") from error
+            else:
+                parsed_egfr = None
+            if parsed_egfr is not None:
+                if not math.isfinite(parsed_egfr) or not 0 <= parsed_egfr <= 250:
+                    raise RuntimeError("The latest stored eGFR biomarker is outside the supported range.")
+                patient_egfr = parsed_egfr
+
     alerts: list[dict] = []
     res = db.execute(
         text("SELECT DISTINCT medicine_name FROM medicine_cabinet_items WHERE subject_uid = :uid"),

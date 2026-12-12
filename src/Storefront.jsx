@@ -15,6 +15,7 @@ import { followSystemTheme, getInitialTheme, saveThemePreference } from './lib/t
 import AccessibilityControls from './AccessibilityControls'
 import MedicineCabinet from './MedicineCabinet'
 import CaregiverAndSosPanel from './components/CaregiverAndSosPanel'
+import VisionPillScanner from './components/VisionPillScanner'
 import MedicineShareLab from './MedicineShareLab'
 import MedicineProductImage from './MedicineProductImage'
 import ProviderMockWorkspace from './ProviderMockWorkspace'
@@ -2891,6 +2892,7 @@ export function CustomerStorefront() {
         </button>)}
       </div>
     </section>}
+    <VisionPillScanner isAuthenticated={Boolean(account)} offline={offlineDemo} />
     <section className="storefront-home-help" aria-labelledby="storefront-home-help-title">
       <div className="storefront-home-help-copy">
         <p className="storefront-eyebrow">SUPPORT ASSISTANT</p>

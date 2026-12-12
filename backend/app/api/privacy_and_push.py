@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -14,6 +15,11 @@ from app.auth import AuthenticatedUser, require_customer
 from app.core.kms_crypto import field_encryptor
 from app.database import get_customer_db
 from app.feature_flags import require_feature
+from app.jobs.erasure_worker import (
+    ErasureExecutionConfigurationError,
+    IdentityAccountDisableError,
+    execute_dpdp_erasure,
+)
 
 router = APIRouter(tags=["privacy and notifications"])
 
@@ -31,9 +37,10 @@ class PushDeviceInput(BaseModel):
     consent_confirmed: bool
 
 
-@router.post("/api/privacy/self-erase", status_code=status.HTTP_202_ACCEPTED)
+@router.post("/api/privacy/self-erase")
 def request_self_erasure(
     body: SelfErasureInput,
+    response: Response,
     user: AuthenticatedUser = Depends(require_customer),
     db: Session = Depends(get_customer_db),
 ) -> dict[str, object]:
@@ -42,6 +49,12 @@ def request_self_erasure(
         raise HTTPException(
             status_code=422,
             detail='Type "ERASE MY ACCOUNT" to confirm this request.',
+        )
+    mode = os.environ.get("ERASURE_EXECUTION_MODE", "dry_run").strip().casefold()
+    if mode not in {"dry_run", "enforce"}:
+        raise HTTPException(
+            status_code=503,
+            detail="ERASURE_EXECUTION_MODE must be dry_run or enforce.",
         )
     existing = db.execute(
         text(
@@ -55,68 +68,72 @@ def request_self_erasure(
         ),
         {"subject_uid": user.uid},
     ).first()
-    if existing is not None:
-        db.commit()
-        return {
-            "request_id": existing.id,
-            "status": existing.status,
-            "erasure_completed": False,
-            "message": "Your request is recorded and awaiting approved retention-policy review.",
-        }
-
-    request_id = uuid4()
-    inserted = db.execute(
-        text(
-            """
-            INSERT INTO customer_erasure_requests (id, subject_uid)
-            VALUES (:id, :subject_uid)
-            ON CONFLICT (subject_uid) WHERE status = 'pending_policy_review'
-            DO NOTHING
-            RETURNING id::text
-            """
-        ),
-        {"id": request_id, "subject_uid": user.uid},
-    ).scalar_one_or_none()
-    if inserted is None:
-        existing_id = db.execute(
+    if existing is None and mode == "enforce":
+        existing = db.execute(
             text(
                 """
-                SELECT id::text FROM customer_erasure_requests
-                WHERE subject_uid = :subject_uid AND status = 'pending_policy_review'
-                ORDER BY created_at DESC LIMIT 1
+                SELECT id::text, status
+                FROM customer_erasure_requests
+                WHERE subject_uid = :subject_uid
+                  AND status = 'completed'
+                  AND identity_disable_status = 'pending'
+                ORDER BY created_at DESC
+                LIMIT 1
                 """
             ),
             {"subject_uid": user.uid},
-        ).scalar_one()
-        db.commit()
-        return {
-            "request_id": existing_id,
-            "status": "pending_policy_review",
-            "erasure_completed": False,
-            "message": "Your request is recorded and awaiting approved retention-policy review.",
-        }
-    db.execute(
-        text(
-            """
-            INSERT INTO customer_audit_events
-                (subject_uid, actor_uid, event_type, resource_type, resource_id)
-            VALUES (:subject_uid, :actor_uid, 'customer.erasure_requested',
-                    'erasure_request', :resource_id)
-            """
-        ),
-        {
-            "subject_uid": user.uid,
-            "actor_uid": user.uid,
-            "resource_id": str(request_id),
-        },
-    )
+        ).first()
+    request_id = existing.id if existing is not None else str(uuid4())
+    if existing is None:
+        db.execute(
+            text(
+                """
+                INSERT INTO customer_erasure_requests (id, subject_uid)
+                VALUES (:id, :subject_uid)
+                ON CONFLICT (subject_uid) WHERE status = 'pending_policy_review'
+                DO NOTHING
+                """
+            ),
+            {"id": request_id, "subject_uid": user.uid},
+        )
+        db.execute(
+            text(
+                """
+                INSERT INTO customer_audit_events
+                    (subject_uid, actor_uid, event_type, resource_type, resource_id)
+                VALUES (:subject_uid, :actor_uid, 'customer.erasure_requested',
+                        'erasure_request', :resource_id)
+                """
+            ),
+            {
+                "subject_uid": user.uid,
+                "actor_uid": user.uid,
+                "resource_id": str(request_id),
+            },
+        )
     db.commit()
-    return {
-        "request_id": str(request_id),
-        "status": "pending_policy_review",
-        "erasure_completed": False,
-        "message": "Your request is recorded. Eligible data will not be erased until retention rules and legally required records are reviewed.",
-    }
+    try:
+        result = execute_dpdp_erasure(
+            db,
+            user.uid,
+            dry_run=mode == "dry_run",
+        )
+    except ErasureExecutionConfigurationError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except IdentityAccountDisableError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    response.status_code = (
+        status.HTTP_202_ACCEPTED if result["dry_run"] else status.HTTP_200_OK
+    )
+    result["erasure_completed"] = not bool(result["dry_run"])
+    result["message"] = (
+        "Dry run only. No account data was deleted; review the itemized counts and hash-chained receipt."
+        if result["dry_run"]
+        else "Eligible records were erased or anonymized and the Identity Platform account was disabled."
+    )
+    return result
 
 
 @router.post("/api/push/devices", status_code=status.HTTP_201_CREATED)

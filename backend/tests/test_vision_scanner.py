@@ -17,7 +17,10 @@ class FakeDb:
         self.commits = 0
 
     def execute(self, statement, params=None):
-        self.statements.append((str(statement), params))
+        sql = str(statement)
+        self.statements.append((sql, params))
+        if "cdsco_recall_registry" in sql:
+            return SimpleNamespace(mappings=lambda: SimpleNamespace(all=lambda: []))
         return SimpleNamespace(first=lambda: SimpleNamespace(notice_version=self.notice_version))
 
     def commit(self):
@@ -55,6 +58,8 @@ def test_synthetic_scanner_returns_explicit_non_extracted_fixture(monkeypatch):
     assert result["image_stored"] is False
     assert result["image_sent_to_provider"] is False
     assert "not derived from the uploaded image" in result["disclaimer"]
+    assert result["mode"] == "synthetic_vlm"
+    assert result["structured_extraction"]["confidence"] == 0.0
 
 
 def test_local_ocr_returns_unverified_text_and_audits_without_provider(monkeypatch):

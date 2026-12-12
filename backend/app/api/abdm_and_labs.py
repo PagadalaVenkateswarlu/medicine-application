@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Literal
@@ -15,7 +16,13 @@ from app.auth import AuthenticatedUser, require_customer
 from app.core.kms_crypto import field_encryptor
 from app.database import get_customer_db
 from app.feature_flags import require_feature, require_synthetic_test_identity
-from app.services.lab_report_parser import LabReportParseError, extract_pdf_text, parse_biomarker_lines
+from app.services.lab_report_parser import (
+    LabReportParseError,
+    extract_pdf_text,
+    normalize_biomarkers,
+    parse_biomarker_lines,
+    synthetic_biomarker_fixture,
+)
 from app.services.provider_adapters import ProviderUnavailable, adapter_mode, post_provider_json
 
 router = APIRouter(tags=["ABDM and laboratory services"])
@@ -42,7 +49,7 @@ def _require_consent(
     db: Session,
     subject_uid: str,
     purpose: str,
-    notice_version: str,
+    notice_version: str | None = None,
 ) -> None:
     record = db.execute(
         text(
@@ -58,7 +65,7 @@ def _require_consent(
     ).first()
     if record is None:
         raise HTTPException(status_code=403, detail=f"Active {purpose.replace('_', ' ')} consent is required.")
-    if record.notice_version != notice_version:
+    if notice_version is not None and record.notice_version != notice_version:
         raise HTTPException(
             status_code=409,
             detail=f"{purpose.replace('_', ' ').capitalize()} consent notice changed; review and consent again.",
@@ -382,6 +389,22 @@ async def parse_lab_report(
 ) -> dict[str, object]:
     require_feature("lab_requests")
     _require_consent(db, user.uid, "medical_reports")
+    environment = os.environ.get("APP_ENV", "production").strip().casefold()
+    parser_mode = os.environ.get("LAB_PARSER_MODE")
+    if parser_mode is None:
+        parser_mode = "synthetic_biomarker" if environment == "development" else "local_pdf"
+    parser_mode = parser_mode.strip().casefold()
+    if parser_mode not in {"synthetic_biomarker", "local_pdf", "vertex_gemini", "disabled"}:
+        raise HTTPException(
+            status_code=503,
+            detail="LAB_PARSER_MODE must be synthetic_biomarker, local_pdf, vertex_gemini, or disabled.",
+        )
+    if parser_mode == "disabled":
+        raise HTTPException(status_code=503, detail="Laboratory report parsing is not configured.")
+    if parser_mode == "vertex_gemini":
+        raise HTTPException(status_code=503, detail="The Vertex Gemini laboratory adapter is not configured.")
+    if parser_mode == "synthetic_biomarker":
+        require_synthetic_test_identity(user)
     if file.content_type != "application/pdf":
         raise HTTPException(status_code=415, detail="Upload a PDF laboratory report.")
     pdf_bytes = await file.read(MAX_PDF_BYTES + 1)
@@ -389,19 +412,47 @@ async def parse_lab_report(
         raise HTTPException(status_code=413, detail="PDF reports may not exceed 10 MB.")
     if not pdf_bytes.startswith(b"%PDF-"):
         raise HTTPException(status_code=415, detail="The uploaded file is not a valid PDF.")
-    try:
-        text_content = extract_pdf_text(pdf_bytes)
-    except LabReportParseError as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
-    biomarkers = parse_biomarker_lines(text_content)
-    if not biomarkers:
+    if parser_mode == "synthetic_biomarker":
+        structured_biomarkers = synthetic_biomarker_fixture()
+    else:
+        try:
+            text_content = extract_pdf_text(pdf_bytes)
+        except LabReportParseError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        structured_biomarkers = normalize_biomarkers(parse_biomarker_lines(text_content))
+    if not structured_biomarkers:
         raise HTTPException(
             status_code=422,
-            detail="No simple text-based biomarker result lines were found. Scanned PDFs require manual review.",
+            detail="No supported numeric biomarkers were found. Scanned PDFs require manual review.",
         )
+    source = parser_mode
+    record_id = uuid4()
+    db.execute(
+        text(
+            """
+            INSERT INTO patient_biomarkers (id, subject_uid, values_enc, source)
+            VALUES (:id, :subject_uid, :values_enc, :source)
+            """
+        ),
+        {
+            "id": record_id,
+            "subject_uid": user.uid,
+            "values_enc": field_encryptor.encrypt_field(
+                json.dumps(structured_biomarkers, sort_keys=True, separators=(",", ":"))
+            ),
+            "source": source,
+        },
+    )
+    db.commit()
     return {
-        "biomarkers": biomarkers,
-        "source": "local PDF text extraction",
+        "record_id": str(record_id),
+        "biomarkers": structured_biomarkers,
+        "source": source,
+        "synthetic": parser_mode == "synthetic_biomarker",
         "clinical_interpretation": None,
-        "disclaimer": "Values are transcribed only, not verified or interpreted. Confirm them with the laboratory or a clinician.",
+        "disclaimer": (
+            "These deterministic sample values are not extracted from the uploaded report and are not clinical advice."
+            if parser_mode == "synthetic_biomarker"
+            else "Values are transcribed only, not verified or interpreted. Confirm them with the laboratory or a clinician."
+        ),
     }
