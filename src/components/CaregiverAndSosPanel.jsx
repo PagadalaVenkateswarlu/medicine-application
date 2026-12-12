@@ -51,6 +51,8 @@ export default function CaregiverAndSosPanel({
 }) {
   const [isOffline, setIsOffline] = useState(typeof navigator !== 'undefined' ? !navigator.onLine : false)
   const [dashboardResult, setDashboardResult] = useState(null)
+  const [checkInPending, setCheckInPending] = useState(false)
+  const [checkInStatus, setCheckInStatus] = useState('')
   const sosData = getEmergencyCardData(activeProfile)
   const useLocalProfiles = DEMO_MODE || !isAuthenticated || !userId || isOffline
   const currentDashboard = dashboardResult?.userId === userId ? dashboardResult : null
@@ -59,6 +61,23 @@ export default function CaregiverAndSosPanel({
     : currentDashboard?.items || []
   const dashboardError = currentDashboard?.error || ''
   const dashboardLoading = !useLocalProfiles && !currentDashboard
+  const weeklyDigest = currentDashboard?.weekly_digest || null
+
+  async function requestCheckIn() {
+    if (!weeklyDigest?.link_id || checkInPending) return
+    setCheckInPending(true)
+    setCheckInStatus('')
+    try {
+      const result = await apiRequest(`/api/caregiver/links/${encodeURIComponent(weeklyDigest.link_id)}/check-in-request`, {
+        method: 'POST',
+      })
+      setCheckInStatus(result.message || 'The request was recorded.')
+    } catch (error) {
+      setCheckInStatus(error instanceof Error ? error.message : 'The check-in request could not be recorded.')
+    } finally {
+      setCheckInPending(false)
+    }
+  }
 
   useEffect(() => {
     const handleOnline = () => setIsOffline(false)
@@ -158,6 +177,22 @@ export default function CaregiverAndSosPanel({
         <h2 id="caregiver-family-title">Family Caregiver Co-Management</h2>
         {dashboardLoading && <p role="status">Loading consented caregiver links…</p>}
         {dashboardError && <p className="caregiver-family-error" role="alert">{dashboardError}</p>}
+        {weeklyDigest && (
+          <aside className="caregiver-weekly-digest" aria-labelledby="caregiver-weekly-digest-title">
+            <div>
+              <span className="caregiver-digest-priority">{weeklyDigest.priority} PRIORITY · WEEKLY DIGEST</span>
+              <h3 id="caregiver-weekly-digest-title">A gentle check-in may help</h3>
+              {weeklyDigest.reason === 'THREE_CONSECUTIVE_EVENING_REMINDER_GAPS'
+                ? <p>{weeklyDigest.consecutive_evening_gaps} evening reminder opportunities had no take-log recorded.</p>
+                : <p>Recorded reminder actions were down {weeklyDigest.percentage_point_drop} percentage points week over week.</p>}
+              <p>{weeklyDigest.disclaimer}</p>
+            </div>
+            <button type="button" onClick={requestCheckIn} disabled={checkInPending}>
+              {checkInPending ? 'Recording request…' : 'Request Pharmacist / Doctor Check-In'}
+            </button>
+            {checkInStatus && <p role="status">{checkInStatus}</p>}
+          </aside>
+        )}
         {!dashboardMembers.length && !dashboardLoading && !dashboardError ? (
           <p className="caregiver-family-empty">No family profiles linked. Add a synthetic profile only in demo mode.</p>
         ) : (

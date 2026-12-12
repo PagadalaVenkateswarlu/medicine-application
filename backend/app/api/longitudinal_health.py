@@ -15,7 +15,8 @@ from sqlalchemy.orm import Session
 from app.auth import AuthenticatedUser, require_customer
 from app.core.kms_crypto import field_encryptor
 from app.database import get_customer_db
-from app.feature_flags import require_feature
+from app.feature_flags import feature_enabled, require_feature
+from app.api.home_vitals import decode_vital_values
 
 router = APIRouter(prefix="/api/health", tags=["health timeline"])
 _BIOMARKER_KEYS = ("egfr", "hba1c", "creatinine", "sgpt_alt", "potassium")
@@ -171,6 +172,33 @@ def get_longitudinal_summary(
         )
     ).mappings().all()
 
+    recent_vitals: list[dict[str, object]] = []
+    if feature_enabled("home_vitals"):
+        vital_rows = db.execute(
+            text(
+                """
+                SELECT id, device_type, readings_enc, source, recorded_at
+                FROM patient_vitals_logs
+                WHERE subject_uid = current_setting('app.user_id', true)
+                ORDER BY recorded_at DESC
+                LIMIT 50
+                """
+            )
+        ).mappings().all()
+        recent_vitals = [
+            {
+                "id": str(row["id"]),
+                "device_type": row["device_type"],
+                "source": row["source"],
+                "recorded_at": row["recorded_at"].isoformat(),
+                "readings": decode_vital_values(row["readings_enc"]),
+            }
+            for row in vital_rows
+        ]
+    latest_vitals_by_device: dict[str, dict[str, object]] = {}
+    for reading in recent_vitals:
+        latest_vitals_by_device.setdefault(str(reading["device_type"]), reading)
+
     now = datetime.now(timezone.utc)
     synthetic_fixture = _synthetic_trend_fixture(now) if len(timeline) < 2 else []
     return {
@@ -186,6 +214,10 @@ def get_longitudinal_summary(
             }
             for item in cabinet_items
         ],
+        "vitals_summary": {
+            "record_count": len(recent_vitals),
+            "latest_by_device": latest_vitals_by_device,
+        },
         "physician_preconsult_brief": [
             "Share the dates and source of each lab result; values here are transcribed, not clinically interpreted.",
             "Review any recorded biomarker trend with your clinician; this app does not generate a diagnosis or risk category.",

@@ -81,6 +81,58 @@ documented in `.env.example`.
   without a database or provider. Cloud Build runs it before container image
   builds. It is a regression guard, not a clinical validation study.
 
+## Specialized pre-freeze adapters
+
+The six additional modules use fixed rules and synthetic fixtures, not a
+clinical model or live commercial provider. Authenticated customer endpoints
+use `get_customer_db` and RLS on `app.user_id`; store endpoints use the
+verified owner identity and tenant database context. New vitals and insurance
+records are field-encrypted and are included in the self-erasure workflow.
+
+- **Insurance claim pre-check** (`POST /api/insurance/precheck-claim`) uses
+  `INSURANCE_ADAPTER_MODE=synthetic_policy`. It creates an encrypted, scoped
+  pre-check record and an illustrative claim packet. Unknown prices remain
+  unestimated; PM-JAY OPD rules fail closed. No TPA/insurer is contacted, no
+  claim is submitted, no GST invoice is generated, and no e-prescription is
+  issued. Final approval rests with the insurer/TPA.
+- **Meal-aligned timing preview**
+  (`POST /api/health/optimize-dose-schedule`,
+  `src/components/DoseTimelineCard.jsx`) uses deterministic spacing rules and
+  only consented cabinet names. It cannot see prescribed dose/frequency, so
+  timing-sensitive items remain unassigned for professional confirmation.
+  It does not update a reminder, dose, or treatment plan.
+- **GS1 and recall-format check**
+  (`POST /api/vision/verify-strip-authenticity`) uses
+  `ANTI_COUNTERFEIT_MODE=synthetic_vision`, GTIN check-digit validation, and a
+  read-only local CDSCO batch-registry lookup. It does not analyze a pack
+  image, contact GS1, verify serialization, or prove authenticity. A valid
+  format result is not clearance to use or dispense a pack.
+- **Home device readings**
+  (`POST /api/health/log-device-reading`,
+  `GET /api/health/vitals-history`) support manual values and deterministic
+  `DEVICE_OCR_MODE=synthetic_vitals` fixtures; the current adapter does not
+  process image bytes. Readings are field-encrypted, RLS-scoped, and included
+  in the longitudinal summary. Fixed threshold warnings include 112/108
+  guidance but are not diagnosis, monitoring, or a substitute for emergency
+  services.
+- **Store compliance audit**
+  (`GET /api/store/compliance/h1-register`,
+  `GET /api/store/compliance/near-expiry-actions`) runs in the owner's tenant.
+  H1 candidates require explicit H1 item metadata and report missing source
+  fields; current order data cannot establish a statutory dispensing event,
+  prescriber registration, or batch. Expiry is stored per SKU, not per batch,
+  so near-expiry output is an operational flag and can lack batch references.
+- **Caregiver weekly digest** (`GET /api/caregiver/dashboard`) highlights
+  repeated evening reminder opportunities without a logged action or a
+  greater-than-15-point weekly drop. Reminder logs are not proof of doses
+  taken or missed. The check-in button records a timestamp on an active,
+  consented link; no pharmacist/doctor notification is dispatched.
+
+Synthetic modes are restricted to development or explicitly allowlisted
+staging identities. There is no live TPA/insurer, GS1 authenticity, device OCR,
+or clinician-notification provider. Do not rely on these features for
+dispensing, treatment, statutory reporting, or claim approval.
+
 These modules use explicitly synthetic fallbacks only in permitted development
 or synthetic-staging environments. Production feature flags, the verified
 store allowlist, MFA, customer-scoped RLS, and professional review remain

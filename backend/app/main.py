@@ -130,11 +130,13 @@ from app.jobs.cdsco_sync import evaluate_checkout_safety as evaluate_checkout_sa
 from app.api import payments as payments_api
 from app.api import caregiver as caregiver_api
 from app.api import longitudinal_health, pharmacist_copilot, pharmacovigilance, voice_assistant
+from app.api import anti_counterfeit, dose_scheduler, home_vitals, insurance_claims
 from app.api import whatsapp_webhook
 from app.api import abdm_and_labs, clinic_pad, erp_sync, generics_and_teleconsult, store_analytics
 from app.api import logistics as logistics_api
 from app.api import orders_and_shipments
 from app.api import privacy_and_push, vision_scanner
+from app.api import store_compliance_audit
 from app.middleware.rate_limiter import distributed_rate_limit
 from app.services.provider_adapters import ProviderUnavailable
 from app.services.push_notifications import send_customer_notification
@@ -249,6 +251,11 @@ app.include_router(voice_assistant.router)
 app.include_router(longitudinal_health.router)
 app.include_router(pharmacovigilance.router)
 app.include_router(pharmacist_copilot.router)
+app.include_router(insurance_claims.router)
+app.include_router(dose_scheduler.router)
+app.include_router(anti_counterfeit.router)
+app.include_router(home_vitals.router)
+app.include_router(store_compliance_audit.router)
 
 
 @app.middleware("http")

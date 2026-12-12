@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta, timezone
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -61,14 +62,14 @@ def _weekly_reminder_completion(
     db: Session,
     patient_uid: str,
     today: date,
-) -> int | None:
+) -> tuple[int | None, dict[str, object] | None]:
     if not feature_enabled("medication_reminders"):
-        return None
+        return None, None
 
     reminders = db.execute(
         text(
             """
-            SELECT id, created_at
+            SELECT id, created_at, period, scheduled_time
             FROM medication_reminders
             WHERE customer_uid = :patient_uid AND active IS TRUE
             """
@@ -76,19 +77,14 @@ def _weekly_reminder_completion(
         {"patient_uid": patient_uid},
     ).mappings().all()
     if not reminders:
-        return None
+        return None, None
 
-    window_start = today - timedelta(days=7)
+    current_days = [today - timedelta(days=offset) for offset in range(7, 0, -1)]
+    previous_days = [today - timedelta(days=offset) for offset in range(14, 7, -1)]
+    window_start = previous_days[0]
     window_start_at = datetime.combine(window_start, time.min, timezone.utc)
     window_end_at = datetime.combine(today, time.min, timezone.utc)
-    reminder_ids = []
-    expected_doses = 0
-    for reminder in reminders:
-        reminder_ids.append(reminder["id"])
-        reminder_start = max(window_start, reminder["created_at"].date())
-        expected_doses += max(0, (today - reminder_start).days)
-    if not expected_doses:
-        return None
+    reminder_ids = [reminder["id"] for reminder in reminders]
 
     dose_logs = db.execute(
         text(
@@ -112,7 +108,81 @@ def _weekly_reminder_completion(
         (row["reminder_id"], row["taken_at"].date())
         for row in dose_logs
     }
-    return round(min(1, len(logged_doses) / expected_doses) * 100)
+
+    def completion(days: list[date]) -> tuple[float | None, int]:
+        expected = 0
+        logged = 0
+        for day in days:
+            for reminder in reminders:
+                if reminder["created_at"].date() > day:
+                    continue
+                expected += 1
+                logged += (reminder["id"], day) in logged_doses
+        return (
+            (round((logged / expected) * 100, 1), expected)
+            if expected
+            else (None, 0)
+        )
+
+    current_pct, current_expected = completion(current_days)
+    previous_pct, previous_expected = completion(previous_days)
+    candidates: list[dict[str, object]] = []
+    for reminder in reminders:
+        try:
+            is_evening = reminder["period"] == "night" or int(
+                str(reminder["scheduled_time"]).split(":", 1)[0]
+            ) >= 17
+        except (TypeError, ValueError):
+            is_evening = False
+        if not is_evening:
+            continue
+        consecutive_unlogged = 0
+        for day in reversed(current_days):
+            if reminder["created_at"].date() > day:
+                break
+            if (reminder["id"], day) in logged_doses:
+                break
+            consecutive_unlogged += 1
+        if consecutive_unlogged >= 3:
+            candidates.append(
+                {
+                    "priority": "HIGH",
+                    "reason": "THREE_CONSECUTIVE_EVENING_REMINDER_GAPS",
+                    "consecutive_evening_gaps": consecutive_unlogged,
+                }
+            )
+
+    drop = (
+        round(previous_pct - current_pct, 1)
+        if current_pct is not None and previous_pct is not None
+        else None
+    )
+    if (
+        drop is not None
+        and drop > 15
+        and current_expected >= 3
+        and previous_expected >= 3
+    ):
+        candidates.append(
+            {
+                "priority": "MEDIUM",
+                "reason": "WEEK_OVER_WEEK_RECORDED_ACTION_DROP",
+                "percentage_point_drop": drop,
+            }
+        )
+    candidate = max(
+        candidates,
+        key=lambda item: (
+            2 if item["priority"] == "HIGH" else 1,
+            int(item.get("consecutive_evening_gaps", 0)),
+            float(item.get("percentage_point_drop", 0)),
+        ),
+        default=None,
+    )
+    return (
+        round(current_pct) if current_pct is not None else None,
+        candidate,
+    )
 
 
 @router.post("/invitations", status_code=status.HTTP_201_CREATED)
@@ -259,7 +329,7 @@ def accept_caregiver_link(
 def caregiver_dashboard(
     user: AuthenticatedUser = Depends(require_customer),
     db: Session = Depends(get_customer_db),
-) -> dict[str, list[dict[str, object]]]:
+) -> dict[str, object]:
     require_feature("caregiver_alerts")
     _set_user_context(db, user.uid)
     links = db.execute(
@@ -275,9 +345,20 @@ def caregiver_dashboard(
     ).mappings().all()
 
     profiles: list[dict[str, object]] = []
+    digest_candidates: list[dict[str, object]] = []
     today = datetime.now(timezone.utc).date()
     for link in links:
-        adherence_pct = _weekly_reminder_completion(db, link["patient_uid"], today)
+        adherence_pct, digest = _weekly_reminder_completion(
+            db, link["patient_uid"], today
+        )
+        if digest is not None:
+            digest_candidates.append(
+                {
+                    **digest,
+                    "link_id": link["id"],
+                    "member_name": "Linked family member",
+                }
+            )
         cabinet_rows = (
             db.execute(
                 text(
@@ -318,4 +399,58 @@ def caregiver_dashboard(
                 ],
             }
         )
-    return {"items": profiles}
+    weekly_digest = max(
+        digest_candidates,
+        key=lambda item: (
+            2 if item["priority"] == "HIGH" else 1,
+            int(item.get("consecutive_evening_gaps", 0)),
+            float(item.get("percentage_point_drop", 0)),
+        ),
+        default=None,
+    )
+    if weekly_digest is not None:
+        weekly_digest["disclaimer"] = (
+            "This is a weekly summary of reminder-log gaps, not proof that a dose was missed "
+            "or a clinical assessment."
+        )
+    return {"items": profiles, "weekly_digest": weekly_digest}
+
+
+@router.post("/links/{link_id}/check-in-request")
+def request_caregiver_check_in(
+    link_id: str,
+    user: AuthenticatedUser = Depends(require_customer),
+    db: Session = Depends(get_customer_db),
+) -> dict[str, object]:
+    require_feature("caregiver_alerts")
+    _set_user_context(db, user.uid)
+    try:
+        link_uuid = str(UUID(link_id))
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail="Active caregiver link not found.") from error
+    result = db.execute(
+        text(
+            """
+            UPDATE caregiver_links
+            SET check_in_requested_at = now()
+            WHERE id = CAST(:link_id AS uuid)
+              AND caregiver_uid = current_setting('app.user_id', true)
+              AND consent_status = 'ACTIVE'
+            RETURNING check_in_requested_at
+            """
+        ),
+        {"link_id": link_uuid},
+    ).mappings().first()
+    if result is None:
+        db.rollback()
+        raise HTTPException(status_code=404, detail="Active caregiver link not found.")
+    db.commit()
+    return {
+        "status": "RECORDED",
+        "requested_at": result["check_in_requested_at"].isoformat(),
+        "notification_status": "NOT_DISPATCHED",
+        "message": (
+            "The check-in request was recorded for this caregiver link. "
+            "No pharmacist or doctor has been notified by this application."
+        ),
+    }

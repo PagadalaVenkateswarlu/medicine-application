@@ -25,7 +25,8 @@ const demoSummary = {
 }
 
 function formatBiomarker(value) {
-  return typeof value === 'number' ? value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '—'
+  if (typeof value === 'number') return value.toLocaleString(undefined, { maximumFractionDigits: 2 })
+  return typeof value === 'string' ? value : '—'
 }
 
 export default function LongitudinalHealthCard({ isAuthenticated, demoMode = false }) {
@@ -48,6 +49,7 @@ export default function LongitudinalHealthCard({ isAuthenticated, demoMode = fal
   if (!isAuthenticated) return null
   const records = summary?.timeline || []
   const fixture = summary?.synthetic_trend_fixture || []
+  const latestVitals = Object.values(summary?.vitals_summary?.latest_by_device || {})
   return (
     <section className="advanced-ai-card" aria-labelledby="health-trends-title">
       <div className="advanced-ai-card-heading">
@@ -67,6 +69,15 @@ export default function LongitudinalHealthCard({ isAuthenticated, demoMode = fal
             <article key={`${record.recorded_at}-${record.source}`}>
               <time>{new Date(record.recorded_at).toLocaleDateString()}</time>
               <span>{Object.entries(record.biomarkers || {}).map(([key, value]) => `${key.toUpperCase()} ${formatBiomarker(value)}`).join(' · ') || 'No supported values'}</span>
+            </article>
+          ))}
+        </div>}
+        {latestVitals.length > 0 && <div className="health-trend-records">
+          <h3>Latest stored home-device readings · not interpreted</h3>
+          {latestVitals.map((record) => (
+            <article key={`${record.device_type}-${record.recorded_at}`}>
+              <time>{record.device_type.replaceAll('_', ' ')} · {new Date(record.recorded_at).toLocaleDateString()}</time>
+              <span>{Object.entries(record.readings || {}).map(([key, value]) => `${key.replaceAll('_', ' ').toUpperCase()} ${formatBiomarker(value)}`).join(' · ')}{record.source === 'synthetic_ocr' ? ' · SYNTHETIC SAMPLE' : ''}</span>
             </article>
           ))}
         </div>}

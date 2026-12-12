@@ -22,8 +22,15 @@
 .caregiver-family-card p { color: #69756f; font-size: 13px; }
 .caregiver-family-card button { width: 100%; min-height: 42px; border: 0; border-radius: 8px; background: #397c64; color: #fff; font-weight: 800; }
 .caregiver-family-empty { color: #69756f; }
+.caregiver-weekly-digest { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; margin: 0 0 14px; padding: 16px; border: 1px solid #e6c991; border-radius: 12px; background: #fff9e9; }
+.caregiver-weekly-digest h3 { margin: 5px 0; }
+.caregiver-weekly-digest p { margin: 5px 0 0; color: #625638; font-size: 13px; }
+.caregiver-digest-priority { color: #75530d; font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+.caregiver-weekly-digest button { min-height: 42px; padding: 8px 14px; border: 0; border-radius: 8px; background: #397c64; color: #fff; font-weight: 800; }
+.caregiver-weekly-digest button:disabled { opacity: .65; }
 @media (max-width: 680px) {
   .caregiver-sos-grid, .caregiver-family-grid { grid-template-columns: 1fr; }
+  .caregiver-weekly-digest { grid-template-columns: 1fr; }
   .caregiver-sos-medicines { grid-column: auto; }
   .caregiver-sos-card-heading { flex-direction: row; }
 }

@@ -85,6 +85,8 @@ def test_dashboard_scopes_active_links_and_does_not_infer_unavailable_metrics():
         {
             "id": 11,
             "created_at": datetime.combine(today - timedelta(days=10), time.min, timezone.utc),
+            "period": "night",
+            "scheduled_time": "20:30",
         }
     ]
     dose_log_query = Mock()

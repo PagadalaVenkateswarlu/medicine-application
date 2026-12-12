@@ -76,6 +76,12 @@ def _record_counts(db: Session, user_id: str) -> dict[str, int]:
         "patient_biomarkers": (
             "SELECT count(*) FROM patient_biomarkers WHERE subject_uid = :user_id"
         ),
+        "patient_vitals_logs": (
+            "SELECT count(*) FROM patient_vitals_logs WHERE subject_uid = :user_id"
+        ),
+        "insurance_precheck_logs": (
+            "SELECT count(*) FROM insurance_precheck_logs WHERE subject_uid = :user_id"
+        ),
         "user_push_devices": (
             "SELECT count(*) FROM push_devices WHERE subject_uid = :user_id"
         ),
@@ -276,6 +282,14 @@ def _anonymize_and_delete(db: Session, user_id: str, replacement_uid: str) -> No
     )
     db.execute(
         text("DELETE FROM patient_biomarkers WHERE subject_uid = :user_id"),
+        {"user_id": user_id},
+    )
+    db.execute(
+        text("DELETE FROM patient_vitals_logs WHERE subject_uid = :user_id"),
+        {"user_id": user_id},
+    )
+    db.execute(
+        text("DELETE FROM insurance_precheck_logs WHERE subject_uid = :user_id"),
         {"user_id": user_id},
     )
     db.execute(

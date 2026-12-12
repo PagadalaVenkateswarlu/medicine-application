@@ -17,6 +17,8 @@ import MedicineCabinet from './MedicineCabinet'
 import CaregiverAndSosPanel from './components/CaregiverAndSosPanel'
 import VisionPillScanner from './components/VisionPillScanner'
 import LongitudinalHealthCard from './components/LongitudinalHealthCard'
+import DoseTimelineCard from './components/DoseTimelineCard'
+import HomeVitalsCard from './components/HomeVitalsCard'
 import VoiceAssistantPanel from './components/VoiceAssistantPanel'
 import MedicineShareLab from './MedicineShareLab'
 import MedicineProductImage from './MedicineProductImage'
@@ -3128,6 +3130,17 @@ export function CustomerStorefront() {
       />
       {account && <>
         <LongitudinalHealthCard
+          key={account.uid}
+          isAuthenticated={Boolean(account)}
+          demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+        />
+        <DoseTimelineCard
+          key={account.uid}
+          isAuthenticated={Boolean(account)}
+          demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+        />
+        <HomeVitalsCard
+          key={account.uid}
           isAuthenticated={Boolean(account)}
           demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
         />

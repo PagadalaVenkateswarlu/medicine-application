@@ -232,7 +232,7 @@ def test_erasure_dry_run_counts_and_appends_receipt_without_deleting(monkeypatch
 
     assert result["dry_run"] is True
     assert result["deleted"] is False
-    assert sum(result["itemized_counts"].values()) == 14
+    assert sum(result["itemized_counts"].values()) == 18
     assert db.commits == 1
     assert db.receipt_params["records_anonymized"] == 0
     assert not any(sql.lstrip().startswith(("DELETE", "UPDATE")) for sql in db.statements)

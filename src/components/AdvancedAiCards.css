@@ -28,12 +28,29 @@
 .health-adherence-summary span { color: #37644c; font-weight: 800; }
 .health-adherence-summary small { color: #657269; }
 .health-physician-brief ol { display: grid; gap: 7px; margin: 0; padding-left: 20px; }
+.dose-timeline-windows { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.dose-timeline-windows article { min-width: 0; padding: 12px; border: 1px solid #dfe7df; border-radius: 10px; background: #fff; }
+.dose-timeline-windows article strong, .dose-timeline-windows article time { display: block; }
+.dose-timeline-windows article time { margin-top: 4px; color: #64716b; font-size: 13px; }
+.dose-timeline-windows article p, .dose-timeline-windows article li { font-size: 13px; }
+.dose-timeline-windows ul, .dose-timeline-review ul { padding-left: 18px; }
+.dose-timeline-review { margin-top: 14px; padding: 12px; border-left: 4px solid #c78d2a; background: #fff9e9; }
+.dose-timeline-notes { margin-top: 14px; color: #4c5c53; }
 .outbreak-signal-list { display: grid; gap: 10px; }
 .outbreak-signal-list article { border: 1px solid #e5ebe6; border-radius: 9px; padding: 12px; }
 .outbreak-signal-list article > div { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
 .outbreak-signal-list p { margin: 8px 0 0; color: #536057; font-size: 13px; }
+.home-vitals-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: end; gap: 10px; }
+.home-vitals-form label { display: grid; gap: 5px; font-size: 13px; font-weight: 700; }
+.home-vitals-form input, .home-vitals-form select { min-height: 40px; width: 100%; border: 1px solid #cbd6ce; border-radius: 8px; padding: 8px; font: inherit; }
+.home-vitals-emergency { border: 2px solid #b93f3f; border-radius: 10px; background: #fff1ef; color: #7d2424; padding: 13px; }
+.home-vitals-emergency p { margin: 6px 0 0; }
+.home-vitals-history { border-top: 1px solid #e6ece7; padding-top: 12px; }
+.home-vitals-history h3 { margin: 0 0 8px; font-size: 15px; }
+.home-vitals-history article { display: grid; grid-template-columns: minmax(120px, .7fr) 1fr 2fr; gap: 8px; padding: 7px 0; font-size: 12px; }
 @media (max-width: 640px) {
   .health-adherence-summary { grid-template-columns: 1fr; }
   .health-trend-records article { grid-template-columns: 1fr; gap: 3px; }
+  .home-vitals-history article { grid-template-columns: 1fr; gap: 3px; }
   .advanced-ai-card-heading { flex-wrap: wrap; }
 }
