@@ -4,6 +4,9 @@ import './AdvancedAiCards.css'
 
 const CONSENT_NOTICE = 'customer-feature-workbench-v1'
 const tabs = [
+  ['care', 'Care coordination'],
+  ['guidance', 'Cited guidance'],
+  ['mcp', 'MCP tools'],
   ['generics', 'Generic alternatives'],
   ['teleconsult', 'Teleconsult'],
   ['abdm', 'ABDM vault'],
@@ -54,6 +57,19 @@ export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = f
   })
   const [eraseConfirmation, setEraseConfirmation] = useState('')
   const [eraseAcknowledged, setEraseAcknowledged] = useState(false)
+  const [aiConsent, setAiConsent] = useState(false)
+  const [agentMessage, setAgentMessage] = useState('')
+  const [agentSalt, setAgentSalt] = useState('')
+  const [agentStrength, setAgentStrength] = useState('')
+  const [agentSchedule, setAgentSchedule] = useState('')
+  const [scanConfidence, setScanConfidence] = useState('')
+  const [guidanceQuery, setGuidanceQuery] = useState('')
+  const [stockLatitude, setStockLatitude] = useState('')
+  const [stockLongitude, setStockLongitude] = useState('')
+  const [stockSalt, setStockSalt] = useState('')
+  const [stockStrength, setStockStrength] = useState('')
+  const [safetySalts, setSafetySalts] = useState('')
+  const [mcpManifest, setMcpManifest] = useState(null)
 
   function resetResult() {
     setResult(null)
@@ -78,6 +94,159 @@ export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = f
       method: 'PUT',
       body: { purpose, granted: true, notice_version: noticeVersion },
     })
+  }
+
+  async function requireAiConsent() {
+    if (!aiConsent) throw new Error('Review and accept the ai_chat consent notice first.')
+    if (demoMode) return
+    if (!isAuthenticated) throw new Error('Sign in with a customer account before using these tools.')
+    await grantConsent('ai_chat')
+  }
+
+  async function coordinateCare(event) {
+    event.preventDefault()
+    await withRequest(async () => {
+      await requireAiConsent()
+      if (demoMode) {
+        return {
+          synthetic: true,
+          status: 'preview_only',
+          pipeline: ['safety_emergency_gate', 'care_continuity', 'savings_fulfilment', 'pharmacist_escalation_gate'],
+          health_data_read: false,
+          pharmacist_approval_required: true,
+          payment_capture_allowed: false,
+          disclaimer: 'No care data was read. The live authenticated API is required for coordination.',
+        }
+      }
+      const items = agentSalt.trim()
+        ? [{ salt: agentSalt.trim(), strength: agentStrength.trim() || null, schedule: agentSchedule.trim() || null }]
+        : []
+      return apiRequest('/api/agents/coordinate', {
+        method: 'POST',
+        body: {
+          message: agentMessage.trim(),
+          items,
+          ...(scanConfidence === '' ? {} : { scan_confidence: Number(scanConfidence) }),
+        },
+      })
+    })
+  }
+
+  async function requestCitedGuidance(event) {
+    event.preventDefault()
+    await withRequest(async () => {
+      await requireAiConsent()
+      if (demoMode) {
+        return {
+          synthetic: true,
+          answer: 'No verified clinical leaflet found for this query; please consult your pharmacist or doctor',
+          abstained: true,
+          citations: [],
+          clinical_flags: null,
+        }
+      }
+      return apiRequest('/api/ai/cited-guidance', {
+        method: 'POST',
+        body: { query: guidanceQuery.trim() },
+      })
+    })
+  }
+
+  async function loadMcpManifest() {
+    await withRequest(async () => {
+      if (!isAuthenticated && !demoMode) throw new Error('Sign in with a customer account to inspect the MCP tools manifest.')
+      const manifest = demoMode
+        ? {
+          synthetic: true,
+          protocol: 'MCP-compatible',
+          tools: [
+            { name: 'mcp_check_local_stock' },
+            { name: 'mcp_evaluate_clinical_safety' },
+            { name: 'mcp_prepare_clinic_cart' },
+            { name: 'mcp_audit_store_readiness' },
+          ],
+        }
+        : await apiRequest('/api/mcp/tools/manifest')
+      setMcpManifest(manifest)
+      return manifest
+    })
+  }
+
+  async function callMcpTool(toolName, argumentsValue) {
+    if (demoMode) {
+      if (toolName === 'mcp_prepare_clinic_cart') {
+        return {
+          synthetic: true,
+          status: 'blocked_unverified_source',
+          items: [],
+          message: 'A trusted, verified clinician prescription source is not configured; no refill cart was prepared.',
+        }
+      }
+      return {
+        synthetic: true,
+        status: 'preview_only',
+        result: 'No health data or verified store data was queried in local demo mode.',
+      }
+    }
+    return apiRequest('/api/mcp/tools/call', {
+      method: 'POST',
+      body: { tool_name: toolName, arguments: argumentsValue },
+    })
+  }
+
+  async function checkMcpStock(event) {
+    event.preventDefault()
+    await withRequest(async () => {
+      await requireAiConsent()
+      if (demoMode) {
+        return callMcpTool('mcp_check_local_stock', {})
+      }
+      return apiRequest('/api/mcp/tools/call', {
+        method: 'POST',
+        body: {
+          tool_name: 'mcp_check_local_stock',
+          arguments: {
+            latitude: Number(stockLatitude),
+            longitude: Number(stockLongitude),
+            salt: stockSalt.trim(),
+            strength: stockStrength.trim(),
+          },
+        },
+      })
+    })
+  }
+
+  async function checkMcpSafety(event) {
+    event.preventDefault()
+    await withRequest(async () => {
+      await requireAiConsent()
+      const salts = safetySalts.split(',').map((salt) => salt.trim()).filter(Boolean)
+      if (!salts.length || salts.length > 20) throw new Error('Enter between 1 and 20 comma-separated salts.')
+      return callMcpTool('mcp_evaluate_clinical_safety', { salts })
+    })
+  }
+
+  async function revokeAiConsent() {
+    resetResult()
+    setBusy(true)
+    try {
+      if (demoMode) {
+        setAiConsent(false)
+        setResult({ synthetic: true, consent: 'ai_chat', active: false, note: 'Local selection cleared; no consent record was stored.' })
+        return
+      }
+      if (!isAuthenticated) throw new Error('Sign in with a customer account to update consent.')
+      const result = await apiRequest('/api/customer/consents', {
+        method: 'PUT',
+        body: { purpose: 'ai_chat', granted: false, notice_version: CONSENT_NOTICE },
+      })
+      setAiConsent(false)
+      setResult(result)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The consent preference could not be updated.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function checkAlternatives(event) {
@@ -313,6 +482,77 @@ export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = f
       <nav className="specialized-workbench-tabs" aria-label="Customer feature tools">
         {tabs.map(([id, label]) => <button key={id} type="button" className={activeTab === id ? 'is-active' : ''} aria-current={activeTab === id ? 'page' : undefined} onClick={() => selectTab(id)}>{label}</button>)}
       </nav>
+
+      {['care', 'guidance', 'mcp'].includes(activeTab) && <div className="specialized-workbench-panel">
+        <h3 className="specialized-workbench-heading">Optional AI care-data consent</h3>
+        <p className="advanced-ai-disclaimer">{demoMode
+          ? 'Local previews use synthetic fixtures only; this checkbox is temporary and is not saved. Do not enter diagnoses, symptoms, or dosing instructions.'
+          : 'Live requests send the entered request text and salts to the authenticated API; stock checks also use your entered coordinates. No model provider is called, and raw tool arguments are excluded from audit metadata. Consent is saved before each request and can be revoked here.'}</p>
+        <label className="specialized-workbench-consent">
+          <input type="checkbox" checked={aiConsent} onChange={(event) => setAiConsent(event.target.checked)} />
+          <span>I explicitly consent to this ai_chat request and, for local-stock checks, the use of my entered coordinates for this lookup.</span>
+        </label>
+        {demoMode && aiConsent && <button className="advanced-ai-secondary-button" type="button" disabled={busy} onClick={() => void revokeAiConsent()}>Clear local consent selection</button>}
+        {!demoMode && isAuthenticated && <button className="advanced-ai-secondary-button" type="button" disabled={busy} onClick={() => void revokeAiConsent()}>Revoke saved ai_chat consent</button>}
+        {!isAuthenticated && !demoMode && <p className="advanced-ai-disclaimer" role="note">Sign in with a customer account to use live tools.</p>}
+      </div>}
+
+      {activeTab === 'care' && <form className="specialized-workbench-panel" onSubmit={(event) => void coordinateCare(event)}>
+        <h3 className="specialized-workbench-heading">Deterministic care & commerce coordination</h3>
+        <p className="advanced-ai-disclaimer">Safety and emergency gates run first. Emergency? Call 112 or 108 now. This does not diagnose, prescribe, approve dispensing, or capture payment.</p>
+        <label>Coordination request (do not enter diagnosis or dosing instructions)
+          <textarea required maxLength={1000} value={agentMessage} onChange={(event) => setAgentMessage(event.target.value)} placeholder="I need help coordinating a care follow-up" />
+        </label>
+        <label>Exact cabinet salt (optional)
+          <input maxLength={160} value={agentSalt} onChange={(event) => setAgentSalt(event.target.value)} />
+        </label>
+        <label>Strength (optional)
+          <input maxLength={80} value={agentStrength} onChange={(event) => setAgentStrength(event.target.value)} />
+        </label>
+        <label>Schedule (optional)
+          <input maxLength={20} value={agentSchedule} onChange={(event) => setAgentSchedule(event.target.value)} placeholder="Schedule X is blocked" />
+        </label>
+        <label>Scan confidence (optional)
+          <input type="number" min="0" max="1" step="0.01" value={scanConfidence} onChange={(event) => setScanConfidence(event.target.value)} />
+        </label>
+        <button className="advanced-ai-secondary-button" type="submit" disabled={busy || (!isAuthenticated && !demoMode) || !aiConsent}>Coordinate care</button>
+      </form>}
+
+      {activeTab === 'guidance' && <form className="specialized-workbench-panel" onSubmit={(event) => void requestCitedGuidance(event)}>
+        <h3 className="specialized-workbench-heading">Cited clinical source lookup</h3>
+        <p className="advanced-ai-disclaimer">Looks up verified Indian Pharmacopoeia or package-insert sections. It never gives diagnosis or dose advice and abstains if no verified source matches.</p>
+        <label>Medicine salt or exact leaflet phrase
+          <input required maxLength={500} value={guidanceQuery} onChange={(event) => setGuidanceQuery(event.target.value)} />
+        </label>
+        <button className="advanced-ai-secondary-button" type="submit" disabled={busy || (!isAuthenticated && !demoMode) || !aiConsent}>Find verified citations</button>
+      </form>}
+
+      {activeTab === 'mcp' && <div className="specialized-workbench-panel">
+        <h3 className="specialized-workbench-heading">MCP-compatible tools</h3>
+        <p className="advanced-ai-disclaimer">Patient tools require saved ai_chat consent and verified identity. Stock results require the configured verified-store allowlist and an exact salt/strength match within 25 km.</p>
+        <button className="advanced-ai-secondary-button" type="button" onClick={() => void loadMcpManifest()} disabled={busy || (!isAuthenticated && !demoMode)}>Load tools manifest</button>
+        {mcpManifest?.tools && <ul className="specialized-feature-list" aria-label="Available MCP tools">
+          {mcpManifest.tools.map((tool) => <li key={tool.name}><strong>{tool.name}</strong>{tool.name === 'mcp_audit_store_readiness' && <small>Verified store owner only</small>}</li>)}
+        </ul>}
+        <form className="specialized-feature-form" onSubmit={(event) => void checkMcpStock(event)}>
+          <h4 className="specialized-workbench-heading">Check exact local stock</h4>
+          <label>Latitude<input required type="number" min="-90" max="90" step="any" value={stockLatitude} onChange={(event) => setStockLatitude(event.target.value)} /></label>
+          <label>Longitude<input required type="number" min="-180" max="180" step="any" value={stockLongitude} onChange={(event) => setStockLongitude(event.target.value)} /></label>
+          <label>Exact salt<input required maxLength={160} value={stockSalt} onChange={(event) => setStockSalt(event.target.value)} /></label>
+          <label>Exact strength<input required maxLength={80} value={stockStrength} onChange={(event) => setStockStrength(event.target.value)} /></label>
+          <button className="advanced-ai-secondary-button" type="submit" disabled={busy || (!isAuthenticated && !demoMode) || !aiConsent}>Check verified stores</button>
+        </form>
+        <form className="specialized-feature-form" onSubmit={(event) => void checkMcpSafety(event)}>
+          <h4 className="specialized-workbench-heading">Check stored clinical safety rules</h4>
+          <p className="advanced-ai-disclaimer">Enter comma-separated salts. The API uses the authenticated account's stored eGFR where available; detailed clinical instructions are never shown here.</p>
+          <label>Salt list<input required maxLength={2000} value={safetySalts} onChange={(event) => setSafetySalts(event.target.value)} /></label>
+          <button className="advanced-ai-secondary-button" type="submit" disabled={busy || (!isAuthenticated && !demoMode) || !aiConsent}>Run safety check</button>
+        </form>
+        <div className="specialized-workbench-panel" role="note">
+          <h4 className="specialized-workbench-heading">Clinic refill cart</h4>
+          <p className="advanced-ai-disclaimer">Unavailable until a trusted clinician-prescription source is configured. Schedule X medicines remain blocked; no cart is prepared in the meantime.</p>
+        </div>
+      </div>}
 
       {activeTab === 'generics' && <form className="specialized-feature-form" onSubmit={(event) => void checkAlternatives(event)}>
         <h3 className="specialized-workbench-heading">Exact-field public catalog comparison</h3>

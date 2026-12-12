@@ -16,6 +16,7 @@ import PlatformAdmin from './PlatformAdmin'
 import OutbreakSignals from './components/OutbreakSignals'
 import StoreComplianceAudit from './components/StoreComplianceAudit'
 import StoreOperationsWorkbench from './components/StoreOperationsWorkbench'
+import FdeOnboardingCopilot from './components/FdeOnboardingCopilot'
 import { formatLocalizedDate, formatLocalizedDateTime, translateTemplate, useLocalization } from './lib/localization'
 import LanguageSelector from './LanguageSelector'
 import MedVBrand from './MedVBrand'
@@ -1739,6 +1740,10 @@ function App() {
             medicines={medicines}
             demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
           />
+          <FdeOnboardingCopilot
+            storeId={authUser?.uid || ''}
+            demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+          />
         </>}
         {active === 'AI insights' && authRole === 'owner' && <Insights medicines={medicines} lowStock={lowStock} outOfStock={outOfStock} onSelectInsight={(insight) => setDetailView({ type: 'insight', data: insight })} />}
         {active === 'Connections' && authRole === 'owner' && <Connections medicines={medicines} onPurchase={(company, medicineId) => openTransaction('purchase', company, medicineId)} />}
@@ -1752,7 +1757,10 @@ function App() {
           onExportStore={exportStoreData}
           onExportCustomer={exportCustomerData}
         />}
-        {active === 'Recall registry' && authRole === 'platform_admin' && <PlatformAdmin />}
+        {active === 'Recall registry' && authRole === 'platform_admin' && <>
+          <PlatformAdmin />
+          <FdeOnboardingCopilot platformAdmin />
+        </>}
       </div>
     </main>
     {modal && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setModal(false) }}><form className="medicine-modal" onSubmit={addMedicine}>

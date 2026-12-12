@@ -50,6 +50,7 @@
 .home-vitals-history article { display: grid; grid-template-columns: minmax(120px, .7fr) 1fr 2fr; gap: 8px; padding: 7px 0; font-size: 12px; }
 .specialized-feature-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items: end; gap: 11px; }
 .specialized-feature-form label { display: grid; gap: 5px; font-size: 13px; font-weight: 700; }
+.specialized-feature-form > .specialized-workbench-heading, .specialized-feature-form > .advanced-ai-disclaimer { grid-column: 1 / -1; }
 .specialized-feature-form input, .specialized-feature-form select { min-height: 40px; width: 100%; border: 1px solid #cbd6ce; border-radius: 8px; padding: 8px; font: inherit; }
 .specialized-feature-form textarea, .specialized-workbench-panel textarea, .specialized-workbench-panel input:not([type="checkbox"]), .specialized-workbench-panel select, .specialized-workbench-file input { min-height: 40px; width: 100%; border: 1px solid #cbd6ce; border-radius: 8px; padding: 8px; font: inherit; }
 .specialized-feature-wide { grid-column: 1 / -1; }

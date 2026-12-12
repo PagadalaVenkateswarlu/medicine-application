@@ -147,5 +147,12 @@ def classify_voice_intent(text: str) -> str:
     return "PHARMACIST_HANDOFF"
 
 
-def schedule_x_blocks_online_order(schedule_type: str) -> bool:
-    return schedule_type.strip().upper() == "X"
+def schedule_x_blocks_online_order(schedule_type: str | None) -> bool:
+    if not schedule_type:
+        return False
+    normalized = "".join(
+        character
+        for character in unicodedata.normalize("NFKC", schedule_type).casefold()
+        if character.isalnum()
+    )
+    return normalized == "x" or normalized.startswith("schedulex")

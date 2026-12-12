@@ -137,6 +137,10 @@ from app.api import logistics as logistics_api
 from app.api import orders_and_shipments
 from app.api import privacy_and_push, vision_scanner
 from app.api import store_compliance_audit
+from app.api import fde_onboarding
+from app.agents.orchestrator import router as agents_router
+from app.agents.clinical_graph_rag import router as clinical_graph_rag_router
+from app.mcp.server import router as mcp_router
 from app.middleware.rate_limiter import distributed_rate_limit
 from app.services.provider_adapters import ProviderUnavailable
 from app.services.push_notifications import send_customer_notification
@@ -256,6 +260,10 @@ app.include_router(dose_scheduler.router)
 app.include_router(anti_counterfeit.router)
 app.include_router(home_vitals.router)
 app.include_router(store_compliance_audit.router)
+app.include_router(mcp_router)
+app.include_router(agents_router)
+app.include_router(clinical_graph_rag_router)
+app.include_router(fde_onboarding.router)
 
 
 @app.middleware("http")

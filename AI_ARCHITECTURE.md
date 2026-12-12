@@ -397,3 +397,72 @@ select a fixture, grant its local purpose consent, and run the scenario. The
 evaluation and governance tabs expose the seeded test results and redacted
 session log. Use synthetic values only.
 
+## Deterministic API platform adapters
+
+The following authenticated API routes use deterministic code and database
+adapters only. They do not call Vertex AI or require model credentials.
+Customer health-data workflows require an active persisted `ai_chat` consent
+and customer RLS context; `FEATURE_AI_CHAT` remains an explicit deployment
+gate. The services are prototypes and are not clinical, regulatory, or
+production-readiness evidence.
+
+- **MCP-compatible tools** are exposed at `GET /api/mcp/tools/manifest` and
+  `POST /api/mcp/tools/call`. Calls use strict Pydantic argument schemas, the
+  authenticated Identity Platform token, rate limiting, and minimized
+  `audit_events`. Nearby stock requires an exact stored generic/salt and
+  strength, a configured `VERIFIED_PUBLIC_STORE_IDS` allowlist, listed stock,
+  coordinates, and a 25 km radius. Clinical checks reuse the stored-eGFR,
+  interaction, renal, and recall safety rules; responses expose only
+  pharmacist-review flags, not detailed clinical instructions. Schedule X cart requests are
+  blocked. The repository has no production-verified prescriber/clinic
+  prescription source, so clinic-cart requests remain blocked rather than
+  trusting client-supplied prescription claims. Store readiness reports
+  missing source metadata rather than asserting verification.
+- **Care & commerce orchestration** is available at
+  `POST /api/agents/coordinate` with `MULTI_AGENT_MODE=deterministic_router`.
+  It runs emergency and injection handoff checks before reading care data,
+  blocks Schedule X, then summarizes the customer's RLS-scoped reminder,
+  recorded adherence, biomarker timestamps, safety rules, and exact public
+  catalog matches. Quantity estimates rely on customer-entered quantities and
+  reminder counts; adherence logs do not prove doses were taken. The response
+  never substitutes a product, authorizes dispensing, or permits payment
+  capture. Low scan confidence or a clinical warning requires a pharmacist.
+  The `/health-hub` workbench exposes this deterministic flow with an explicit
+  persisted `ai_chat` consent control, emergency notice, and consent revocation.
+- **Cited clinical retrieval** is exposed at `POST /api/ai/cited-guidance`.
+  It retrieves only verified, global `indian_pharmacopoeia` or
+  `package_insert` source chunks with a valid verification date. An exact
+  query-to-chunk match is required; absent matches return the fixed abstention
+  text and an empty citation list. Grounded metadata can trigger counts from
+  the interaction, renal-rule, and CDSCO recall registries. It provides no
+  dosing, diagnosis, or generated interpretation. No reviewed source corpus
+  is seeded by this change, so the endpoint abstains until operators curate
+  and verify source records. A Cited guidance tab in `/health-hub` displays
+  only the fixed answer and verified citation metadata returned by the API.
+- **FDE catalog onboarding** is shown in Owner Analytics and the platform-admin
+  workspace. `POST /api/fde/normalize-catalog` accepts CSV/JSON text (up to
+  1 MB / 5,000 rows), normalizes common POS column names, and returns a
+  preview only. Schedule X, unverified schedules, expired, unknown-expiry,
+  invalid-expiry, and under-180-day batches are quarantined. Fuzzy matches use
+  existing store catalog rows as suggestions only; they do not establish salt
+  equivalence and never write or publish inventory. `GET /api/fde/store-readiness/{store_id}`
+  calculates a metadata-completeness score from the `store_compliance`
+  workspace collection and catalog fields. The existing app does not
+  independently verify Form 20/21 documents or cold-chain capability; those
+  self-entered fields are not proof of licensing or permission to go live.
+  Platform-admin reads are MFA-gated and RLS-scoped to one requested store.
+  Owner Analytics also exposes the MCP store-readiness audit; the workbench
+  preview and readiness score are never represented as independent verification.
+
+Migration `20261224_0034` extends audit rows with subject attribution and
+redacted metadata for authenticated customer calls. Migration `20261225_0035`
+adds only store-scoped, read-only platform-admin RLS policies for onboarding.
+Migration `20261226_0036` adds an explicit `verified_date` to clinical source
+records; older records without that date cannot be cited. These migrations are
+forward-only; runtime access continues to use `app_runtime`, never an owner or
+`BYPASSRLS` role. Run `python3 scripts/run_ai_redteam_suite.py` for
+consent, verified-store, hallucination-abstention, Schedule X, and expiry
+quarantine regressions. None of these adapters should be enabled for real
+health data until professional, privacy, security, and regulatory review is
+complete.
+

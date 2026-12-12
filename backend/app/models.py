@@ -308,14 +308,18 @@ class AuditEvent(Base):
     __table_args__ = (Index("ix_audit_owner_created", "owner_id", "created_at"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    owner_id: Mapped[str] = mapped_column(
-        ForeignKey("stores.id", ondelete="CASCADE"), nullable=False
+    owner_id: Mapped[str | None] = mapped_column(
+        ForeignKey("stores.id", ondelete="CASCADE"), nullable=True
     )
     actor_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    subject_uid: Mapped[str | None] = mapped_column(String(128))
     event_type: Mapped[str] = mapped_column(String(100), nullable=False)
     collection: Mapped[str | None] = mapped_column(String(40))
     record_count: Mapped[int | None] = mapped_column(Integer)
     verification_method: Mapped[str | None] = mapped_column(String(40))
+    metadata_json: Mapped[dict[str, object]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -949,6 +953,7 @@ class RagSource(Base):
     version: Mapped[str] = mapped_column(String(40), nullable=False)
     source_date: Mapped[str] = mapped_column(String(32), nullable=False)
     verified: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    verified_date: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
@@ -958,7 +963,7 @@ class RagChunk(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     source_id: Mapped[int] = mapped_column(ForeignKey("rag_sources.id", ondelete="CASCADE"), nullable=False)
     section: Mapped[str] = mapped_column(String(200), nullable=False)
-    chunk_text: Mapped[str] = mapped_column(Text, nullable=False)
+    chunk_text: Mapped[str] = mapped_column("text", Text, nullable=False)
     metadata_json: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 

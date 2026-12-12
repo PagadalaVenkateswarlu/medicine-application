@@ -1,0 +1,174 @@
+.fde-onboarding-card {
+  margin: 1.5rem 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--border, #d9e2e8);
+  border-radius: 1rem;
+  background: var(--surface, #fff);
+  color: var(--text, #18323b);
+}
+
+.fde-onboarding-heading,
+.fde-onboarding-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.fde-onboarding-heading h2 {
+  margin: 0.3rem 0 0;
+}
+
+.fde-onboarding-eyebrow {
+  color: var(--muted, #526a72);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.fde-onboarding-note,
+.fde-readiness-warnings,
+.fde-readiness-checks,
+.fde-result-summary {
+  color: var(--muted, #526a72);
+  line-height: 1.55;
+}
+
+.fde-readiness-score {
+  white-space: nowrap;
+}
+
+.fde-admin-store-id,
+.fde-file-input {
+  display: grid;
+  gap: 0.45rem;
+  margin: 1rem 0;
+  font-weight: 600;
+}
+
+.fde-admin-store-id input,
+.fde-file-input input,
+.fde-compliance-fields input,
+.fde-compliance-fields select {
+  max-width: 100%;
+  padding: 0.7rem;
+  border: 1px solid var(--border, #d9e2e8);
+  border-radius: 0.5rem;
+  background: var(--surface, #fff);
+  color: inherit;
+}
+
+.fde-compliance-fields {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--border, #d9e2e8);
+  border-radius: 0.75rem;
+}
+
+.fde-compliance-fields legend {
+  padding: 0 0.35rem;
+  font-weight: 700;
+}
+
+.fde-compliance-fields p {
+  margin-top: 0;
+  color: var(--muted, #526a72);
+}
+
+.fde-compliance-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.8rem;
+}
+
+.fde-compliance-grid label {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.fde-metadata-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  line-height: 1.45;
+}
+
+.fde-onboarding-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.fde-onboarding-actions button {
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid #176a61;
+  border-radius: 0.55rem;
+  background: #176a61;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fde-onboarding-actions .fde-secondary-button {
+  background: transparent;
+  color: #176a61;
+}
+
+.fde-onboarding-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.fde-error,
+.fde-quarantined {
+  color: #a32323;
+}
+
+.fde-table-wrap {
+  overflow-x: auto;
+  margin-top: 1rem;
+}
+
+.fde-catalog-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+}
+
+.fde-catalog-table th,
+.fde-catalog-table td {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--border, #d9e2e8);
+  text-align: left;
+  vertical-align: top;
+}
+
+.fde-catalog-table small {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted, #526a72);
+}
+
+.fde-readiness-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0 1rem;
+}
+
+.fde-readiness-checks p {
+  margin: 0.35rem 0;
+}
+
+.fde-mcp-readiness {
+  max-height: 22rem;
+  overflow: auto;
+  margin: 1rem 0 0;
+  border-radius: 0.6rem;
+  background: var(--surface-muted, #f3f7f5);
+  padding: 0.9rem;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
