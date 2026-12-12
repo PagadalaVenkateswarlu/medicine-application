@@ -1108,6 +1108,24 @@ export function CustomerStorefront() {
       block: 'start',
     }), 0)
   }
+
+  function prepareCaregiverRefill(member) {
+    if (isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true') {
+      setCaregiverNotice(`Demo refill preview for ${member.name}. No order or payment was created.`)
+      return
+    }
+    const medicineName = member.cabinetItems?.[0]?.medicine_name
+    if (!medicineName) {
+      setCaregiverNotice('No current medicine cabinet items are available to prefill. The patient can review their cabinet and place any request from their own account.')
+      return
+    }
+    setQuery(medicineName)
+    clearMedicineResults()
+    navigateStorefrontPage('pharmacies')
+    setCaregiverNotice('Medicine search prefilled from the consented cabinet. Confirm the exact item and pharmacy; no order or payment was created.')
+    window.setTimeout(() => document.getElementById('storefront-global-medicine-search')?.focus(), 0)
+  }
+
   function navigateToPharmacyDetails(pharmacyId) {
     if (!catalog.some((store) => store.id === pharmacyId)) return
     setPharmacyDetailsId(pharmacyId)
@@ -3097,10 +3115,12 @@ export function CustomerStorefront() {
           emergencyContact: '',
           abhaAddress: 'Not Linked',
         } : null}
-        familyProfiles={isLocalDemoBuild() ? [
+        isAuthenticated={Boolean(account)}
+        userId={account?.uid}
+        familyProfiles={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' ? [
           { id: 'demo-family-1', name: 'Synthetic family member', adherencePct: 82, city: 'Demo location', daysOfStockLeft: 4, nextRefillTotal: '₹0 demo' },
         ] : []}
-        onTriggerRefill={(memberId) => setCaregiverNotice(`Synthetic refill preview for ${memberId}. No payment or order was created.`)}
+        onTriggerRefill={prepareCaregiverRefill}
       />
     {account && <section className="storefront-health-timeline" aria-labelledby="storefront-health-timeline-title">
       <div className="storefront-health-timeline-heading">

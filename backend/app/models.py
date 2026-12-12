@@ -929,7 +929,7 @@ class StoreChatMessage(Base):
     customer_email: Mapped[str] = mapped_column(String(254), nullable=False)
     thread_id: Mapped[str] = mapped_column(String(36), nullable=False)
     sender: Mapped[str] = mapped_column(String(16), nullable=False)
-    body: Mapped[str] = mapped_column(String(1000), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

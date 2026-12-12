@@ -1,11 +1,61 @@
 import { useEffect, useState } from 'react'
+import { apiRequest } from '../lib/api'
 import './CaregiverAndSosPanel.css'
 
 const SOS_STORAGE_KEY = 'med_app_offline_sos_v1'
+const DEMO_MODE = import.meta.env.VITE_DEMO_BUILD === 'true'
+  || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
+const OFFLINE_FAMILY_FIXTURES = [{
+  id: 'offline-family-sample',
+  name: 'Offline sample (not a linked profile)',
+  city: null,
+  adherencePct: null,
+  daysOfStockLeft: null,
+  nextRefillTotal: null,
+}]
 
-export default function CaregiverAndSosPanel({ activeProfile, familyProfiles = [], onTriggerRefill }) {
-  const [sosData, setSosData] = useState(null)
+function getLocalFallback(profiles) {
+  return profiles.length ? profiles : OFFLINE_FAMILY_FIXTURES
+}
+
+function getEmergencyCardData(profile) {
+  if (profile) {
+    return {
+      fullName: profile.name,
+      bloodGroup: profile.bloodGroup || 'Not Set',
+      allergies: profile.allergies || ['None recorded'],
+      criticalMeds: profile.activeMedicines || [],
+      emergencyContact: profile.emergencyContact || '',
+      abhaAddress: profile.abhaAddress || 'Not Linked',
+      updatedAt: new Date().toLocaleDateString('en-IN'),
+    }
+  }
+
+  try {
+    const cached = localStorage.getItem(SOS_STORAGE_KEY)
+    return cached ? JSON.parse(cached) : null
+  } catch {
+    return null
+  }
+}
+
+export default function CaregiverAndSosPanel({
+  activeProfile,
+  familyProfiles = [],
+  isAuthenticated = false,
+  userId,
+  onTriggerRefill,
+}) {
   const [isOffline, setIsOffline] = useState(typeof navigator !== 'undefined' ? !navigator.onLine : false)
+  const [dashboardResult, setDashboardResult] = useState(null)
+  const sosData = getEmergencyCardData(activeProfile)
+  const useLocalProfiles = DEMO_MODE || !isAuthenticated || !userId || isOffline
+  const currentDashboard = dashboardResult?.userId === userId ? dashboardResult : null
+  const dashboardMembers = useLocalProfiles
+    ? (isOffline ? getLocalFallback(familyProfiles) : familyProfiles)
+    : currentDashboard?.items || []
+  const dashboardError = currentDashboard?.error || ''
+  const dashboardLoading = !useLocalProfiles && !currentDashboard
 
   useEffect(() => {
     const handleOnline = () => setIsOffline(false)
@@ -14,27 +64,10 @@ export default function CaregiverAndSosPanel({ activeProfile, familyProfiles = [
     window.addEventListener('offline', handleOffline)
 
     if (activeProfile) {
-      const payload = {
-        fullName: activeProfile.name,
-        bloodGroup: activeProfile.bloodGroup || 'Not Set',
-        allergies: activeProfile.allergies || ['None recorded'],
-        criticalMeds: activeProfile.activeMedicines || [],
-        emergencyContact: activeProfile.emergencyContact || '',
-        abhaAddress: activeProfile.abhaAddress || 'Not Linked',
-        updatedAt: new Date().toLocaleDateString('en-IN'),
-      }
       try {
-        localStorage.setItem(SOS_STORAGE_KEY, JSON.stringify(payload))
+        localStorage.setItem(SOS_STORAGE_KEY, JSON.stringify(getEmergencyCardData(activeProfile)))
       } catch {
         // The panel remains usable when browser storage is unavailable.
-      }
-      setSosData(payload)
-    } else {
-      try {
-        const cached = localStorage.getItem(SOS_STORAGE_KEY)
-        if (cached) setSosData(JSON.parse(cached))
-      } catch {
-        setSosData(null)
       }
     }
 
@@ -43,6 +76,27 @@ export default function CaregiverAndSosPanel({ activeProfile, familyProfiles = [
       window.removeEventListener('offline', handleOffline)
     }
   }, [activeProfile])
+
+  useEffect(() => {
+    if (DEMO_MODE || !isAuthenticated || !userId || isOffline) return undefined
+
+    const controller = new AbortController()
+    apiRequest('/api/caregiver/dashboard', { signal: controller.signal })
+      .then((result) => {
+        setDashboardResult({
+          userId,
+          items: Array.isArray(result.items) ? result.items : [],
+          error: '',
+        })
+      })
+      .catch((error) => {
+        if (error.name !== 'AbortError') {
+          setDashboardResult({ userId, items: [], error: error.message })
+        }
+      })
+
+    return () => controller.abort()
+  }, [isAuthenticated, isOffline, userId])
 
   return (
     <div className="caregiver-sos-panel">
@@ -91,25 +145,37 @@ export default function CaregiverAndSosPanel({ activeProfile, familyProfiles = [
 
       <section className="caregiver-family-panel" aria-labelledby="caregiver-family-title">
         <h2 id="caregiver-family-title">Family Caregiver Co-Management</h2>
-        {familyProfiles.length === 0 ? (
+        {dashboardLoading && <p role="status">Loading consented caregiver links…</p>}
+        {dashboardError && <p className="caregiver-family-error" role="alert">{dashboardError}</p>}
+        {!dashboardMembers.length && !dashboardLoading && !dashboardError ? (
           <p className="caregiver-family-empty">No family profiles linked. Add a synthetic profile only in demo mode.</p>
         ) : (
           <div className="caregiver-family-grid">
-            {familyProfiles.map((member) => (
+            {dashboardMembers.map((member) => (
               <article key={member.id} className="caregiver-family-card">
                 <div className="caregiver-family-card-heading">
                   <strong>{member.name}</strong>
-                  <span className={member.adherencePct >= 85 ? 'good' : 'review'}>
-                    {member.adherencePct}% Weekly Adherence
-                  </span>
+                  {member.adherencePct == null
+                    ? <span className="review">7-day reminder logs unavailable</span>
+                    : <span className={member.adherencePct >= 85 ? 'good' : 'review'}>{member.adherencePct}% of scheduled reminders logged</span>}
                 </div>
-                <p>Location: {member.city} • {member.daysOfStockLeft} days of strips remaining</p>
-                {member.daysOfStockLeft <= 5 && (
+                <p>
+                  Location: {member.city || 'Not shared'} •{' '}
+                  {member.daysOfStockLeft == null
+                    ? 'Stock duration unavailable'
+                    : `${member.daysOfStockLeft} days of stock remaining`}
+                </p>
+                {member.cabinetItemCount > 0 && (
+                  <p>{member.cabinetItemCount} current cabinet items · {member.remainingQuantity || 0} recorded units</p>
+                )}
+                {((member.daysOfStockLeft != null && member.daysOfStockLeft <= 5)
+                  || (DEMO_MODE && member.daysOfStockLeft != null && member.daysOfStockLeft <= 5)
+                  || (member.cabinetItems?.length > 0)) && (
                   <button
                     type="button"
-                    onClick={() => onTriggerRefill?.(member.id)}
+                    onClick={() => onTriggerRefill?.(member)}
                   >
-                    One-Tap Refill & Pay ({member.nextRefillTotal})
+                    {DEMO_MODE ? 'Preview refill (demo only)' : 'Find refill options'}
                   </button>
                 )}
               </article>

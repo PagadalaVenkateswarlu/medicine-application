@@ -65,7 +65,6 @@ from app.models import (
     MedicineRecall,
     MedicineRecallAuditEvent,
     EmergencyCard,
-    CaregiverInvite,
     StoreOwnerInsight,
     OptionalExtraRequest,
     AgentRun,
@@ -129,6 +128,7 @@ from app.permissions import DEFAULT_STAFF_PERMISSIONS, STAFF_PERMISSION_KEYS
 from app.core.kms_crypto import field_encryptor
 from app.jobs.cdsco_sync import evaluate_checkout_safety as evaluate_checkout_safety_sync
 from app.api import payments as payments_api
+from app.api import caregiver as caregiver_api
 from app.api import whatsapp_webhook
 from app.middleware.rate_limiter import distributed_rate_limit
 
@@ -226,6 +226,7 @@ app.add_middleware(
 )
 app.add_middleware(MutationRateLimitMiddleware)
 app.include_router(payments_api.router)
+app.include_router(caregiver_api.router)
 app.include_router(whatsapp_webhook.router)
 
 
@@ -935,11 +936,6 @@ class EmergencyCardInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     fields: dict[str, str] = Field(max_length=20)
     visible_fields: list[str] = Field(default_factory=lambda: ["allergies", "emergency_contact"], max_length=20)
-
-
-class CaregiverInviteInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    caregiver_uid: str = Field(min_length=1, max_length=128)
 
 
 class AlternativeSearchInput(BaseModel):
@@ -3596,7 +3592,13 @@ def list_customer_chat(
         .limit(500)
     ).all()
     return [
-        {"id": item.id, "thread_id": item.thread_id, "sender": item.sender, "body": item.body, "created_at": item.created_at.isoformat()}
+        {
+            "id": item.id,
+            "thread_id": item.thread_id,
+            "sender": item.sender,
+            "body": field_encryptor.decrypt_field(item.body),
+            "created_at": item.created_at.isoformat(),
+        }
         for item in messages
     ]
 
@@ -5670,40 +5672,6 @@ def save_emergency_card(
     return {"fields": row.fields, "visible_fields": row.visible_fields}
 
 
-@app.post("/api/caregiver/invitations", status_code=status.HTTP_201_CREATED)
-def invite_caregiver(
-    body: CaregiverInviteInput,
-    user: Annotated[AuthenticatedUser, Depends(require_customer)],
-    db: Session = Depends(get_customer_db),
-) -> dict[str, Any]:
-    require_feature("caregiver_alerts")
-    row = CaregiverInvite(patient_uid=user.actor_uid or user.uid, caregiver_uid=body.caregiver_uid)
-    db.add(row)
-    db.commit()
-    return {"id": row.id, "status": row.status, "caregiver_uid": row.caregiver_uid}
-
-
-@app.patch("/api/caregiver/invitations/{invite_id}/revoke")
-def revoke_caregiver(
-    invite_id: int,
-    user: Annotated[AuthenticatedUser, Depends(require_customer)],
-    db: Session = Depends(get_customer_db),
-) -> dict[str, Any]:
-    require_feature("caregiver_alerts")
-    row = db.scalar(
-        select(CaregiverInvite).where(
-            CaregiverInvite.id == invite_id,
-            CaregiverInvite.patient_uid == (user.actor_uid or user.uid),
-        )
-    )
-    if row is None:
-        raise HTTPException(status_code=404, detail="Caregiver invitation not found.")
-    row.status = "revoked"
-    row.revoked_at = datetime.now(timezone.utc)
-    db.commit()
-    return {"id": row.id, "status": row.status}
-
-
 @app.get("/api/optional-extras")
 def list_optional_extras(
     user: Annotated[AuthenticatedUser, Depends(require_customer)],
@@ -6268,7 +6236,7 @@ def send_customer_chat(
         customer_email=user.email,
         thread_id=thread_id,
         sender="customer",
-        body=body.body,
+        body=field_encryptor.encrypt_field(body.body),
     )
     bot_message = StoreChatMessage(
         owner_id=store.id,
@@ -6276,12 +6244,14 @@ def send_customer_chat(
         customer_email=user.email,
         thread_id=thread_id,
         sender="bot",
-        body=_store_chat_bot_reply(
-            body.body,
-            medicines,
-            ai_matched_ids,
-            ai_intent,
-            store,
+        body=field_encryptor.encrypt_field(
+            _store_chat_bot_reply(
+                body.body,
+                medicines,
+                ai_matched_ids,
+                ai_intent,
+                store,
+            )
         ),
     )
     db.add_all([message, bot_message])
@@ -6290,13 +6260,13 @@ def send_customer_chat(
         "id": message.id,
         "thread_id": message.thread_id,
         "sender": message.sender,
-        "body": message.body,
+        "body": field_encryptor.decrypt_field(message.body),
         "created_at": message.created_at.isoformat(),
         "bot_message": {
             "id": bot_message.id,
             "thread_id": bot_message.thread_id,
             "sender": bot_message.sender,
-            "body": bot_message.body,
+            "body": field_encryptor.decrypt_field(bot_message.body),
             "created_at": bot_message.created_at.isoformat(),
         },
     }
@@ -6328,7 +6298,7 @@ def list_store_chat(
             {
                 "id": item.id,
                 "sender": item.sender,
-                "body": item.body,
+                "body": field_encryptor.decrypt_field(item.body),
                 "created_at": item.created_at.isoformat(),
             }
         )
@@ -6355,7 +6325,7 @@ def reply_store_chat(
         customer_email=previous.customer_email,
         thread_id=thread_id,
         sender="owner",
-        body=body.body,
+        body=field_encryptor.encrypt_field(body.body),
     )
     db.add(message)
     db.commit()
@@ -6363,7 +6333,7 @@ def reply_store_chat(
         "id": message.id,
         "thread_id": message.thread_id,
         "sender": message.sender,
-        "body": message.body,
+        "body": field_encryptor.decrypt_field(message.body),
         "created_at": message.created_at.isoformat(),
     }
 

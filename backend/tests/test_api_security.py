@@ -1675,21 +1675,32 @@ class ApiSecurityTests(unittest.TestCase):
         ]
         match.return_value = {5}
 
-        result = send_customer_chat(
-            CustomerChatInput(
-                store_id="store-1",
-                body="Do you have Sampl medicine? My email is alice@example.test",
-                ai_assist=True,
-            ),
-            user=AuthenticatedUser(
-                uid="customer-1",
-                email="customer@example.test",
-                name=None,
-                actor_uid="customer-1",
-                role="customer",
-            ),
-            db=db,
-        )
+        from cryptography.fernet import Fernet
+        from app.core.kms_crypto import FieldEncryptor
+
+        with patch.dict(
+            os.environ,
+            {
+                "GOOGLE_CLOUD_PROJECT": "",
+                "LOCAL_FIELD_ENCRYPTION_KEY": Fernet.generate_key().decode(),
+            },
+        ):
+            with patch("app.main.field_encryptor", FieldEncryptor()):
+                result = send_customer_chat(
+                    CustomerChatInput(
+                        store_id="store-1",
+                        body="Do you have Sampl medicine? My email is alice@example.test",
+                        ai_assist=True,
+                    ),
+                    user=AuthenticatedUser(
+                        uid="customer-1",
+                        email="customer@example.test",
+                        name=None,
+                        actor_uid="customer-1",
+                        role="customer",
+                    ),
+                    db=db,
+                )
 
         match.assert_called_once_with(
             "Sampl",
