@@ -46,7 +46,7 @@ export default function LongitudinalHealthCard({ isAuthenticated, demoMode = fal
     return () => controller.abort()
   }, [demoMode, isAuthenticated])
 
-  if (!isAuthenticated) return null
+  if (!isAuthenticated && !demoMode) return null
   const records = summary?.timeline || []
   const fixture = summary?.synthetic_trend_fixture || []
   const latestVitals = Object.values(summary?.vitals_summary?.latest_by_device || {})

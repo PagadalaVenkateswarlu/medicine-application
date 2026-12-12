@@ -48,9 +48,45 @@
 .home-vitals-history { border-top: 1px solid #e6ece7; padding-top: 12px; }
 .home-vitals-history h3 { margin: 0 0 8px; font-size: 15px; }
 .home-vitals-history article { display: grid; grid-template-columns: minmax(120px, .7fr) 1fr 2fr; gap: 8px; padding: 7px 0; font-size: 12px; }
+.specialized-feature-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items: end; gap: 11px; }
+.specialized-feature-form label { display: grid; gap: 5px; font-size: 13px; font-weight: 700; }
+.specialized-feature-form input, .specialized-feature-form select { min-height: 40px; width: 100%; border: 1px solid #cbd6ce; border-radius: 8px; padding: 8px; font: inherit; }
+.specialized-feature-form textarea, .specialized-workbench-panel textarea, .specialized-workbench-panel input:not([type="checkbox"]), .specialized-workbench-panel select, .specialized-workbench-file input { min-height: 40px; width: 100%; border: 1px solid #cbd6ce; border-radius: 8px; padding: 8px; font: inherit; }
+.specialized-feature-wide { grid-column: 1 / -1; }
+.specialized-workbench { align-content: start; }
+.specialized-workbench-tabs { display: flex; gap: 7px; overflow-x: auto; padding: 2px 0 7px; }
+.specialized-workbench-tabs button { flex: 0 0 auto; border: 1px solid #cbd6ce; border-radius: 999px; background: #fff; color: #43534a; padding: 8px 11px; font: inherit; font-size: 13px; font-weight: 700; }
+.specialized-workbench-tabs button.is-active { border-color: #397c64; background: #edf6ef; color: #285d44; }
+.specialized-workbench-panel, .specialized-feature-form { align-items: start; }
+.specialized-workbench-panel { display: grid; gap: 11px; }
+.specialized-workbench-panel > label:not(.specialized-workbench-consent), .specialized-workbench-file { display: grid; gap: 5px; font-size: 13px; font-weight: 700; }
+.specialized-workbench-consent { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; font-weight: 600; }
+.specialized-workbench-consent input { flex: 0 0 auto; width: 18px; min-height: 18px; margin: 2px 0 0; }
+.specialized-workbench-heading { margin: 0; font-size: 16px; }
+.specialized-workbench-output { max-height: 360px; overflow: auto; margin: 0; border-radius: 9px; background: #f4f7f4; padding: 12px; color: #31443a; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.specialized-workbench .advanced-ai-secondary-button { justify-self: start; min-height: 40px; }
+.specialized-workbench .advanced-ai-secondary-button:disabled { cursor: not-allowed; opacity: .6; }
+.specialized-feature-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 9px; border-radius: 9px; background: #f1f8f3; padding: 12px; }
+.specialized-feature-summary > * { align-self: center; }
+.specialized-feature-list { display: grid; gap: 9px; margin: 0; padding-left: 20px; }
+.specialized-feature-list li, .specialized-feature-list article { padding: 9px 0; }
+.specialized-feature-list small { display: block; margin-top: 4px; color: #64716b; }
+.specialized-feature-result { border-left: 4px solid #397c64; border-radius: 8px; background: #f1f8f3; padding: 12px; }
+.specialized-feature-result.is-danger { border-color: #b93f3f; background: #fff1ef; }
+.specialized-feature-result ul { margin-bottom: 0; }
+.specialized-audit-section { display: grid; gap: 10px; border-top: 1px solid #e6ece7; padding-top: 12px; }
+.specialized-audit-section h3 { margin: 0; font-size: 16px; }
+.specialized-audit-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.specialized-audit-heading > div { display: grid; gap: 4px; }
+.specialized-audit-heading span { color: #64716b; font-size: 12px; }
+.specialized-audit-table-wrap { overflow-x: auto; }
+.specialized-audit-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.specialized-audit-table th, .specialized-audit-table td { min-width: 100px; border-bottom: 1px solid #e6ece7; padding: 8px; text-align: left; vertical-align: top; }
+.specialized-audit-table th { color: #536057; }
 @media (max-width: 640px) {
   .health-adherence-summary { grid-template-columns: 1fr; }
   .health-trend-records article { grid-template-columns: 1fr; gap: 3px; }
   .home-vitals-history article { grid-template-columns: 1fr; gap: 3px; }
   .advanced-ai-card-heading { flex-wrap: wrap; }
+  .specialized-audit-heading { align-items: flex-start; flex-direction: column; }
 }

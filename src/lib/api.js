@@ -22,15 +22,16 @@ export async function apiRequest(path, {
 
   const token = devToken || (user ? await user.getIdToken() : null)
   const rawBody = typeof Blob !== 'undefined' && body instanceof Blob
+  const formDataBody = typeof FormData !== 'undefined' && body instanceof FormData
   const response = await fetch(`${apiBaseUrl}${path}`, {
     method,
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(body === undefined
+      ...(body === undefined || formDataBody
         ? {}
         : { 'Content-Type': rawBody ? body.type : 'application/json' }),
     },
-    ...(body === undefined ? {} : { body: rawBody ? body : JSON.stringify(body) }),
+    ...(body === undefined ? {} : { body: rawBody || formDataBody ? body : JSON.stringify(body) }),
     signal,
   })
 

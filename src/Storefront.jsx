@@ -19,7 +19,10 @@ import VisionPillScanner from './components/VisionPillScanner'
 import LongitudinalHealthCard from './components/LongitudinalHealthCard'
 import DoseTimelineCard from './components/DoseTimelineCard'
 import HomeVitalsCard from './components/HomeVitalsCard'
+import InsurancePrecheckCard from './components/InsurancePrecheckCard'
+import AntiCounterfeitCard from './components/AntiCounterfeitCard'
 import VoiceAssistantPanel from './components/VoiceAssistantPanel'
+import CustomerFeatureWorkbench from './components/CustomerFeatureWorkbench'
 import MedicineShareLab from './MedicineShareLab'
 import MedicineProductImage from './MedicineProductImage'
 import ProviderMockWorkspace from './ProviderMockWorkspace'
@@ -2424,6 +2427,9 @@ export function CustomerStorefront() {
       return 0
     })
   const storefrontClassName = `storefront-page antialiased palette-${palette} ${theme === 'dark' ? 'storefront-theme-dark' : ''}`
+  const healthDemoMode = isLocalDemoBuild()
+    || import.meta.env.VITE_DEMO_BUILD === 'true'
+    || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
   const switchTheme = () => {
     const next = theme === 'light' ? 'dark' : 'light'
     setTheme(next)
@@ -2543,6 +2549,7 @@ export function CustomerStorefront() {
           />
         </div>
         <div className="storefront-header-customer-actions">
+          <a className="storefront-button secondary storefront-health-hub-shortcut" href="/health-hub">{t('Health Hub')}</a>
           <CustomerRequestCartButton
             count={Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}
             onClick={openCustomerRequestCart}
@@ -2636,6 +2643,7 @@ export function CustomerStorefront() {
             onChoosePalette={choosePalette}
           />
         </div>
+        <a className="storefront-button secondary storefront-health-hub-shortcut" href="/health-hub">{t('Health Hub')}</a>
         {account && <div className="storefront-header-customer-actions">
           <CustomerRequestCartButton
             count={Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}
@@ -3113,6 +3121,7 @@ export function CustomerStorefront() {
     {activeStorefrontPage === 'care' && <>
       {caregiverNotice && <p className="storefront-alert" role="status">{caregiverNotice}</p>}
       <CaregiverAndSosPanel
+        demoMode={healthDemoMode}
         activeProfile={account ? {
           name: account.displayName || 'MedVaidya customer',
           bloodGroup: 'Not Set',
@@ -3120,33 +3129,57 @@ export function CustomerStorefront() {
           activeMedicines: [],
           emergencyContact: '',
           abhaAddress: 'Not Linked',
+        } : healthDemoMode ? {
+          name: 'Synthetic demo profile',
+          bloodGroup: 'Not Set',
+          allergies: ['Demo only · not real patient data'],
+          activeMedicines: [],
+          emergencyContact: '',
+          abhaAddress: 'Not linked',
         } : null}
         isAuthenticated={Boolean(account)}
         userId={account?.uid}
-        familyProfiles={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' ? [
+        familyProfiles={healthDemoMode ? [
           { id: 'demo-family-1', name: 'Synthetic family member', adherencePct: 82, city: 'Demo location', daysOfStockLeft: 4, nextRefillTotal: '₹0 demo' },
         ] : []}
         onTriggerRefill={prepareCaregiverRefill}
       />
-      {account && <>
+      {(account || healthDemoMode) && <>
         <LongitudinalHealthCard
-          key={account.uid}
+          key={account?.uid ? `longitudinal-${account.uid}` : 'longitudinal-synthetic-demo'}
           isAuthenticated={Boolean(account)}
-          demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+          demoMode={healthDemoMode}
         />
         <DoseTimelineCard
-          key={account.uid}
+          key={account?.uid ? `dose-${account.uid}` : 'dose-synthetic-demo'}
           isAuthenticated={Boolean(account)}
-          demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+          demoMode={healthDemoMode}
         />
         <HomeVitalsCard
-          key={account.uid}
+          key={account?.uid ? `vitals-${account.uid}` : 'vitals-synthetic-demo'}
           isAuthenticated={Boolean(account)}
-          demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+          demoMode={healthDemoMode}
         />
         <VoiceAssistantPanel
           isAuthenticated={Boolean(account)}
-          demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+          demoMode={healthDemoMode}
+        />
+        <InsurancePrecheckCard
+          isAuthenticated={Boolean(account)}
+          demoMode={healthDemoMode}
+        />
+        <AntiCounterfeitCard
+          isAuthenticated={Boolean(account)}
+          demoMode={healthDemoMode}
+        />
+        <CustomerFeatureWorkbench
+          isAuthenticated={Boolean(account)}
+          demoMode={healthDemoMode}
+          stores={catalog}
+          medicines={catalog.flatMap((store) => store.medicines.map((medicine) => ({
+            ...medicine,
+            store_name: store.name,
+          })))}
         />
       </>}
     {account && <section className="storefront-health-timeline" aria-labelledby="storefront-health-timeline-title">

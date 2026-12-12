@@ -16,6 +16,13 @@ const OFFLINE_FAMILY_FIXTURES = [{
   daysOfStockLeft: null,
   nextRefillTotal: null,
 }]
+const DEMO_WEEKLY_DIGEST = {
+  priority: 'REVIEW',
+  reason: 'THREE_CONSECUTIVE_EVENING_REMINDER_GAPS',
+  consecutive_evening_gaps: 3,
+  percentage_point_drop: null,
+  disclaimer: 'Synthetic example only. No real caregiver link or adherence records were read.',
+}
 
 function getLocalFallback(profiles) {
   return profiles.length ? profiles : OFFLINE_FAMILY_FIXTURES
@@ -46,6 +53,7 @@ export default function CaregiverAndSosPanel({
   activeProfile,
   familyProfiles = [],
   isAuthenticated = false,
+  demoMode = DEMO_MODE,
   userId,
   onTriggerRefill,
 }) {
@@ -53,18 +61,28 @@ export default function CaregiverAndSosPanel({
   const [dashboardResult, setDashboardResult] = useState(null)
   const [checkInPending, setCheckInPending] = useState(false)
   const [checkInStatus, setCheckInStatus] = useState('')
+  const [caregiverUid, setCaregiverUid] = useState('')
+  const [patientUid, setPatientUid] = useState('')
+  const [relationshipLabel, setRelationshipLabel] = useState('Family')
+  const [linkRequestStatus, setLinkRequestStatus] = useState('')
+  const [linkRequestPending, setLinkRequestPending] = useState(false)
   const sosData = getEmergencyCardData(activeProfile)
-  const useLocalProfiles = DEMO_MODE || !isAuthenticated || !userId || isOffline
+  const useLocalProfiles = demoMode || !isAuthenticated || !userId || isOffline
   const currentDashboard = dashboardResult?.userId === userId ? dashboardResult : null
   const dashboardMembers = useLocalProfiles
     ? (isOffline ? getLocalFallback(familyProfiles) : familyProfiles)
     : currentDashboard?.items || []
   const dashboardError = currentDashboard?.error || ''
   const dashboardLoading = !useLocalProfiles && !currentDashboard
-  const weeklyDigest = currentDashboard?.weekly_digest || null
+  const weeklyDigest = demoMode ? DEMO_WEEKLY_DIGEST : currentDashboard?.weekly_digest || null
 
   async function requestCheckIn() {
-    if (!weeklyDigest?.link_id || checkInPending) return
+    if (checkInPending) return
+    if (demoMode) {
+      setCheckInStatus('Synthetic demo only; no pharmacist, doctor, or caregiver was contacted.')
+      return
+    }
+    if (!weeklyDigest?.link_id) return
     setCheckInPending(true)
     setCheckInStatus('')
     try {
@@ -79,13 +97,62 @@ export default function CaregiverAndSosPanel({
     }
   }
 
+  async function submitCaregiverInvite(event) {
+    event.preventDefault()
+    if (linkRequestPending) return
+    setLinkRequestPending(true)
+    setLinkRequestStatus('')
+    try {
+      if (demoMode) {
+        setLinkRequestStatus('Synthetic preview only; no invitation or caregiver link was created.')
+        return
+      }
+      const result = await apiRequest('/api/caregiver/invitations', {
+        method: 'POST',
+        body: { caregiver_uid: caregiverUid.trim() },
+      })
+      setLinkRequestStatus(`Invitation request recorded (${result.status}). Ask the caregiver to sign in and accept it.`)
+      setCaregiverUid('')
+    } catch (error) {
+      setLinkRequestStatus(error instanceof Error ? error.message : 'The invitation could not be sent.')
+    } finally {
+      setLinkRequestPending(false)
+    }
+  }
+
+  async function acceptCaregiverInvite(event) {
+    event.preventDefault()
+    if (linkRequestPending) return
+    setLinkRequestPending(true)
+    setLinkRequestStatus('')
+    try {
+      if (demoMode) {
+        setLinkRequestStatus('Synthetic preview only; no caregiver link was activated.')
+        return
+      }
+      const result = await apiRequest('/api/caregiver/links', {
+        method: 'POST',
+        body: {
+          patient_uid: patientUid.trim(),
+          relationship_label: relationshipLabel.trim(),
+        },
+      })
+      setLinkRequestStatus(`Caregiver invitation ${result.consent_status === 'ACTIVE' ? 'accepted' : 'updated'}.`)
+      setPatientUid('')
+    } catch (error) {
+      setLinkRequestStatus(error instanceof Error ? error.message : 'The caregiver invitation could not be accepted.')
+    } finally {
+      setLinkRequestPending(false)
+    }
+  }
+
   useEffect(() => {
     const handleOnline = () => setIsOffline(false)
     const handleOffline = () => setIsOffline(true)
     window.addEventListener('online', handleOnline)
     window.addEventListener('offline', handleOffline)
 
-    if (activeProfile) {
+    if (activeProfile && !demoMode) {
       try {
         localStorage.setItem(SOS_STORAGE_KEY, JSON.stringify(getEmergencyCardData(activeProfile)))
       } catch {
@@ -97,10 +164,10 @@ export default function CaregiverAndSosPanel({
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
     }
-  }, [activeProfile])
+  }, [activeProfile, demoMode])
 
   useEffect(() => {
-    if (DEMO_MODE || !isAuthenticated || !userId || isOffline) return undefined
+    if (demoMode || !isAuthenticated || !userId || isOffline) return undefined
 
     const controller = new AbortController()
     apiRequest('/api/caregiver/dashboard', { signal: controller.signal })
@@ -108,6 +175,7 @@ export default function CaregiverAndSosPanel({
         setDashboardResult({
           userId,
           items: Array.isArray(result.items) ? result.items : [],
+          weekly_digest: result.weekly_digest || null,
           error: '',
         })
       })
@@ -118,7 +186,7 @@ export default function CaregiverAndSosPanel({
       })
 
     return () => controller.abort()
-  }, [isAuthenticated, isOffline, userId])
+  }, [demoMode, isAuthenticated, isOffline, userId])
 
   return (
     <div className="caregiver-sos-panel">
@@ -165,7 +233,7 @@ export default function CaregiverAndSosPanel({
         </section>
       )}
 
-      {(isAuthenticated || DEMO_MODE) && (
+      {(isAuthenticated || demoMode) && (
         <>
           <VisionPillScanner isAuthenticated={isAuthenticated} offline={isOffline} />
           <ClinicQrPad isAuthenticated={isAuthenticated} offline={isOffline} />
@@ -175,11 +243,37 @@ export default function CaregiverAndSosPanel({
 
       <section className="caregiver-family-panel" aria-labelledby="caregiver-family-title">
         <h2 id="caregiver-family-title">Family Caregiver Co-Management</h2>
+        <div className="caregiver-link-actions">
+          <form onSubmit={(event) => void submitCaregiverInvite(event)}>
+            <h3>Invite a caregiver</h3>
+            <label>Caregiver account ID
+              <input required maxLength={128} value={caregiverUid} onChange={(event) => setCaregiverUid(event.target.value)} autoComplete="off" />
+            </label>
+            <button type="submit" disabled={linkRequestPending || !isAuthenticated && !demoMode}>
+              {linkRequestPending ? 'Sending…' : demoMode ? 'Preview invitation' : 'Send patient invitation'}
+            </button>
+          </form>
+          <form onSubmit={(event) => void acceptCaregiverInvite(event)}>
+            <h3>Accept an invitation</h3>
+            <label>Inviting patient account ID
+              <input required maxLength={128} value={patientUid} onChange={(event) => setPatientUid(event.target.value)} autoComplete="off" />
+            </label>
+            <label>Relationship
+              <input required maxLength={64} value={relationshipLabel} onChange={(event) => setRelationshipLabel(event.target.value)} />
+            </label>
+            <button type="submit" disabled={linkRequestPending || !isAuthenticated && !demoMode}>
+              {linkRequestPending ? 'Accepting…' : demoMode ? 'Preview acceptance' : 'Accept patient invitation'}
+            </button>
+          </form>
+        </div>
+        <p className="caregiver-link-consent-note">A patient must invite the caregiver first. Accepting an invitation does not create patient consent or reveal profile details by itself.</p>
+        {linkRequestStatus && <p role="status">{linkRequestStatus}</p>}
         {dashboardLoading && <p role="status">Loading consented caregiver links…</p>}
         {dashboardError && <p className="caregiver-family-error" role="alert">{dashboardError}</p>}
         {weeklyDigest && (
           <aside className="caregiver-weekly-digest" aria-labelledby="caregiver-weekly-digest-title">
             <div>
+              {demoMode && <span className="advanced-ai-badge is-synthetic">Synthetic example</span>}
               <span className="caregiver-digest-priority">{weeklyDigest.priority} PRIORITY · WEEKLY DIGEST</span>
               <h3 id="caregiver-weekly-digest-title">A gentle check-in may help</h3>
               {weeklyDigest.reason === 'THREE_CONSECUTIVE_EVENING_REMINDER_GAPS'

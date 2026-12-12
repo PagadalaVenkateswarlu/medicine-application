@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest } from './lib/api'
 import ClinicVerificationAdmin from './ClinicVerificationAdmin'
+import PharmacovigilanceSignals from './components/PharmacovigilanceSignals'
+import { isLocalDemoBuild } from './lib/localDemoMode'
 import { formatLocalizedDateTime, useLocalization } from './lib/localization'
 import './PlatformAdmin.css'
 
@@ -254,6 +256,9 @@ export default function PlatformAdmin() {
         </div>}
       </section>
     </>}
+    <PharmacovigilanceSignals
+      demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+    />
     <ClinicVerificationAdmin />
   </section>
 }

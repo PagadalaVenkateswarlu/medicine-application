@@ -14,6 +14,8 @@ import { StoreFeatureAvailability } from './FeatureAvailability'
 import ProviderMockWorkspace from './ProviderMockWorkspace'
 import PlatformAdmin from './PlatformAdmin'
 import OutbreakSignals from './components/OutbreakSignals'
+import StoreComplianceAudit from './components/StoreComplianceAudit'
+import StoreOperationsWorkbench from './components/StoreOperationsWorkbench'
 import { formatLocalizedDate, formatLocalizedDateTime, translateTemplate, useLocalization } from './lib/localization'
 import LanguageSelector from './LanguageSelector'
 import MedVBrand from './MedVBrand'
@@ -1730,7 +1732,14 @@ function App() {
         {active === 'Team access' && authRole === 'owner' && <TeamAccess />}
         {active === 'New medicines' && authRole === 'owner' && <NewMedicines onSave={saveNote} notes={savedNotes} />}
         {active === 'Reports' && authRole === 'owner' && <Reports stockCount={stockCount} sales={sales} purchases={purchases} onOpenInventory={() => navigateToSection('Inventory')} />}
-        {active === 'Analytics' && authRole === 'owner' && <OutbreakSignals demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'} />}
+        {active === 'Analytics' && authRole === 'owner' && <>
+          <OutbreakSignals demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'} />
+          <StoreComplianceAudit demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'} />
+          <StoreOperationsWorkbench
+            medicines={medicines}
+            demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+          />
+        </>}
         {active === 'AI insights' && authRole === 'owner' && <Insights medicines={medicines} lowStock={lowStock} outOfStock={outOfStock} onSelectInsight={(insight) => setDetailView({ type: 'insight', data: insight })} />}
         {active === 'Connections' && authRole === 'owner' && <Connections medicines={medicines} onPurchase={(company, medicineId) => openTransaction('purchase', company, medicineId)} />}
         {active === 'Privacy & data' && authRole === 'owner' && <PrivacyPage

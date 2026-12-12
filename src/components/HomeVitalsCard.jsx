@@ -31,7 +31,7 @@ export default function HomeVitalsCard({ isAuthenticated, demoMode = false }) {
     return () => controller.abort()
   }, [demoMode, isAuthenticated])
 
-  if (!isAuthenticated) return null
+  if (!isAuthenticated && !demoMode) return null
 
   function setField(key, value) {
     setValues((current) => ({ ...current, [key]: value }))

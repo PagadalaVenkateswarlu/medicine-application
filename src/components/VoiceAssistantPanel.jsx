@@ -75,7 +75,7 @@ export default function VoiceAssistantPanel({ isAuthenticated, demoMode = false 
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  if (!isAuthenticated) return null
+  if (!isAuthenticated && !demoMode) return null
 
   async function submit(event) {
     event.preventDefault()

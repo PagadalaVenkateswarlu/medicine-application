@@ -13706,3 +13706,16 @@
     max-width: 100%;
   }
 }
+
+  .storefront-page .storefront-health-hub-shortcut {
+    min-width: max-content;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 680px) {
+    .storefront-page .storefront-health-hub-shortcut {
+      min-height: 40px;
+      padding-inline: 9px;
+      font-size: 12px;
+    }
+  }

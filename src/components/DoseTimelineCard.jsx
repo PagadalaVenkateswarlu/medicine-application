@@ -40,7 +40,7 @@ export default function DoseTimelineCard({ isAuthenticated, demoMode = false }) 
     return () => controller.abort()
   }, [demoMode, isAuthenticated])
 
-  if (!isAuthenticated) return null
+  if (!isAuthenticated && !demoMode) return null
   return (
     <section className="advanced-ai-card dose-timeline-card" aria-labelledby="dose-timeline-title">
       <div className="advanced-ai-card-heading">
