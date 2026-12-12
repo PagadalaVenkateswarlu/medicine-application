@@ -71,6 +71,60 @@ selection takes precedence over later operating-system changes. Functional
 controls use at least 48 by 48 CSS pixels where the layout permits; content
 text should remain readable at browser zoom and must not be reduced to fit.
 
+## Adapted design references
+
+The local `design-md/` collection is a source of general layout and interaction
+ideas, not a pharmacy design system. The app keeps its existing original
+teal/green palette and product-specific tokens rather than adopting another
+brand's identity or the separate blue starter palette.
+
+Patterns suitable for the current product are applied to existing flows:
+
+- Marketplace information hierarchy draws on Airbnb/Shopify; restrained
+  semantic surfaces and segmented tabs on Notion; typographic hierarchy on
+  Apple; and structured service/admin patterns on Intercom/IBM. These are
+  layout and interaction references only, not a source for brand assets,
+  proprietary fonts, or copied palettes.
+- The consented medicine-reminder view groups reminders by morning, afternoon,
+  and night. Period markers make those groups easier to scan; displayed times
+  and refill estimates use tabular numerals. This remains a personal tracking
+  aid, not a prescribed-dose schedule or medical recommendation.
+- Customer pharmacy and medicine listings use restrained accent edges,
+  neutral surfaces, clearer spacing, and aligned numeric prices. This adapts
+  marketplace-card and soft-surface patterns without copying reference-brand
+  colors, fonts, or assets; the existing Sage/Ocean/Berry/Amber palette choices
+  continue to control the accent.
+- Customer navigation now uses the selected accent in desktop categories,
+  page tabs, mobile navigation, and search focus. Redundant shortcut cards that
+  duplicated these destinations on every page are removed; page links remain
+  grouped under their category, and customer category navigation no longer
+  shows page-count badges.
+- Dark mode keeps the selected Sage, Ocean, Berry, or Amber accent across
+  storefront, location, and workspace screens instead of replacing every
+  palette with lavender. Dark surfaces remain neutral; accent-on-page and
+  primary-button text contrast were checked at 6.3:1 or better for these
+  palettes.
+- On narrow customer screens, the search field and action are 48px high, and
+  the accessibility, theme, and palette controls retain separate 48px targets
+  without overlapping at 320px. The search row gives those controls a 50px
+  outer box, and prototype boundary badges stay grouped above the role selector
+  when the available width is constrained.
+- Pharmacy-detail tabs stay limited to populated medicine data. Categories
+  appear only when the pharmacy has categorized listings; lab services remain
+  out of the tab set until participating providers supply those listings.
+- Typography stays with the existing local/system and Indic-script-aware font
+  stacks. The references' useful hierarchy and spacing patterns are adapted
+  without adding proprietary or remotely fetched fonts.
+- Existing safety and consent copy, dark-mode support, Indian-language font
+  fallbacks, larger-text controls, and text-plus-status treatments remain the
+  source of truth for the screens that already use them.
+
+Do not add a prescription-upload flow, pharmacist verification trail,
+substitute comparison, medicine batch/expiry claims, or live delivery map/ETA
+until the relevant product workflow and trusted data source exist. In
+particular, customer order timelines must not imply live tracking. Keep
+illustrative or demo-only content visibly identified as such.
+
 ## Accessibility and responsive behavior
 
 - Target WCAG 2.2 AA; verify text contrast at 4.5:1 for normal text and 3:1 for

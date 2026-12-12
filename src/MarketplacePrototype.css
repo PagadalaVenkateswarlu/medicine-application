@@ -91,6 +91,7 @@
 
 .marketplace-prototype-links {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
@@ -115,7 +116,14 @@
 }
 
 .marketplace-prototype-role select {
+  width: 100%;
   min-height: 42px;
+}
+
+@media (max-width: 1200px) {
+  .marketplace-prototype-role {
+    flex-basis: 100%;
+  }
 }
 
 .marketplace-prototype-tabs {

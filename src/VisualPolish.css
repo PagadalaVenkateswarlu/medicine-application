@@ -2051,6 +2051,7 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
     width: 88px;
     min-width: 88px;
     flex: 0 0 88px;
+    padding-inline: 0;
   }
 
   .storefront-page .storefront-header-preferences .storefront-language-toggle {
@@ -2265,8 +2266,8 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
   --theme-dark-border-soft: #2e2c42;
   --theme-dark-text: #f0eef8;
   --theme-dark-muted: #b8b4cb;
-  --storefront-accent: #a78bfa;
-  --storefront-accent-hover: #c4b5fd;
+  --storefront-accent: #81d69a;
+  --storefront-accent-hover: #a0e9b3;
   --storefront-accent-soft: #2d2944;
   --storefront-accent-border: #51486f;
   color-scheme: dark;
@@ -2285,15 +2286,30 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
   --accent-soft: var(--theme-dark-raised);
 }
 
-#root .dark-theme.palette-sage,
-#root .dark-theme.palette-ocean,
-#root .dark-theme.palette-berry,
+#root .dark-theme.palette-sage {
+  --storefront-accent: #81d69a;
+  --storefront-accent-hover: #a0e9b3;
+  --storefront-accent-soft: var(--theme-dark-raised);
+  --storefront-accent-border: var(--theme-dark-border);
+}
+
+#root .dark-theme.palette-ocean {
+  --storefront-accent: #6bbde8;
+  --storefront-accent-hover: #8bd1f4;
+  --storefront-accent-soft: var(--theme-dark-raised);
+  --storefront-accent-border: var(--theme-dark-border);
+}
+
+#root .dark-theme.palette-berry {
+  --storefront-accent: #d77ea4;
+  --storefront-accent-hover: #e7a0bb;
+  --storefront-accent-soft: var(--theme-dark-raised);
+  --storefront-accent-border: var(--theme-dark-border);
+}
+
 #root .dark-theme.palette-amber {
-  --accent: #a78bfa;
-  --accent-hover: #c4b5fd;
-  --accent-soft: var(--theme-dark-raised);
-  --storefront-accent: #a78bfa;
-  --storefront-accent-hover: #c4b5fd;
+  --storefront-accent: #efbd68;
+  --storefront-accent-hover: #f8d18c;
   --storefront-accent-soft: var(--theme-dark-raised);
   --storefront-accent-border: var(--theme-dark-border);
 }
@@ -2385,20 +2401,38 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
 }
 
 #root .storefront-page.storefront-theme-dark {
-  --storefront-accent: #a78bfa;
-  --storefront-accent-hover: #c4b5fd;
+  --storefront-accent: #81d69a;
+  --storefront-accent-hover: #a0e9b3;
   --storefront-accent-soft: var(--theme-dark-raised);
   --storefront-accent-border: var(--theme-dark-border);
   background: var(--theme-dark-page);
   color: var(--theme-dark-text);
 }
 
-#root .storefront-page.storefront-theme-dark.palette-sage,
-#root .storefront-page.storefront-theme-dark.palette-ocean,
-#root .storefront-page.storefront-theme-dark.palette-berry,
+#root .storefront-page.storefront-theme-dark.palette-sage {
+  --storefront-accent: #81d69a;
+  --storefront-accent-hover: #a0e9b3;
+  --storefront-accent-soft: var(--theme-dark-raised);
+  --storefront-accent-border: var(--theme-dark-border);
+}
+
+#root .storefront-page.storefront-theme-dark.palette-ocean {
+  --storefront-accent: #6bbde8;
+  --storefront-accent-hover: #8bd1f4;
+  --storefront-accent-soft: var(--theme-dark-raised);
+  --storefront-accent-border: var(--theme-dark-border);
+}
+
+#root .storefront-page.storefront-theme-dark.palette-berry {
+  --storefront-accent: #d77ea4;
+  --storefront-accent-hover: #e7a0bb;
+  --storefront-accent-soft: var(--theme-dark-raised);
+  --storefront-accent-border: var(--theme-dark-border);
+}
+
 #root .storefront-page.storefront-theme-dark.palette-amber {
-  --storefront-accent: #a78bfa;
-  --storefront-accent-hover: #c4b5fd;
+  --storefront-accent: #efbd68;
+  --storefront-accent-hover: #f8d18c;
   --storefront-accent-soft: var(--theme-dark-raised);
   --storefront-accent-border: var(--theme-dark-border);
 }
@@ -3500,26 +3534,26 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
 
 #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-search-row {
   box-sizing: border-box;
-  height: 48px;
-  min-height: 48px;
+  height: 50px;
+  min-height: 50px;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
-  padding: 3px;
+  padding: 0 3px;
   border-radius: 14px;
 }
 
 #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-search-input-wrap > input {
   box-sizing: border-box;
-  height: 40px;
-  min-height: 40px;
+  height: 48px;
+  min-height: 48px;
 }
 
 #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-search-submit {
   box-sizing: border-box;
   width: 92px;
   min-width: 92px;
-  height: 40px;
-  min-height: 40px;
+  height: 48px;
+  min-height: 48px;
   padding-inline: 12px;
   border-radius: 11px;
   font-size: 13px;
@@ -3541,7 +3575,7 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
 }
 
 #root .storefront-page.storefront-theme-dark.storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-search-submit {
-  color: var(--storefront-accent-hover);
+  color: #171327;
 }
 
 #root .storefront-page.storefront-theme-dark.storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-search-submit:is(:hover, :focus-visible, :active):not(:disabled) {
@@ -4387,16 +4421,6 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
   font-weight: 650;
 }
 
-#root .storefront-page.storefront-customer-marketplace .storefront-navigation-count {
-  flex: 0 0 22px;
-  margin: 0;
-  background: color-mix(in srgb, var(--storefront-accent) 12%, #fff);
-  color: var(--storefront-accent-hover);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-}
-
 #root .storefront-page.storefront-theme-dark.storefront-customer-marketplace .storefront-primary-nav {
   border-color: var(--theme-dark-border);
   background: var(--theme-dark-surface);
@@ -4415,11 +4439,6 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
 #root .storefront-page.storefront-theme-dark.storefront-customer-marketplace .storefront-primary-nav > button:is(.active, [aria-current="page"]) {
   border-color: var(--storefront-accent-border);
   background: var(--storefront-accent-soft);
-  color: var(--storefront-accent-hover);
-}
-
-#root .storefront-page.storefront-theme-dark.storefront-customer-marketplace .storefront-navigation-count {
-  background: color-mix(in srgb, var(--storefront-accent) 14%, var(--theme-dark-surface));
   color: var(--storefront-accent-hover);
 }
 

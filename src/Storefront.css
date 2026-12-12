@@ -3890,8 +3890,27 @@
 }
 
 .storefront-dose-groups article > h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   margin: 0;
   color: #183c34;
+}
+
+.storefront-dose-groups article > h3::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  flex: 0 0 auto;
+  border: 2px solid #1f6f5c;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px #dcefe5;
+}
+
+.storefront-dose-row > div > span,
+.storefront-refill-list article > div > span {
+  font-variant-numeric: tabular-nums;
 }
 
 .storefront-dose-groups article > .storefront-chat-widget-note {
@@ -3975,6 +3994,12 @@
 .storefront-page.storefront-theme-dark .storefront-dose-groups h3,
 .storefront-page.storefront-theme-dark .storefront-refill-list h3 {
   color: #e6f0e9;
+}
+
+.storefront-page.storefront-theme-dark .storefront-dose-groups article > h3::before {
+  border-color: #4fc3a1;
+  background: #17241e;
+  box-shadow: inset 0 0 0 2px #294a3b;
 }
 
 .storefront-interaction-checker,
@@ -5205,8 +5230,18 @@
   }
 
   .storefront-chat-launcher {
-    right: 16px;
-    bottom: calc(78px + env(safe-area-inset-bottom));
+    right: calc(4px + env(safe-area-inset-right));
+    bottom: calc(98px + env(safe-area-inset-bottom));
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  .storefront-chat-launcher .storefront-whatsapp-mark,
+  .storefront-chat-launcher .storefront-whatsapp-mark img {
+    width: 32px;
+    height: 32px;
   }
 
   .storefront-chat-widget {
@@ -12225,25 +12260,6 @@
   flex: 1 1 0;
 }
 
-.storefront-primary-nav .storefront-navigation-count {
-  display: inline-grid;
-  min-width: 22px;
-  height: 22px;
-  place-items: center;
-  margin-left: 8px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--storefront-accent) 10%, white);
-  color: var(--storefront-accent);
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.storefront-theme-dark .storefront-primary-nav .storefront-navigation-count {
-  background: #294233;
-  color: #b6e2c5;
-}
-
 .storefront-customer-hub-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -12374,8 +12390,7 @@
   font-size: 13px;
 }
 
-.storefront-store-insights,
-.storefront-store-lab-empty {
+.storefront-store-insights {
   padding: 20px;
   border: 1px solid #dfe9e1;
   border-radius: 17px;
@@ -12387,20 +12402,17 @@
   top: 18px;
 }
 
-.storefront-store-insights > .storefront-eyebrow,
-.storefront-store-lab-empty > .storefront-eyebrow {
+.storefront-store-insights > .storefront-eyebrow {
   margin: 0 0 7px;
 }
 
-.storefront-store-insights h2,
-.storefront-store-lab-empty h2 {
+.storefront-store-insights h2 {
   margin: 0;
   color: #263d31;
   font-size: 19px;
 }
 
-.storefront-store-insights > p:not(.storefront-eyebrow),
-.storefront-store-lab-empty > p:not(.storefront-eyebrow) {
+.storefront-store-insights > p:not(.storefront-eyebrow) {
   color: #66776c;
   font-size: 13px;
   line-height: 1.55;
@@ -12487,7 +12499,6 @@
 .storefront-theme-dark .storefront-store-detail-tabs,
 .storefront-theme-dark .storefront-store-category-tabs,
 .storefront-theme-dark .storefront-store-insights,
-.storefront-theme-dark .storefront-store-lab-empty,
 .storefront-theme-dark .storefront-ai-recommendations {
   border-color: #35483c;
   background: linear-gradient(145deg, #1d2c25, #17241e);
@@ -12534,8 +12545,7 @@
 
 .storefront-theme-dark .storefront-ai-search-consent,
 .storefront-theme-dark .storefront-directory-empty h2,
-.storefront-theme-dark .storefront-store-insights h2,
-.storefront-theme-dark .storefront-store-lab-empty h2 {
+.storefront-theme-dark .storefront-store-insights h2 {
   color: #d3e2d6;
 }
 
@@ -12573,7 +12583,6 @@
 }
 
 .storefront-theme-dark .storefront-store-insights > p:not(.storefront-eyebrow),
-.storefront-theme-dark .storefront-store-lab-empty > p:not(.storefront-eyebrow),
 .storefront-theme-dark .storefront-store-category-tabs > p {
   color: #b0c1b4;
 }
@@ -13576,4 +13585,72 @@
 
 .storefront-page .storefront-directory-category-browser .storefront-category-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+
+.storefront-page .storefront-store-compact {
+  border-color: var(--storefront-accent-border, #dce8e3);
+  border-inline-start: 3px solid var(--storefront-accent, #2f7864);
+  background: #fff;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.storefront-page .storefront-store-compact:where(:hover, :focus-within) {
+  border-color: var(--storefront-accent, #2f7864);
+  box-shadow: 0 10px 24px rgb(22 61 46 / 8%);
+}
+
+.storefront-page .storefront-store-summary {
+  font-variant-numeric: tabular-nums;
+}
+
+.storefront-pharmacy-detail-page .storefront-medicine {
+  padding: 16px;
+  border: 1px solid var(--storefront-accent-border, #dce8e3);
+  border-inline-start: 3px solid var(--storefront-accent, #2f7864);
+  border-radius: 16px;
+  background: #fbfdfc;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.storefront-pharmacy-detail-page .storefront-medicine:where(:hover, :focus-within) {
+  border-color: var(--storefront-accent, #2f7864);
+}
+
+.storefront-pharmacy-detail-page .storefront-medicine-actions > strong {
+  color: #203a30;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.storefront-theme-dark .storefront-page .storefront-store-compact,
+.storefront-theme-dark .storefront-pharmacy-detail-page .storefront-medicine {
+  background: #17241e;
+}
+
+.storefront-theme-dark .storefront-pharmacy-detail-page .storefront-medicine-actions > strong {
+  color: #e6f0e9;
+}
+
+@media (max-width: 680px) {
+  .storefront-pharmacy-detail-page .storefront-medicine {
+    gap: 10px 12px;
+    padding: 14px;
+  }
+
+  .storefront-pharmacy-detail-page .storefront-medicine-actions {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .storefront-pharmacy-detail-page .storefront-medicine-actions button {
+    min-width: 0;
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .storefront-page .storefront-store-compact,
+  .storefront-pharmacy-detail-page .storefront-medicine {
+    transition: none;
+  }
 }

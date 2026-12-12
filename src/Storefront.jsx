@@ -614,7 +614,7 @@ function PharmacyDetailsPage({
     name: category,
     count: store.medicines.filter((medicine) => medicine.category === category).length,
   }))
-  const detailTabOrder = ['products', 'categories', 'labs']
+  const detailTabOrder = categories.length ? ['products', 'categories'] : ['products']
   const aiCatalogMatches = store.medicines
     .filter((medicine) => medicine.ai_assisted)
     .map((medicine) => ({ store, medicine }))
@@ -655,16 +655,14 @@ function PharmacyDetailsPage({
     </div>
     <div className="storefront-pharmacy-detail-content">
       <section className="storefront-pharmacy-detail-listings" aria-labelledby={`${titleId}-listings`}>
-        <nav className="storefront-store-detail-tabs" role="tablist" aria-label={t('Pharmacy services')}>
+        <nav className="storefront-store-detail-tabs" role="tablist" aria-label={t('Medicine listings')}>
           <button type="button" role="tab" id={`${titleId}-products-tab`} tabIndex={activeDetailTab === 'products' ? 0 : -1} aria-selected={activeDetailTab === 'products'} aria-controls={`${titleId}-products-panel`} className={activeDetailTab === 'products' ? 'active' : ''} onKeyDown={moveDetailTab} onClick={() => setActiveDetailTab('products')}>{t('All medicines')}</button>
-          <button type="button" role="tab" id={`${titleId}-categories-tab`} tabIndex={activeDetailTab === 'categories' ? 0 : -1} aria-selected={activeDetailTab === 'categories'} aria-controls={`${titleId}-products-panel`} className={activeDetailTab === 'categories' ? 'active' : ''} onKeyDown={moveDetailTab} onClick={() => setActiveDetailTab('categories')}>{t('Categories')}</button>
-          <button type="button" role="tab" id={`${titleId}-labs-tab`} tabIndex={activeDetailTab === 'labs' ? 0 : -1} aria-selected={activeDetailTab === 'labs'} aria-controls={`${titleId}-labs-panel`} className={activeDetailTab === 'labs' ? 'active' : ''} onKeyDown={moveDetailTab} onClick={() => setActiveDetailTab('labs')}>{t('Lab services')}</button>
+          {categories.length > 0 && <button type="button" role="tab" id={`${titleId}-categories-tab`} tabIndex={activeDetailTab === 'categories' ? 0 : -1} aria-selected={activeDetailTab === 'categories'} aria-controls={`${titleId}-products-panel`} className={activeDetailTab === 'categories' ? 'active' : ''} onKeyDown={moveDetailTab} onClick={() => setActiveDetailTab('categories')}>{t('Categories')}</button>}
         </nav>
-        {activeDetailTab !== 'labs' ? <div id={`${titleId}-products-panel`} role="tabpanel" tabIndex={0} aria-labelledby={`${titleId}-${activeDetailTab === 'categories' ? 'categories' : 'products'}-tab`}>
+        <div id={`${titleId}-products-panel`} role="tabpanel" tabIndex={0} aria-labelledby={`${titleId}-${activeDetailTab === 'categories' ? 'categories' : 'products'}-tab`}>
           {activeDetailTab === 'categories' && <div className="storefront-store-category-tabs" aria-label={t('Medicine categories')}>
             <button type="button" className={!selectedCategory ? 'active' : ''} aria-pressed={!selectedCategory} onClick={() => setSelectedCategory('')}>{t('All categories')}</button>
             {categories.map((category) => <button type="button" className={selectedCategory === category ? 'active' : ''} aria-pressed={selectedCategory === category} key={category} onClick={() => setSelectedCategory(category)}>{t(category)} <span>{categoryCounts.find((item) => item.name === category)?.count}</span></button>)}
-            {!categories.length && <p>{t('This pharmacy has not assigned categories to its listed medicines.')}</p>}
           </div>}
           <div className="storefront-pharmacy-detail-listings-heading">
             <div>
@@ -699,11 +697,7 @@ function PharmacyDetailsPage({
           </div>)}</div> : catalogQuery && activeDetailTab !== 'categories' && !error ? <div className="storefront-no-match">{t('No matching listing here. You can ask this pharmacy to source the medicine.')}
             {account && <div className="storefront-store-order-actions"><a className="storefront-button secondary" href={webSearchUrl} target="_blank" rel="noopener noreferrer">{t('Search the web')}</a><button type="button" className="storefront-button" onClick={() => onOpenSourcingRequest(store.id)}>{t('Request from {storeName}').replace('{storeName}', store.name)}</button></div>}
           </div> : <p className="storefront-no-match">{activeDetailTab === 'categories' ? t('No medicines match this category.') : t('This pharmacy has no listed medicines yet.')}</p>}
-        </div> : <section id={`${titleId}-labs-panel`} role="tabpanel" tabIndex={0} aria-labelledby={`${titleId}-labs-tab`} className="storefront-store-lab-empty">
-          <p className="storefront-eyebrow">{t('LOCAL SERVICE DIRECTORY')}</p>
-          <h2>{t('Lab services are not listed yet')}</h2>
-          <p>{t('This pharmacy has not provided verified lab or diagnostic service listings. No provider, test booking, price, or report service is connected here.')}</p>
-        </section>}
+        </div>
       </section>
       <aside className="storefront-store-insights" aria-label={t('Pharmacy catalog information')}>
         <p className="storefront-eyebrow">{t('CATALOG GUIDE')}</p>
@@ -2572,14 +2566,6 @@ export function CustomerStorefront() {
     <footer className="storefront-footer">{t('Pharmacy listings and prices are provided by participating stores. Confirm current availability directly with the pharmacy.')}</footer>
   </main>
 
-  const customerQuickActions = <nav className="storefront-quick-chips storefront-customer-quick-actions" aria-label={t('Quick actions')}>
-    <button type="button" onClick={() => navigateStorefrontPage('requests')}><StorefrontActionIcon name="requests" /><span><strong>{t('My requests')}</strong><small>{account ? t('Follow updates from pharmacies') : t('Sign in to view your request history')}</small></span></button>
-    <button type="button" onClick={() => navigateStorefrontPage('account')}><StorefrontActionIcon name="account" /><span><strong>{t('My account')}</strong><small>{account ? t('View your profile and recent requests') : t('Sign in to view your account')}</small></span></button>
-    <button type="button" onClick={() => navigateStorefrontPage('care')}><StorefrontActionIcon name="care" /><span><strong>{t('Health Hub')}</strong><small>{t('Keep your reports and care tools together')}</small></span></button>
-    <button type="button" onClick={() => { setChatStore(catalog[0]?.id || ''); setChatOpen(true) }} disabled={!catalog.length}><StorefrontActionIcon name="chat" /><span><strong>{t('Message a pharmacy')}</strong><small>{t('Ask a local store about a medicine')}</small></span></button>
-    <button type="button" onClick={() => navigateStorefrontPage('quick-order')}><StorefrontActionIcon name="requests" /><span><strong>{t('Other order options')}</strong><small>{t('Demo preview; ordering integrations are not connected')}</small></span></button>
-  </nav>
-
   return <main className={`${storefrontClassName} storefront-customer-marketplace`}>
     <header className={`storefront-header ${account ? '' : 'storefront-header-location-only'}${activeStorefrontPage !== 'home' ? ' storefront-header-has-global-search' : ''}`}>
       <a className="storefront-brand" href="/"><MedVBrand /></a>
@@ -2720,7 +2706,6 @@ export function CustomerStorefront() {
           onClick={() => navigateStorefrontPage(category.pages[0].page)}
         >
           {t(category.label)}
-          <span className="storefront-navigation-count" aria-hidden="true">{category.pages.length}</span>
         </button>
       })}
     </nav>
@@ -2768,7 +2753,6 @@ export function CustomerStorefront() {
         </div>}
       </div>}
     </header>}
-    {activeStorefrontPage !== 'home' && customerQuickActions}
     {activeStorefrontPage === 'care' && account && isLocalDemoBuild() && isLocalDemoMode() && <MedicineShareLab onTrackerReady={handleMedicineShareTrackerReady} />}
     {activeStorefrontPage === 'quick-order' && <section className="storefront-quick-order" aria-labelledby="storefront-quick-order-title">
       <div className="storefront-quick-order-layout">
@@ -2884,7 +2868,6 @@ export function CustomerStorefront() {
         </button>)}
       </div>
     </section>}
-      {customerQuickActions}
     <section className="storefront-home-help" aria-labelledby="storefront-home-help-title">
       <div className="storefront-home-help-copy">
         <p className="storefront-eyebrow">SUPPORT ASSISTANT</p>
@@ -2915,6 +2898,7 @@ export function CustomerStorefront() {
     {pharmacyDetailsId
       ? catalog.find((store) => store.id === pharmacyDetailsId)
         ? <PharmacyDetailsPage
+          key={pharmacyDetailsId}
           store={catalog.find((store) => store.id === pharmacyDetailsId)}
           account={account}
           cart={cart}
