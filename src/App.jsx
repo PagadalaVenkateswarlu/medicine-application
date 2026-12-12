@@ -1654,7 +1654,7 @@ function App() {
     {notice && <div className="toast"><span className="toast-check"><Icon name="check" size={15} /></span>{notice}</div>}
   </main>
 
-  return <div className={`app-shell ${theme === 'dark' ? 'dark-theme' : ''} palette-${palette}`}>
+  return <div className={`app-shell antialiased ${theme === 'dark' ? 'dark-theme' : ''} palette-${palette}`}>
     <aside className="sidebar">
       <div className="sidebar-brand"><Brand /></div>
       <div className="sidebar-nav">
@@ -2023,7 +2023,7 @@ function Bills({ sales, purchases, onPrintBill, onRecordSale, onRecordPurchase }
     <section className="panel transaction-panel bills-panel">
       <div className="panel-heading bills-heading" data-tour-target="Bills">
         <div><span className="panel-kicker">{t('SAVED ON THIS DEVICE')}</span><h2>{t(isSales ? 'Customer sales bills' : 'Purchase history')}</h2></div>
-        <div className="bill-tabs" role="tablist" aria-label={t('Bill history type')}>
+        <div className="bill-tabs items-stretch" role="tablist" aria-label={t('Bill history type')}>
           <button type="button" role="tab" aria-selected={isSales} className={isSales ? 'active' : ''} onClick={() => setView('sales')}>{t('Sales bills')} <span>{sales.length}</span></button>
           <button type="button" role="tab" aria-selected={!isSales} className={!isSales ? 'active' : ''} onClick={() => setView('purchases')}>{t('Purchases')} <span>{purchases.length}</span></button>
         </div>
@@ -2309,7 +2309,7 @@ function PrivacyPage({ storeName, privacySettings, auditEvents, privacyRequests,
       <p className="detail-note">{t('Retention is not automatic until the scheduled database job is enabled and monitored in the deployment environment. Until then, run and verify the retention function manually on a controlled schedule.')}</p>
     </section>
 
-    <div className="privacy-actions-grid">
+    <div className="privacy-actions-grid items-stretch">
       <section className="panel privacy-action-panel">
         <div className="panel-heading"><div><span className="panel-kicker">{t('CUSTOMER ACCESS REQUEST')}</span><h2>{t("Export a customer's sale records")}</h2></div></div>
         <p>{t("Use this after verifying the request through your store's process. The export is downloaded to this device and its metadata is added to the audit log. If searching by name alone, matching may include multiple people with the same name; prefer the phone on the original sale.")}</p>

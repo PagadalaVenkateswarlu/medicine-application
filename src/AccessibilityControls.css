@@ -1,17 +1,4 @@
-.accessibility-controls {
-  position: relative;
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-}
-
 .accessibility-controls-trigger {
-  display: inline-grid;
-  width: 48px;
-  min-width: 48px;
-  height: 48px;
-  place-items: center;
-  padding: 0;
   border: 1px solid currentColor;
   border-radius: 10px;
   background: transparent;
@@ -62,60 +49,17 @@
 }
 
 .accessibility-preferences-menu {
-  position: absolute;
-  z-index: 100;
-  top: calc(100% + 8px);
-  right: 0;
-  display: grid;
-  width: min(290px, calc(100vw - 24px));
-  gap: 12px;
-  padding: 14px;
-  border: 2px solid #14212b;
-  border-radius: 12px;
+  border-color: #14212b;
   background: #fff;
   color: #14212b;
-  box-shadow: 0 10px 24px rgb(20 33 43 / 18%);
-}
-
-.accessibility-preferences-menu > strong,
-.accessibility-text-size-control > span {
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.accessibility-text-size-control {
-  display: grid;
-  gap: 8px;
-}
-
-.accessibility-text-size-control > div {
-  display: grid;
-  grid-template-columns: minmax(48px, 1fr) auto minmax(48px, 1fr);
-  align-items: center;
-  gap: 8px;
 }
 
 .accessibility-preferences-menu button {
-  min-height: 48px;
-  padding: 8px 12px;
   border: 2px solid #1f6f5c;
-  border-radius: 10px;
   background: #fff;
   color: #14212b;
   font: inherit;
   cursor: pointer;
-}
-
-.accessibility-text-size-control output {
-  min-width: 58px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  font-weight: 750;
-}
-
-.accessibility-contrast-toggle {
-  width: 100%;
-  text-align: left;
 }
 
 .accessibility-preferences-menu button:disabled {

@@ -731,7 +731,7 @@ export default function MedicineShareLab({ onTrackerReady }) {
           <label><input type="checkbox" checked={data.assistant_consent_enabled} disabled={busy} onChange={(event) => void saveConsent('medicine_share_assistant', event.target.checked)} /><span>Opt in to fixed, non-clinical local helper responses; messages are not retained.</span></label>
         </div>
 
-        <div className="medicine-share-stats" aria-label="Local tracker summary">
+        <div className="medicine-share-stats items-stretch" aria-label="Local tracker summary">
           <article><strong>{data.items.length}</strong><span>Items logged</span></article>
           <article><strong>{expiringItems.length}</strong><span>Expiring in selected alert windows</span></article>
           <article><strong>{data.items.filter((item) => item.assessment?.can_list).length}</strong><span>Passed mock eligibility rules</span></article>
@@ -739,7 +739,7 @@ export default function MedicineShareLab({ onTrackerReady }) {
           <article><strong>{data.digest.duplicate_groups.length}</strong><span>Cross-household duplicates</span></article>
         </div>
 
-        <nav className="medicine-share-tabs" role="tablist" aria-label="Medicine tracker sections" onKeyDown={(event) => {
+        <nav className="medicine-share-tabs items-stretch" role="tablist" aria-label="Medicine tracker sections" onKeyDown={(event) => {
           if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
           event.preventDefault()
           const tabs = [...event.currentTarget.querySelectorAll('[role="tab"]')]
@@ -772,7 +772,7 @@ export default function MedicineShareLab({ onTrackerReady }) {
             </div>
             {!data.items.length
               ? <p className="medicine-share-empty">Your demo cabinet is empty. Add three clearly labelled synthetic drafts to see the expiry, duplicate, and review workflows. Photo proof is intentionally not fabricated.</p>
-              : <div className="medicine-share-next-actions">
+              : <div className="medicine-share-next-actions items-stretch">
                 {data.items.slice(0, 3).map((item) => <article key={item.id}>
                   <div><strong>{item.product_name}</strong><StatusPill status={item.assessment?.status} /></div>
                   <p>{expiryLabel(item.assessment?.days_to_expiry, item.expiry_alert_day)} · {nextStepForItem(item)}</p>
@@ -1070,7 +1070,7 @@ export default function MedicineShareLab({ onTrackerReady }) {
           </article>)}
         </div>}
 
-        {activeTab === 'help' && <div className="medicine-share-content medicine-share-help-grid" role="tabpanel" id="medicine-share-panel-help" aria-labelledby="medicine-share-tab-help">
+        {activeTab === 'help' && <div className="medicine-share-content medicine-share-help-grid items-stretch" role="tabpanel" id="medicine-share-panel-help" aria-labelledby="medicine-share-tab-help">
           <section>
             <h3>Disposal guidance</h3>
             <p>For expired, opened, damaged, or otherwise blocked items, use a verified directory point only if one is available. The list is synthetic and has no real addresses.</p>

@@ -3578,7 +3578,6 @@
 .storefront-health-tools-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-  align-items: start;
   gap: 14px;
 }
 

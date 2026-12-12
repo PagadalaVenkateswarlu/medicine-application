@@ -1,7 +1,7 @@
 :root {
-  --ui-card-radius: 16px;
-  --ui-control-radius: 11px;
-  --ui-card-shadow: 0 8px 24px rgb(26 56 40 / 6%);
+  --ui-card-radius: 18px;
+  --ui-control-radius: 12px;
+  --ui-card-shadow: 0 10px 30px rgb(26 56 40 / 7%);
 }
 
 .app-shell .topbar {
@@ -464,6 +464,182 @@
   .phone-verification-dialog * {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+#root :is(.app-shell, .auth-page, .storefront-page) {
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root .app-shell .sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  align-self: flex-start;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+#root .app-shell .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+#root .app-shell .page-heading h1 {
+  font-size: clamp(28px, 3vw, 34px);
+  line-height: 1.18;
+}
+
+#root .app-shell .page-heading p {
+  max-width: 720px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+#root .app-shell .stat-card,
+#root .app-shell .panel {
+  border-color: color-mix(in srgb, var(--line) 82%, #fff);
+  border-radius: var(--ui-card-radius);
+  box-shadow: var(--ui-card-shadow);
+}
+
+#root .app-shell .stat-card {
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+#root .app-shell .stat-card-button:hover {
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+#root .app-shell .stat-top {
+  font-size: 11px;
+}
+
+#root .app-shell .stat-value {
+  font-size: 26px;
+}
+
+#root .app-shell .stat-bottom {
+  font-size: 10px;
+}
+
+#root .app-shell :is(.primary-button, .secondary-button) {
+  min-height: 42px;
+  border-radius: var(--ui-control-radius);
+}
+
+#root .app-shell :is(.nav-item, .primary-button, .secondary-button, .icon-button) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+#root .storefront-page .storefront-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+#root .storefront-page :is(
+  .storefront-home-card,
+  .storefront-health-action-card,
+  .storefront-dose-reminders,
+  .storefront-medical-reports,
+  .storefront-feature-card,
+  .storefront-ai-recommendation,
+  .storefront-quick-order-card
+) {
+  border-radius: var(--ui-card-radius);
+  box-shadow: var(--ui-card-shadow);
+}
+
+#root .storefront-page :is(.storefront-button, .storefront-header-actions button) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+#root .auth-page .auth-form-wrap {
+  border: 1px solid color-mix(in srgb, var(--accent) 12%, #dce8df);
+  border-radius: 22px;
+  box-shadow: 0 22px 60px rgb(25 54 40 / 12%);
+}
+
+#root .auth-page .auth-form-wrap :is(input, select, textarea) {
+  border-radius: var(--ui-control-radius);
+}
+
+#root .auth-page .auth-submit {
+  border-radius: var(--ui-control-radius);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+@media (max-width: 900px) {
+  #root .app-shell .sidebar {
+    height: 100vh;
+  }
+}
+
+@media (max-width: 620px) {
+  #root .app-shell .sidebar {
+    height: 56px;
+    min-height: 56px;
+    overflow: hidden;
+  }
+
+  #root .app-shell .topbar {
+    top: 56px;
+    height: 60px;
+    min-height: 60px;
+    flex-wrap: nowrap;
+    padding-inline: 10px;
+  }
+
+  #root .app-shell .breadcrumb {
+    display: none;
+  }
+
+  #root .app-shell .topbar-actions {
+    flex-wrap: nowrap;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #root .app-shell .tour-button {
+    width: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  #root .app-shell .tour-button-copy,
+  #root .app-shell .tour-button > svg:last-child {
+    display: none;
+  }
+
+  #root .app-shell .page-heading h1 {
+    font-size: 27px;
+  }
+
+  #root .app-shell .page-heading p {
+    font-size: 12px;
+  }
+
+  #root .app-shell .stat-value {
+    font-size: 22px;
+  }
+
+  #root .storefront-page .storefront-header {
+    top: 0;
+  }
+
+  #root .auth-page .auth-form-wrap {
+    border-radius: 18px;
   }
 }
 

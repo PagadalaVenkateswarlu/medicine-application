@@ -412,7 +412,7 @@ export default function MarketplacePrototype() {
     <p className="marketplace-prototype-help">Role preview is for interface testing only; it is not authentication, authorization, a licence check, or permission to access real records.</p>
 
     {notice && <MockResult>{notice}</MockResult>}
-    <nav className="marketplace-prototype-tabs" role="tablist" aria-label="Prototype feature groups">
+    <nav className="marketplace-prototype-tabs items-stretch" role="tablist" aria-label="Prototype feature groups">
       {areas.map(([id, label]) => <button key={id} type="button" role="tab" id={`prototype-tab-${id}`} aria-selected={activeArea === id} aria-controls={`prototype-panel-${id}`} className={activeArea === id ? 'is-active' : ''} onClick={() => { setActiveArea(id); setNotice('') }}>{label}</button>)}
     </nav>
 

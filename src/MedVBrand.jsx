@@ -3,7 +3,7 @@ import './MedVBrand.css'
 export default function MedVBrand({ compact = false, className = '' }) {
   const classes = ['medv-brand', className, compact && 'medv-brand-compact'].filter(Boolean).join(' ')
   return <span
-    className={classes}
+    className={`${classes} inline-flex items-center gap-3 whitespace-nowrap`}
     role="img"
     aria-label="MedVaidya"
   >

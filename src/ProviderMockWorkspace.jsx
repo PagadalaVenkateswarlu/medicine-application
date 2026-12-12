@@ -207,7 +207,7 @@ function FullFeatureRoadmap() {
       <p className="storefront-eyebrow">P0-P3 IMPLEMENTATION MAP</p>
       <h3 id="provider-roadmap-title">Complete feature coverage</h3>
     </header>
-    <div className="provider-roadmap-grid">
+    <div className="provider-roadmap-grid items-stretch">
       {sections.map(([title, implemented, replacement]) => <article key={title}>
         <span>VISIBLE MOCK FEATURE</span>
         <h4>{title}</h4>
@@ -243,7 +243,7 @@ function MockMarketplaceSafetyLab() {
       <strong>Not clinical software · not connected to checkout</strong>
       <p>Passing a test proves only that this local fixture returned its expected result. It does not verify a prescription, identify an interaction, approve a medicine, collect payment, or authorize dispensing. Never enter real health, identity, payment, or licence data.</p>
     </div>
-    <div className="provider-marketplace-providers" aria-label="Mock provider adapters">
+    <div className="provider-marketplace-providers items-stretch" aria-label="Mock provider adapters">
       {mockMarketplaceProviders.map(([service, provider]) => <article key={service}>
         <span>{service}</span>
         <strong>{provider}</strong>
@@ -486,7 +486,7 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
       >{t(category.label)} <span>{category.tabs.length}</span></button>)}
     </nav>
 
-    <div className="provider-mock-tabs" role="tablist" aria-label={t('{category} features').replace('{category}', t(activeCategory?.label || 'Features'))}>
+    <div className="provider-mock-tabs items-stretch" role="tablist" aria-label={t('{category} features').replace('{category}', t(activeCategory?.label || 'Features'))}>
       {visibleTabs.map(([id, label]) => <button
         key={id}
         type="button"
@@ -529,7 +529,7 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
         ? <AIMockWorkbench />
         : <div className="provider-mock-info"><strong>Local demo mode required</strong><p>The AI module lab is isolated to the local synthetic demo and makes no provider calls.</p></div>)}
 
-      {activeTab === 'pharmacy_os' && <div className="provider-os-grid">
+      {activeTab === 'pharmacy_os' && <div className="provider-os-grid items-stretch">
         <article><span>{t('CORE WORKSPACE')}</span><h3>{t('Inventory & sales')}</h3><p>{t('Existing pharmacy records remain separate. Use the current workspace for stock, sales, purchases, bills, staff, and reports.')}</p><button type="button" className="storefront-button secondary" onClick={() => onNavigate?.('Inventory')}>{t('Open inventory')}</button><button type="button" className="storefront-button secondary" onClick={() => onNavigate?.('Sales')}>{t('Open sales')}</button></article>
         <article><span>{t('FULFILLMENT')}</span><h3>{t('Orders & service queues')}</h3><p>{t('Track synthetic requests here; the real order and fulfillment flow is unchanged.')}</p><button type="button" className="storefront-button secondary" onClick={() => onNavigate?.('Online orders')}>{t('Open current orders')}</button><button type="button" className="storefront-button secondary" onClick={() => setActiveTab('delivery_tracking')}>{t('Test delivery workflow')}</button></article>
         <article><span>{t('ACCESS & GOVERNANCE')}</span><h3>{t('Team and privacy')}</h3><p>{t('Use existing role, privacy export, retention, and audit pages for the current supported controls.')}</p><button type="button" className="storefront-button secondary" onClick={() => onNavigate?.('Team access')}>{t('Open team access')}</button><button type="button" className="storefront-button secondary" onClick={() => onNavigate?.('Privacy & data')}>{t('Open privacy & data')}</button></article>
@@ -552,7 +552,7 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
             const groupId = group.replaceAll(/\W+/g, '-').toLowerCase()
             return <section key={group} aria-labelledby={`readiness-${groupId}`}>
               <h3 id={`readiness-${groupId}`}>{t(group)}</h3>
-              <div className="provider-readiness-grid">{localDemoReadinessChecks.filter((item) => item.group === group).map((item) => {
+              <div className="provider-readiness-grid items-stretch">{localDemoReadinessChecks.filter((item) => item.group === group).map((item) => {
                 const status = readinessChecks[item.id] || 'not_tested'
                 return <article className="provider-readiness-card" key={item.id}>
                   <div>

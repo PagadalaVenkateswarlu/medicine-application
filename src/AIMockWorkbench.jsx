@@ -155,7 +155,7 @@ export default function AIMockWorkbench() {
       <span> Replace mock prompts, fixtures, sources, provider adapters, evaluation thresholds, and kill-switch configuration with approved licensed sources and independently evaluated production integrations.</span>
     </div>
 
-    <nav className="ai-mock-tabs" role="tablist" aria-label="AI workbench sections">
+    <nav className="ai-mock-tabs items-stretch" role="tablist" aria-label="AI workbench sections">
       {views.map(([id, label]) => <button
         key={id}
         type="button"
@@ -270,7 +270,7 @@ export default function AIMockWorkbench() {
         </div>
       </div>}
 
-      {activeView === 'evaluations' && <div className="ai-mock-governance-grid">
+      {activeView === 'evaluations' && <div className="ai-mock-governance-grid items-stretch">
         <article className="ai-mock-card">
           <p className="ai-mock-eyebrow">DETERMINISTIC LOCAL EVALUATION</p>
           <h3>Golden set and guardrail checks</h3>
@@ -310,7 +310,7 @@ export default function AIMockWorkbench() {
         </article>
       </div>}
 
-      {activeView === 'governance' && <div className="ai-mock-governance-grid">
+      {activeView === 'governance' && <div className="ai-mock-governance-grid items-stretch">
         <article className="ai-mock-card">
           <p className="ai-mock-eyebrow">MODEL CARD FIXTURE</p>
           <h3>Deterministic mock adapter</h3>

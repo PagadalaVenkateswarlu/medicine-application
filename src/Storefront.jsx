@@ -655,12 +655,12 @@ function PharmacyDetailsPage({
     </div>
     <div className="storefront-pharmacy-detail-content">
       <section className="storefront-pharmacy-detail-listings" aria-labelledby={`${titleId}-listings`}>
-        <nav className="storefront-store-detail-tabs" role="tablist" aria-label={t('Medicine listings')}>
+        <nav className="storefront-store-detail-tabs items-stretch" role="tablist" aria-label={t('Medicine listings')}>
           <button type="button" role="tab" id={`${titleId}-products-tab`} tabIndex={activeDetailTab === 'products' ? 0 : -1} aria-selected={activeDetailTab === 'products'} aria-controls={`${titleId}-products-panel`} className={activeDetailTab === 'products' ? 'active' : ''} onKeyDown={moveDetailTab} onClick={() => setActiveDetailTab('products')}>{t('All medicines')}</button>
           {categories.length > 0 && <button type="button" role="tab" id={`${titleId}-categories-tab`} tabIndex={activeDetailTab === 'categories' ? 0 : -1} aria-selected={activeDetailTab === 'categories'} aria-controls={`${titleId}-products-panel`} className={activeDetailTab === 'categories' ? 'active' : ''} onKeyDown={moveDetailTab} onClick={() => setActiveDetailTab('categories')}>{t('Categories')}</button>}
         </nav>
         <div id={`${titleId}-products-panel`} role="tabpanel" tabIndex={0} aria-labelledby={`${titleId}-${activeDetailTab === 'categories' ? 'categories' : 'products'}-tab`}>
-          {activeDetailTab === 'categories' && <div className="storefront-store-category-tabs" aria-label={t('Medicine categories')}>
+          {activeDetailTab === 'categories' && <div className="storefront-store-category-tabs items-stretch" aria-label={t('Medicine categories')}>
             <button type="button" className={!selectedCategory ? 'active' : ''} aria-pressed={!selectedCategory} onClick={() => setSelectedCategory('')}>{t('All categories')}</button>
             {categories.map((category) => <button type="button" className={selectedCategory === category ? 'active' : ''} aria-pressed={selectedCategory === category} key={category} onClick={() => setSelectedCategory(category)}>{t(category)} <span>{categoryCounts.find((item) => item.name === category)?.count}</span></button>)}
           </div>}
@@ -764,7 +764,7 @@ function CatalogAiRecommendations({
       : loading
         ? <p className="storefront-ai-recommendations-status" role="status">{t('Checking public catalog matches…')}</p>
         : recommendations.length
-          ? <div className="storefront-ai-recommendations-grid">
+          ? <div className="storefront-ai-recommendations-grid items-stretch">
             {recommendations.map(({ store, medicine }) => <article className="storefront-ai-recommendation" key={`${store.id}-${medicine.id}`}>
               <p>{store.name} · {store.region}</p>
               <h3>{medicine.name}</h3>
@@ -854,7 +854,7 @@ function DiagnosticCategoryPage({
         <small className="storefront-diagnostic-sort-note">{t('Ordering is sample-only, not real popularity.')}</small>
       </div>
       <p className="storefront-diagnostic-options-notice" role="note">{t('Synthetic examples only. Prices, collection options, providers, and availability are not real; no tests can be booked. These are not test recommendations. Ask a clinician whether a test is appropriate.')}</p>
-      {options.length > 0 ? <div className="storefront-diagnostic-options-grid">
+      {options.length > 0 ? <div className="storefront-diagnostic-options-grid items-stretch">
         {options.map((option) => {
           const itemKey = `${category.id}:${option.id}`
           const isAdded = diagnosticDemoList.has(itemKey)
@@ -2395,7 +2395,7 @@ export function CustomerStorefront() {
       if (Number.isFinite(leftTime) && Number.isFinite(rightTime)) return rightTime - leftTime
       return 0
     })
-  const storefrontClassName = `storefront-page palette-${palette} ${theme === 'dark' ? 'storefront-theme-dark' : ''}`
+  const storefrontClassName = `storefront-page antialiased palette-${palette} ${theme === 'dark' ? 'storefront-theme-dark' : ''}`
   const switchTheme = () => {
     const next = theme === 'light' ? 'dark' : 'light'
     setTheme(next)
@@ -2710,7 +2710,7 @@ export function CustomerStorefront() {
       })}
     </nav>
     {visibleCustomerPageTabs.length > 1 && <nav
-      className="storefront-customer-hub-tabs storefront-customer-page-tabs"
+      className="storefront-customer-hub-tabs storefront-customer-page-tabs items-stretch"
       aria-label={t('{category} pages').replace('{category}', t(activeCustomerCategory.label))}
     >
       {visibleCustomerPageTabs.map(({ page, label }) => <button
@@ -2772,7 +2772,7 @@ export function CustomerStorefront() {
             <div><StorefrontActionIcon name="payments" /><span>{t('No online payment')}</span></div>
           </div>
         </aside>
-        <div className="storefront-quick-order-grid">
+        <div className="storefront-quick-order-grid items-stretch">
           <article className="storefront-quick-order-card">
             <QuickOrderVisual visualId="whatsapp" />
             <div><h3>{t('Message a pharmacy')}</h3><p>{t('Browse local listings, choose a pharmacy, and use the in-app chat to ask about availability.')}</p></div>
@@ -2860,7 +2860,7 @@ export function CustomerStorefront() {
         </div>
         <p>{t('Find products by category from pharmacies in your selected area.')}</p>
       </div>
-      <div className="storefront-category-grid">
+      <div className="storefront-category-grid items-stretch">
         {uniqueCatalogCategories.map((category) => <button type="button" key={getCategoryDisplayName(category)} onClick={() => browseCategory(category)}>
           <StorefrontCategoryIcon category={category} />
           <strong>{t(getCategoryDisplayName(category))}</strong>
@@ -3063,7 +3063,7 @@ export function CustomerStorefront() {
           </div>
           {catalogCategory && <button type="button" className="storefront-button secondary" onClick={browseAllPharmacies}>{t('View all pharmacies')}</button>}
         </div>
-        <div className="storefront-category-grid">
+        <div className="storefront-category-grid items-stretch">
           {uniqueCatalogCategories.map((category) => <button
             type="button"
             className={`storefront-category-tile ${catalogCategory === category ? 'is-selected' : ''}`}
@@ -3193,7 +3193,7 @@ export function CustomerStorefront() {
             <p>{t('Category examples only, not screening suggestions.')}</p>
           </div>
         </div>
-        <div className="storefront-condition-grid">
+        <div className="storefront-condition-grid items-stretch">
           {demoConditionCategories.map((category) => <button
             type="button"
             className="storefront-condition-card"
@@ -3214,7 +3214,7 @@ export function CustomerStorefront() {
         <h2 id="storefront-health-tools-title">Manage medicines and records</h2>
         <p>Optional tools for keeping your own reminders and confirmed report records organized.</p>
       </div>
-      <div className={`storefront-health-tools-grid${reminderEnabled && reportEnabled && reminderConsentActive !== reportConsentActive ? ' is-uneven' : ''}`}>
+      <div className={`storefront-health-tools-grid items-stretch${reminderEnabled && reportEnabled && reminderConsentActive !== reportConsentActive ? ' is-uneven' : ''}`}>
         {reminderEnabled && <section className="storefront-dose-reminders" id="dose-reminders" aria-labelledby="dose-reminders-title">
           <div><p className="storefront-eyebrow">Personal reminders</p><h2 id="dose-reminders-title">Medicine reminders</h2><p>Track only the schedule and instructions provided by your pharmacist or product label. No dosing advice is generated.</p></div>
           <label className="storefront-ai-chat-consent">

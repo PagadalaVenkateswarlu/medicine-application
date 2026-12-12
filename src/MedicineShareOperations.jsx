@@ -141,7 +141,7 @@ export default function MedicineShareOperations() {
     {notice && <p className="share-ops-message" role="status">{notice}</p>}
     <aside className="share-ops-warning" role="note"><strong>Default is fail-closed:</strong> minimum shelf-life policy is unset and household OTC sharing is off. Changing either below creates only a local test scenario, never an approved policy.</aside>
 
-    <div className="share-ops-grid">
+    <div className="share-ops-grid items-stretch">
       <section className="share-ops-card">
         <h4>Eligibility test policy</h4>
         <form className="share-ops-policy-form" onSubmit={(event) => void savePolicy(event)}>
@@ -228,7 +228,7 @@ export default function MedicineShareOperations() {
       </article>)}</div>
     </section>
 
-    <div className="share-ops-grid">
+    <div className="share-ops-grid items-stretch">
       <section className="share-ops-card">
         <h4>NGO / clinic stock ledger · FIFO</h4>
         <p>Completed synthetic handovers appear earliest-expiry first; every row includes a mock staff ID and time.</p>

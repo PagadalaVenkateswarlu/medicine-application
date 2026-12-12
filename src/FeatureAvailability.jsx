@@ -294,7 +294,7 @@ export function FeatureAvailabilityGrid({ audience, features: providedFeatures, 
 
   return <>
     {error && <p className="feature-availability-error" role="alert">{error} {t('Feature states are unavailable; no features were enabled.')}</p>}
-    <div className="feature-availability-grid">
+    <div className="feature-availability-grid items-stretch">
       {visibleFeatures.map((feature) => {
         const requiredFlags = feature.requires || [feature.id]
         const enabled = features !== null && features !== undefined
