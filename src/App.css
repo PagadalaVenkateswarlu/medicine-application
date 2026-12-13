@@ -2057,3 +2057,113 @@ body {
   border-color: #35473a;
   background: #202b25;
 }
+
+.owner-workspace-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 0 0 18px;
+}
+
+.owner-workspace-tabs button {
+  min-width: 0;
+  min-height: 58px;
+  padding: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+  color: #475569;
+  font: 600 11px/1.3 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.owner-workspace-tabs button.is-active,
+.owner-workspace-tabs button:hover {
+  border-color: #99f6e4;
+  background: #f0fdfa;
+  color: #115e59;
+}
+
+.owner-workspace-tabs button:focus-visible {
+  outline: 3px solid #0f766e;
+  outline-offset: 2px;
+}
+
+.dark-theme .owner-workspace-tabs button {
+  border-color: #354a3c;
+  background: #202f28;
+  color: #c4d5c8;
+}
+
+.dark-theme .owner-workspace-tabs button.is-active,
+.dark-theme .owner-workspace-tabs button:hover {
+  border-color: #0f766e;
+  background: #1d3832;
+  color: #ccfbf1;
+}
+
+@media (min-width: 621px) and (max-width: 900px) {
+  .sidebar {
+    width: 230px;
+    flex-basis: 230px;
+    align-items: stretch;
+  }
+
+  .owner-workspace-tabs button {
+    min-height: 62px;
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 620px) {
+  .sidebar {
+    height: auto;
+    min-height: 104px;
+    padding: 6px 8px;
+    overflow: visible;
+  }
+
+  .sidebar-nav {
+    display: grid;
+    height: auto;
+    gap: 5px;
+    overflow: visible;
+  }
+
+  .owner-workspace-tabs {
+    display: flex;
+    gap: 6px;
+    margin: 0;
+    overflow-x: auto;
+  }
+
+  .owner-workspace-tabs button {
+    flex: 0 0 132px;
+    min-height: 44px;
+    padding: 6px 9px;
+    font-size: 11px;
+  }
+
+  #owner-workspace-panel {
+    display: flex;
+    gap: 5px;
+    margin: 0;
+    overflow-x: auto;
+  }
+
+  #owner-workspace-panel .nav-item {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 40px;
+    height: 40px;
+  }
+
+  .topbar {
+    top: 104px;
+  }
+
+  .main-panel {
+    min-height: calc(100dvh - 104px);
+  }
+}

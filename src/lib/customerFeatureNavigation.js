@@ -1,9 +1,9 @@
 export const customerPageCategories = [
   {
-    id: 'shop',
-    label: 'Shop',
-    mobileLabel: 'Shop',
-    icon: 'shop',
+    id: 'discover',
+    label: 'Discover',
+    mobileLabel: 'Discover',
+    icon: 'discover',
     pages: [
       { page: 'home', label: 'Home', mobileLabel: 'Home' },
       { page: 'quick-order', label: 'Quick order', mobileLabel: 'Quick order' },
@@ -11,8 +11,17 @@ export const customerPageCategories = [
     ],
   },
   {
+    id: 'orders',
+    label: 'Orders & Pay',
+    mobileLabel: 'Orders',
+    icon: 'orders',
+    pages: [
+      { page: 'requests', label: 'Orders and bills', mobileLabel: 'Orders' },
+    ],
+  },
+  {
     id: 'cabinet',
-    label: 'Cabinet & SOS',
+    label: 'My Cabinet',
     mobileLabel: 'Cabinet',
     icon: 'cabinet',
     pages: [
@@ -21,7 +30,7 @@ export const customerPageCategories = [
   },
   {
     id: 'care',
-    label: 'Care & Records',
+    label: 'Care & AI Hub',
     mobileLabel: 'Care',
     icon: 'care',
     pages: [
@@ -30,12 +39,11 @@ export const customerPageCategories = [
   },
   {
     id: 'account',
-    label: 'Orders & Privacy',
+    label: 'Account & Privacy',
     mobileLabel: 'Account',
     icon: 'account',
     pages: [
       { page: 'account', label: 'Account overview', mobileLabel: 'Account' },
-      { page: 'requests', label: 'Orders and bills', mobileLabel: 'Orders' },
     ],
   },
 ]

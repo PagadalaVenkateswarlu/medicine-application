@@ -16,6 +16,14 @@ const tabs = [
   ['delivery', 'Delivery quote'],
   ['erasure', 'Account erasure'],
 ]
+const tabGroups = {
+  all: tabs,
+  labs: tabs.filter(([id]) => ['abdm', 'labs', 'report'].includes(id)),
+  insurance: tabs.filter(([id]) => id === 'teleconsult'),
+  ai: tabs.filter(([id]) => ['care', 'guidance', 'mcp', 'generics'].includes(id)),
+  account: tabs.filter(([id]) => ['orders', 'delivery', 'erasure'].includes(id)),
+  privacy: tabs.filter(([id]) => id === 'erasure'),
+}
 
 function makeIdempotencyKey() {
   return globalThis.crypto?.randomUUID?.() || `request-${Date.now()}`
@@ -25,10 +33,11 @@ function SyntheticResult({ value }) {
   return value && <pre className="specialized-workbench-output" role="status">{JSON.stringify(value, null, 2)}</pre>
 }
 
-export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = false, medicines = [], stores = [] }) {
+export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = false, medicines = [], stores = [], tabGroup = 'all' }) {
+  const visibleTabs = tabGroups[tabGroup] || tabs
   const [activeTab, setActiveTab] = useState(() => {
     const requestedTab = new URLSearchParams(window.location.search).get('tab')
-    return tabs.some(([id]) => id === requestedTab) ? requestedTab : 'generics'
+    return visibleTabs.some(([id]) => id === requestedTab) ? requestedTab : visibleTabs[0]?.[0] || 'generics'
   })
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
@@ -63,11 +72,13 @@ export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = f
   useEffect(() => {
     function syncTabFromUrl() {
       const requestedTab = new URLSearchParams(window.location.search).get('tab')
-      if (tabs.some(([id]) => id === requestedTab)) setActiveTab(requestedTab)
+      setActiveTab(visibleTabs.some(([id]) => id === requestedTab)
+        ? requestedTab
+        : visibleTabs[0]?.[0] || 'generics')
     }
     window.addEventListener('popstate', syncTabFromUrl)
     return () => window.removeEventListener('popstate', syncTabFromUrl)
-  }, [])
+  }, [visibleTabs])
   const [eraseAcknowledged, setEraseAcknowledged] = useState(false)
   const [aiConsent, setAiConsent] = useState(false)
   const [agentMessage, setAgentMessage] = useState('')
@@ -495,7 +506,7 @@ export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = f
       </div>
       <p className="advanced-ai-disclaimer">Demo actions never contact providers or write customer records. Live actions require customer authentication, applicable consent, and enabled server features.</p>
       <nav className="specialized-workbench-tabs" aria-label="Customer feature tools">
-        {tabs.map(([id, label]) => <button key={id} type="button" className={activeTab === id ? 'is-active' : ''} aria-current={activeTab === id ? 'page' : undefined} onClick={() => selectTab(id)}>{label}</button>)}
+        {visibleTabs.map(([id, label]) => <button key={id} type="button" className={activeTab === id ? 'is-active' : ''} aria-current={activeTab === id ? 'page' : undefined} onClick={() => selectTab(id)}>{label}</button>)}
       </nav>
 
       {['care', 'guidance', 'mcp'].includes(activeTab) && <div className="specialized-workbench-panel">

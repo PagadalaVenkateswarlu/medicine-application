@@ -18,7 +18,7 @@ function ResponsePanel({ value }) {
 
 export default function StoreOperationsWorkbench({ medicines = [], demoMode = false }) {
   const [activeTab, setActiveTab] = useState(() => {
-    const tab = new URL(window.location.href).searchParams.get('tab')
+    const tab = new URL(window.location.href).searchParams.get('tool')
     return ['erp', 'copilot', 'shipments'].includes(tab) ? tab : 'erp'
   })
   const [result, setResult] = useState(null)
@@ -37,7 +37,7 @@ export default function StoreOperationsWorkbench({ medicines = [], demoMode = fa
 
   useEffect(() => {
     function syncTab() {
-      const tab = new URL(window.location.href).searchParams.get('tab')
+      const tab = new URL(window.location.href).searchParams.get('tool')
       if (['erp', 'copilot', 'shipments'].includes(tab)) setActiveTab(tab)
     }
     syncTab()
@@ -50,7 +50,7 @@ export default function StoreOperationsWorkbench({ medicines = [], demoMode = fa
     setResult(null)
     setError('')
     const url = new URL(window.location.href)
-    url.searchParams.set('tab', tab)
+    url.searchParams.set('tool', tab)
     window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`)
   }
 
@@ -132,7 +132,7 @@ export default function StoreOperationsWorkbench({ medicines = [], demoMode = fa
     event.preventDefault()
     const id = Number(orderId)
     if (!shipmentConfirmed || !Number.isSafeInteger(id) || id <= 0) {
-      setError('Enter a valid confirmed order ID and explicitly confirm a simulated shipment record.')
+      setError('Enter a valid confirmed order ID and authorize shipment-record creation.')
       return
     }
     await run(async () => {
@@ -205,13 +205,13 @@ export default function StoreOperationsWorkbench({ medicines = [], demoMode = fa
       </form>}
 
       {activeTab === 'shipments' && <div className="specialized-workbench-panel">
-        <h3 className="specialized-workbench-heading">Simulated dispatch & rider telemetry</h3>
-        <p className="advanced-ai-disclaimer">Shipment creation writes a synthetic shipment record in supported test environments. Never use simulated GPS or temperature as proof of delivery or cold-chain compliance.</p>
+        <h3 className="specialized-workbench-heading">Shipment record & telemetry</h3>
+        <p className="advanced-ai-disclaimer">The live API can create a store shipment record, but no courier dispatch provider is connected. Telemetry may be synthetic and must never be used as proof of delivery or cold-chain compliance.</p>
         <form className="specialized-feature-form" onSubmit={(event) => void createShipment(event)}>
           <label>Confirmed order ID<input required type="number" min="1" step="1" value={orderId} onChange={(event) => setOrderId(event.target.value)} /></label>
           <label className="specialized-workbench-consent"><input type="checkbox" checked={coldChain} onChange={(event) => setColdChain(event.target.checked)} /><span>Preview cold-chain shipment status</span></label>
-          <label className="specialized-workbench-consent specialized-feature-wide"><input type="checkbox" checked={shipmentConfirmed} onChange={(event) => setShipmentConfirmed(event.target.checked)} /><span>I confirm this is a store-owned confirmed order and I understand this creates only simulated dispatch data.</span></label>
-          <button className="advanced-ai-secondary-button specialized-feature-wide" type="submit" disabled={busy || !shipmentConfirmed}>Create simulated shipment</button>
+          <label className="specialized-workbench-consent specialized-feature-wide"><input type="checkbox" checked={shipmentConfirmed} onChange={(event) => setShipmentConfirmed(event.target.checked)} /><span>I confirm this is a store-owned confirmed order and authorize creation of its shipment record.</span></label>
+          <button className="advanced-ai-secondary-button specialized-feature-wide" type="submit" disabled={busy || !shipmentConfirmed}>{demoMode ? 'Preview shipment (no changes)' : 'Create shipment record'}</button>
         </form>
         <label>Shipment ID<input value={shipmentId} onChange={(event) => setShipmentId(event.target.value)} placeholder="Shipment UUID" /></label>
         <button className="advanced-ai-secondary-button" type="button" onClick={() => void loadTelemetry()} disabled={busy || !shipmentId}>Load telemetry</button>

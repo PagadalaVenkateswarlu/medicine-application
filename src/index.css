@@ -181,7 +181,13 @@ textarea:focus-visible {
 }
 
 :where(button, [role="button"], .storefront-button) {
-  min-height: 44px;
+  min-height: 46px;
+}
+
+:where(.primary-button, .secondary-button, .storefront-button, .advanced-ai-secondary-button) {
+  border-radius: 10px;
+  font-weight: 600;
+  gap: 8px;
 }
 
 @media (max-width: 760px) {

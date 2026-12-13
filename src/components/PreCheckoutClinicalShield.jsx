@@ -13,6 +13,17 @@ function SeverityBadge({ tone, children }) {
 export default function PreCheckoutClinicalShield({ cart = {}, catalog = [], isAuthenticated = false }) {
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
+  const [resultKey, setResultKey] = useState('')
+  const [errorKey, setErrorKey] = useState('')
+  const cartMedicineIds = new Set(Object.keys(cart))
+  const cartKey = JSON.stringify({
+    items: Object.entries(cart).sort(([left], [right]) => left.localeCompare(right)),
+    listedItems: catalog.flatMap((store) =>
+      (store.medicines || [])
+        .filter((medicine) => cartMedicineIds.has(String(medicine.id)))
+        .map((medicine) => [store.id, medicine.id]),
+    ),
+  })
 
   useEffect(() => {
     if (!isAuthenticated || !Object.keys(cart).length) return undefined
@@ -40,49 +51,67 @@ export default function PreCheckoutClinicalShield({ cart = {}, catalog = [], isA
               { signal: controller.signal },
             ))
           } catch {
-            genericChecks.push({ exact_matches: [], jan_aushadhi: [] })
+            genericChecks.push({ exact_matches: [], jan_aushadhi: [], unavailable: true })
           }
         }
         setResult({ audit, longitudinal, genericChecks })
+        setResultKey(cartKey)
+        setErrorKey('')
         setError('')
       })
       .catch((cause) => {
         if (cause.name !== 'AbortError') {
+          setErrorKey(cartKey)
           setError(cause instanceof Error ? cause.message : 'Clinical safety review could not be loaded.')
         }
       })
     return () => controller.abort()
-  }, [cart, catalog, isAuthenticated])
+  }, [cart, catalog, isAuthenticated, cartKey])
 
   if (!isAuthenticated) return null
 
-  const audit = result?.audit
-  const genericCount = result?.genericChecks?.reduce(
+  const hasItems = Object.keys(cart).length > 0
+  const activeResult = hasItems && resultKey === cartKey ? result : null
+  const activeError = hasItems && errorKey === cartKey ? error : ''
+  const audit = activeResult?.audit
+  const genericCount = activeResult?.genericChecks?.reduce(
     (sum, check) => sum + (check.exact_matches?.length || 0) + (check.jan_aushadhi?.length || 0),
     0,
   ) || 0
+  const genericCheckUnavailable = Boolean(activeResult?.genericChecks?.some((check) => check.unavailable))
   const duplicateCount = audit?.duplicate_salts?.length || 0
   const activeCount = audit?.active_medicine_count || 0
   const renalPossible = Boolean(
-    result?.longitudinal?.timeline?.some((record) =>
+    activeResult?.longitudinal?.timeline?.some((record) =>
       JSON.stringify(record.biomarkers || {}).match(/egfr/i),
     ),
   )
+  const reviewRequired = Boolean(
+    audit?.polypharmacy_threshold_crossed || duplicateCount || renalPossible || genericCheckUnavailable,
+  )
 
   return (
-    <aside className="pre-checkout-clinical-shield" aria-label="Pre-Checkout Clinical Safety Shield">
+    <aside
+      className="pre-checkout-clinical-shield"
+      id="pre-checkout-clinical-safety"
+      aria-label="Pre-Checkout Clinical Safety Shield"
+    >
       <div className="pre-checkout-clinical-heading">
         <div>
           <p className="advanced-ai-eyebrow">Pre-Checkout Clinical Safety Shield</p>
           <h3>Human pharmacist review remains required</h3>
         </div>
-        {audit?.polypharmacy_threshold_crossed
-          ? <SeverityBadge tone="warning">Pharmacist Review</SeverityBadge>
-          : <SeverityBadge tone="verified">Safe / Verified</SeverityBadge>}
+        {!activeResult && !activeError
+          ? <SeverityBadge tone="info">Checks in progress</SeverityBadge>
+          : activeError
+            ? <SeverityBadge tone="warning">Review unavailable</SeverityBadge>
+            : reviewRequired
+              ? <SeverityBadge tone="warning">Pharmacist Review</SeverityBadge>
+              : <SeverityBadge tone="info">Review required</SeverityBadge>}
       </div>
-      {error && <p className="advanced-ai-card-error" role="alert">{error}</p>}
-      {!result && !error && <p role="status">Checking duplicate salts, renal markers, and generic alternatives…</p>}
-      {result && (
+      {activeError && <p className="advanced-ai-card-error" role="alert">{activeError}</p>}
+      {!activeResult && !activeError && <p role="status">{hasItems ? 'Checking duplicate salts, renal markers, and generic alternatives…' : 'Add a cart item to load safety checks before submitting a request.'}</p>}
+      {activeResult && (
         <ul className="pre-checkout-clinical-list">
           <li>
             <SeverityBadge tone={duplicateCount ? 'warning' : 'verified'}>
@@ -107,12 +136,14 @@ export default function PreCheckoutClinicalShield({ cart = {}, catalog = [], isA
             </li>
           )}
           <li>
-            <SeverityBadge tone={genericCount ? 'verified' : 'info'}>
+            <SeverityBadge tone={genericCheckUnavailable ? 'warning' : 'info'}>
               Jan Aushadhi / Generic
             </SeverityBadge>
-            {genericCount
-              ? `${genericCount} exact or Jan Aushadhi comparison row(s) are available for review.`
-              : 'No exact generic or Jan Aushadhi comparison is available.'}
+            {genericCheckUnavailable
+              ? 'Some generic comparisons could not be loaded; availability is unknown.'
+              : genericCount
+                ? `${genericCount} exact or Jan Aushadhi comparison row(s) are available for review.`
+                : 'No exact generic or Jan Aushadhi comparison is available.'}
           </li>
         </ul>
       )}

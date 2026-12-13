@@ -13761,6 +13761,10 @@
   outline-offset: 2px;
 }
 
+.storefront-destination-label-mobile {
+  display: none;
+}
+
 .storefront-quick-actions,
 .storefront-nearby-pharmacies,
 .storefront-account-preferences {
@@ -13968,6 +13972,85 @@
   margin: 16px auto;
 }
 
+.storefront-care-tablist {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.storefront-care-tablist button {
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #475569;
+  font: 600 14px/1.3 var(--font-ui);
+  cursor: pointer;
+}
+
+.storefront-care-tablist button.is-active {
+  border-color: #99f6e4;
+  background: #f0fdfa;
+  color: #115e59;
+}
+
+.storefront-care-tablist button:focus-visible {
+  outline: 3px solid #0f766e;
+  outline-offset: 2px;
+}
+
+.storefront-care-tab-panel {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.storefront-care-tab-panel[hidden],
+.storefront-care-drawer[hidden],
+.storefront-health-tools[hidden] {
+  display: none !important;
+}
+
+.storefront-care-panel-hero {
+  display: flex;
+  min-height: 92px;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  border: 1px solid #99f6e4;
+  border-radius: 12px;
+  background: #f0fdfa;
+}
+
+.storefront-care-panel-hero svg {
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+}
+
+.storefront-care-panel-hero p {
+  max-width: 720px;
+  margin: 0;
+  color: #334155;
+  font: 500 15px/1.5 var(--font-ui);
+}
+
+.storefront-theme-dark .storefront-care-panel-hero {
+  border-color: #0f766e;
+  background: #1d3832;
+}
+
+.storefront-theme-dark .storefront-care-panel-hero p {
+  color: #d3e2d7;
+}
+
 .storefront-care-drawer {
   overflow: clip;
   border: 1px solid #e2e8f0;
@@ -14107,9 +14190,17 @@
     flex-direction: column;
     gap: 2px;
     padding: 4px 2px;
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.1;
     text-align: center;
+  }
+
+  .storefront-destination-label-desktop {
+    display: none;
+  }
+
+  .storefront-destination-label-mobile {
+    display: inline;
   }
 
   .storefront-quick-actions,
@@ -14164,4 +14255,308 @@
     width: 100%;
     justify-content: center;
   }
+}
+
+.storefront-customer-marketplace {
+  width: min(1240px, 100%);
+  margin-inline: auto;
+}
+
+.storefront-quick-actions-grid,
+.storefront-nearby-pharmacies-grid {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.storefront-quick-actions-grid > button,
+.storefront-nearby-pharmacy-card {
+  grid-column: span 3;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.storefront-quick-actions-grid > button {
+  min-height: 232px;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.storefront-action-illustration {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 auto;
+}
+
+.storefront-quick-actions-grid > button > svg:not(.storefront-action-illustration) {
+  width: 18px;
+  height: 18px;
+}
+
+.storefront-nearby-pharmacy-card {
+  min-height: 250px;
+}
+
+.storefront-pharmacy-illustration {
+  width: 58px;
+  height: 58px;
+  align-self: flex-end;
+}
+
+.storefront-cabinet-intro {
+  position: relative;
+  width: min(1240px, calc(100% - 40px));
+  padding-right: 120px;
+}
+
+.storefront-cabinet-illustration {
+  position: absolute;
+  top: 50%;
+  right: 24px;
+  width: 76px;
+  height: 76px;
+  transform: translateY(-50%);
+}
+
+.checkout-payment-panel {
+  display: grid;
+  gap: 18px;
+  margin: 20px 0;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.checkout-payment-heading,
+.checkout-payment-heading > div,
+.checkout-payment-method,
+.checkout-itemized-summary dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.checkout-payment-heading h2 {
+  color: #0f172a;
+  font: 700 22px/1.3 var(--font-display);
+}
+
+.checkout-payment-methods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.checkout-payment-method {
+  min-height: 136px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  color: #0f766e;
+}
+
+.checkout-tracking-status {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+  padding: 14px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.checkout-tracking-status strong {
+  color: #0f172a;
+  font: 700 15px/1.35 var(--font-display);
+}
+
+.checkout-tracking-status p {
+  margin: 0;
+  color: #475569;
+  font: 400 14px/1.5 var(--font-ui);
+}
+
+.checkout-payment-method > div {
+  display: grid;
+  gap: 6px;
+}
+
+.checkout-payment-method h3,
+.checkout-itemized-summary h3,
+.checkout-safety-summary strong {
+  margin: 0;
+  color: #0f172a;
+  font: 700 16px/1.35 var(--font-display);
+}
+
+.checkout-payment-method p,
+.checkout-payment-disclaimer,
+.checkout-safety-summary p {
+  margin: 0;
+  color: #475569;
+  font: 400 14px/1.5 var(--font-ui);
+}
+
+.checkout-payment-status {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #334155;
+  font: 700 12px/1.4 var(--font-ui);
+}
+
+.checkout-payment-status.is-review {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.checkout-payment-status.is-confirm {
+  background: #ccfbf1;
+  color: #115e59;
+}
+
+.checkout-itemized-summary {
+  display: grid;
+  gap: 12px;
+}
+
+.checkout-itemized-summary ul,
+.checkout-itemized-summary dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.checkout-itemized-summary ul {
+  padding: 0;
+  list-style: none;
+}
+
+.checkout-itemized-summary li,
+.checkout-itemized-summary dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: #334155;
+  font: 400 14px/1.5 var(--font-ui);
+}
+
+.checkout-itemized-summary li strong,
+.checkout-itemized-summary dd {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.checkout-itemized-summary dt,
+.checkout-itemized-summary dd {
+  margin: 0;
+}
+
+.checkout-itemized-summary .checkout-payment-total {
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.checkout-safety-summary {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid #99f6e4;
+  border-radius: 10px;
+  background: #f0fdfa;
+}
+
+.checkout-safety-summary a {
+  width: fit-content;
+  color: #0f766e;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+  .storefront-quick-actions-grid,
+  .storefront-nearby-pharmacies-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .storefront-quick-actions-grid > button,
+  .storefront-nearby-pharmacy-card {
+    grid-column: span 3;
+  }
+}
+
+@media (max-width: 680px) {
+  .storefront-quick-actions-grid,
+  .storefront-nearby-pharmacies-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .storefront-quick-actions-grid > button,
+  .storefront-nearby-pharmacy-card {
+    grid-column: 1;
+  }
+
+  .storefront-quick-actions-grid > button {
+    min-height: 180px;
+  }
+
+  .storefront-cabinet-intro {
+    padding-right: 18px;
+  }
+
+  .storefront-cabinet-illustration {
+    position: static;
+    width: 58px;
+    height: 58px;
+    margin-bottom: 12px;
+    transform: none;
+  }
+
+  .checkout-payment-methods {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .checkout-payment-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 700px) {
+  .storefront-care-tablist {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+  }
+
+  .storefront-care-tablist button {
+    flex: 0 0 150px;
+    min-height: 48px;
+    text-align: left;
+  }
+}
+
+.dark-theme .storefront-care-tablist {
+  border-color: #354a3c;
+  background: #17231d;
+}
+
+.dark-theme .storefront-care-tablist button {
+  color: #c4d5c8;
+}
+
+.dark-theme .storefront-care-tablist button.is-active {
+  border-color: #0f766e;
+  background: #1d3832;
+  color: #ccfbf1;
 }

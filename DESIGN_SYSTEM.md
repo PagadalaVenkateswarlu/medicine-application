@@ -2,10 +2,11 @@
 
 Status: Approved by product owner, 2026-12-07.
 
-The customer experience now uses a calm clinical-teal palette and four primary
-destinations. Existing workspace and care workflows remain connected through
-their established APIs and consent gates. Branding, copy, and assets remain
-original.
+The customer experience uses a calm clinical-teal palette and five task-focused
+destinations. The owner workspace groups existing operations into four
+workspaces. These are navigation and presentation changes; established APIs,
+authorization, and consent gates remain the source of truth. Branding, copy,
+and assets remain original.
 
 ## Design tokens
 
@@ -24,7 +25,7 @@ original.
 | Error | `#B91C1C` | Blocked/failed states with text/icon |
 | Information | `#1D4ED8` | Neutral informational state |
 | Spacing | 4, 8, 12, 16, 24, 32, 40, 48 px | 4-point spacing scale |
-| Radius | `12px` | Buttons, cards, fields, and panels |
+| Radius | `12px` cards/panels; `10px` buttons | Cards, fields, buttons, and panels |
 | Type scale | 12, 14, 16, 20, 24, 32 px | Caption through page title |
 | Display font | `Plus Jakarta Sans` | Headings, bundled locally |
 | Body/numeric font | `Atkinson Hyperlegible` | Body text, medicines, and numbers |
@@ -84,6 +85,17 @@ color alone for medicine status, Rx/OTC state, or safety outcomes.
 - **Customer Health Hub:** prioritize pharmacy requests and personal records;
   present consultations, labs, payments, and delivery as mock workflows unless
   the relevant provider and operational review are complete.
+- **Customer navigation:** five task-focused hubs—Discover, Orders & Pay, My
+  Cabinet, Care & AI Hub, and Account & Privacy. Care & AI Hub uses four
+  URL-addressable sections: Family Caregiver, Labs & Health Vault, Insurance &
+  Consults, and AI Care Copilot.
+- **Owner navigation:** four workspaces—Orders & Pharmacist Queue, Inventory &
+  Smart Importer, Compliance & Analytics, and Store Profile & Team. Existing
+  operations stay store-scoped and retain their existing API permissions.
+- **Payment and fulfillment status:** customer checkout is a pharmacy request,
+  not an order reservation or payment collection. UPI/card checkout, COD
+  fulfillment, and customer shipment telemetry are not connected; the UI must
+  state these limits rather than imply an enabled payment or live delivery.
 
 The customer storefront and owner workspace use the operating-system color
 preference until a user explicitly selects light or dark mode. Persisted user
@@ -114,9 +126,10 @@ Patterns suitable for the current product are applied to existing flows:
   marketplace-card and soft-surface patterns without copying reference-brand
   colors, fonts, or assets; the existing Sage/Ocean/Berry/Amber palette choices
   continue to control the accent.
-- Customer navigation uses four clear destinations—Shop, Cabinet & SOS,
-  Care & Records, and Orders & Privacy—with desktop top navigation and a
-  fixed mobile bottom bar. Care and record tools use progressive disclosure.
+- Customer navigation uses five clear destinations—Discover, Orders & Pay,
+  My Cabinet, Care & AI Hub, and Account & Privacy—with desktop top navigation
+  and a fixed mobile bottom bar. Care and record tools use URL-synchronized
+  section tabs and progressive disclosure.
 - Dark mode keeps the selected Sage, Ocean, Berry, or Amber accent across
   storefront, location, and workspace screens instead of replacing every
   palette with lavender. Dark surfaces remain neutral; accent-on-page and

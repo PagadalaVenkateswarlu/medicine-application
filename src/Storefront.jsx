@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, BadgePercent, CalendarDays, Camera, MapPin, Search } from 'lucide-react'
+import { ArrowUpRight, BadgePercent, Camera, MapPin, QrCode, Search } from 'lucide-react'
 import {
   applyActionCode,
   getIdTokenResult,
@@ -16,6 +16,8 @@ import { followSystemTheme, getInitialTheme, saveThemePreference } from './lib/t
 import AccessibilityControls from './AccessibilityControls'
 import MedicineCabinet from './MedicineCabinet'
 import CaregiverAndSosPanel from './components/CaregiverAndSosPanel'
+import CheckoutPaymentPanel from './components/CheckoutPaymentPanel'
+import HealthcareIllustration from './components/HealthcareIllustrations'
 import VisionPillScanner from './components/VisionPillScanner'
 import LongitudinalHealthCard from './components/LongitudinalHealthCard'
 import DoseTimelineCard from './components/DoseTimelineCard'
@@ -74,12 +76,33 @@ const categoryDisplayNames = new Map([
   ['vitamins', 'Vitamins & Supplements'],
   ['vitamin', 'Vitamins & Supplements'],
 ])
+const careHubTabs = [
+  { id: 'family-care', label: 'Family Caregiver' },
+  { id: 'labs', label: 'Labs & Health Vault' },
+  { id: 'insurance', label: 'Insurance & Consults' },
+  { id: 'ai', label: 'AI Care Copilot' },
+]
+
+function getCareHubTabFromUrl() {
+  const requestedTab = new URLSearchParams(window.location.search).get('tab')
+  return getCareHubTabFromUrlValue(requestedTab)
+}
+
+function getCareHubTabFromUrlValue(requestedTab) {
+  if (['family-care', 'caregiver', 'refill'].includes(requestedTab)) return 'family-care'
+  if (['labs', 'abdm', 'report', 'clinic-qr'].includes(requestedTab)) return 'labs'
+  if (['insurance', 'teleconsult', 'consults'].includes(requestedTab)) return 'insurance'
+  return 'ai'
+}
 
 function getStorefrontRouteFromLocation() {
   const searchParams = new URLSearchParams(window.location.search)
   const page = searchParams.get('page')
   if (window.location.pathname === '/cabinet') {
     return { page: 'cabinet', category: null, pharmacyId: '' }
+  }
+  if (window.location.pathname === '/orders') {
+    return { page: 'requests', category: null, pharmacyId: '' }
   }
   if (window.location.pathname === '/health-hub') {
     return { page: 'care', category: null, pharmacyId: '' }
@@ -891,6 +914,7 @@ export function CustomerStorefront() {
   const [catalog, setCatalog] = useState([])
   const [catalogCategories, setCatalogCategories] = useState([])
   const [activeStorefrontPage, setActiveStorefrontPage] = useState(() => getStorefrontRouteFromLocation().page)
+  const [activeCareHubTab, setActiveCareHubTab] = useState(getCareHubTabFromUrl)
   const [query, setQuery] = useState('')
   const [suggestionData, setSuggestionData] = useState(null)
   const [suggestionFailure, setSuggestionFailure] = useState(null)
@@ -998,8 +1022,19 @@ export function CustomerStorefront() {
     const syncStorefrontPage = () => {
       const route = getStorefrontRouteFromLocation()
       setActiveStorefrontPage(route.page)
+      const careTab = getCareHubTabFromUrl()
+      setActiveCareHubTab(careTab)
       setSelectedDiagnosticCategory(route.category)
       setPharmacyDetailsId(route.pharmacyId || '')
+      if (route.page === 'care') {
+        window.requestAnimationFrame(() => {
+          document.getElementById(`care-tab-${careTab}`)?.scrollIntoView({
+            behavior: 'auto',
+            block: 'nearest',
+            inline: 'nearest',
+          })
+        })
+      }
     }
     window.addEventListener('popstate', syncStorefrontPage)
     return () => window.removeEventListener('popstate', syncStorefrontPage)
@@ -1058,6 +1093,7 @@ export function CustomerStorefront() {
   function navigateStorefrontPage(page, { tab = '' } = {}) {
     if (!customerNavigationPageIds.has(page)) return
     setActiveStorefrontPage(page)
+    if (page === 'care') setActiveCareHubTab(tab ? getCareHubTabFromUrlValue(tab) : 'ai')
     setSelectedDiagnosticCategory(null)
     setPharmacyDetailsId('')
     const url = new URL(window.location.href)
@@ -1066,15 +1102,17 @@ export function CustomerStorefront() {
         ? '/cabinet'
         : page === 'care'
           ? '/health-hub'
-          : page === 'account' || page === 'requests'
-            ? '/account'
+          : page === 'requests'
+            ? '/orders'
+            : page === 'account'
+              ? '/account'
             : '/shop'
       url.searchParams.delete('page')
     } else {
       url.pathname = '/shop'
       url.searchParams.set('page', page)
     }
-    if (page === 'requests') url.searchParams.set('tab', 'orders')
+    if (page === 'requests') url.searchParams.delete('tab')
     else if (tab) url.searchParams.set('tab', tab)
     else url.searchParams.delete('tab')
     url.searchParams.delete('category')
@@ -1083,9 +1121,19 @@ export function CustomerStorefront() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  function selectCareHubTab(tab) {
+    if (!careHubTabs.some((item) => item.id === tab)) return
+    setActiveCareHubTab(tab)
+    const url = new URL(window.location.href)
+    url.searchParams.set('tab', tab)
+    window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }
+
   function navigateDestination(destination) {
     const pageByDestination = {
-      shop: 'home',
+      discover: 'home',
+      orders: 'requests',
       cabinet: 'cabinet',
       care: 'care',
       account: 'account',
@@ -2270,10 +2318,15 @@ export function CustomerStorefront() {
     }
   }
 
-  const cartTotal = catalog
-    .find((store) => store.id === cartStore)?.medicines
+  const cartItems = (catalog.find((store) => store.id === cartStore)?.medicines || [])
     .filter((medicine) => cart[medicine.id])
-    .reduce((sum, medicine) => sum + Number(medicine.price) * cart[medicine.id], 0) || 0
+    .map((medicine) => ({
+      name: medicine.name,
+      quantity: cart[medicine.id],
+      unit_price: Number(medicine.price),
+      amount: Number(medicine.price) * cart[medicine.id],
+    }))
+  const cartTotal = cartItems.reduce((sum, item) => sum + item.amount, 0)
   const hasAvailableMatches = catalog.some((store) => store.medicines.some((medicine) => medicine.available))
   const normalizedPharmacyFilter = pharmacyFilter.trim().toLocaleLowerCase()
   const filteredCatalog = catalog.filter((store) => {
@@ -2595,9 +2648,9 @@ export function CustomerStorefront() {
   </main>
 
   return <main className={`${storefrontClassName} storefront-customer-marketplace`}>
-    <header className={`storefront-header ${!account && activeCustomerCategory.id === 'shop' ? 'storefront-header-location-only' : ''}${['pharmacies', 'quick-order'].includes(activeStorefrontPage) ? ' storefront-header-has-global-search' : ''}`}>
+    <header className={`storefront-header ${!account && activeCustomerCategory.id === 'discover' ? 'storefront-header-location-only' : ''}${['pharmacies', 'quick-order'].includes(activeStorefrontPage) ? ' storefront-header-has-global-search' : ''}`}>
       <a className="storefront-brand" href="/shop"><MedVBrand /></a>
-      {activeCustomerCategory.id === 'shop' && <div className="storefront-header-location-wrap" ref={locationControlRef}>
+      {activeCustomerCategory.id === 'discover' && <div className="storefront-header-location-wrap" ref={locationControlRef}>
         <button
           type="button"
           className={`storefront-header-location ${locationDetailsOpen ? 'is-open' : ''}`}
@@ -2735,13 +2788,13 @@ export function CustomerStorefront() {
       t={t}
     />}
     {activeStorefrontPage !== 'home' && activeStorefrontPage !== 'diagnostic-category' && !pharmacyDetailsId && <header className={`storefront-page-heading ${activeStorefrontPage === 'care' ? 'storefront-page-heading-care' : ''}`} aria-live="polite">
-      <p className="storefront-eyebrow">{t(({ 'quick-order': 'QUICK ORDER PREVIEW', pharmacies: 'YOUR NEIGHBOURHOOD PHARMACY DIRECTORY', account: 'YOUR CUSTOMER ACCOUNT', requests: 'YOUR CUSTOMER ACCOUNT', care: 'YOUR CUSTOMER ACCOUNT' })[activeStorefrontPage] || 'MEDVAIDYA CUSTOMER SERVICES')}</p>
-      <h1>{activeStorefrontPage === 'pharmacies' && account ? `${t('Welcome back')}, ${customerName}.` : t(({ home: 'Your Medicine Finder', 'quick-order': 'Quick Order', pharmacies: 'Pharmacies in your area', cabinet: 'Your medicine cabinet & SOS card', requests: 'Your requests and orders', account: 'My MedVaidya', care: 'Care and health records' })[activeStorefrontPage])}</h1>
-      <p>{t(({ home: 'Find listed medicines and explore product categories from participating pharmacies.', 'quick-order': 'Choose a safe demo route to browse listings or contact a pharmacy. No order, upload, call, or payment is submitted here.', pharmacies: account ? `Browse participating pharmacies and medicine listings for ${locationLabel}. Confirm availability and price with the store.` : 'Compare local pharmacies, explore their public listings, and filter by store name, area, or medicine.', cabinet: 'Review your medicine schedule and emergency information. Follow timing instructions from your pharmacist or product label.', requests: 'Review order status and pharmacy replies. Messages stay connected to the pharmacy handling each request.', account: 'Review your profile, bills, accessibility preferences, and privacy choices.', care: 'Review caregiver coordination, lab records, insurance pre-checks, and clinic tools.' })[activeStorefrontPage])}</p>
+      <p className="storefront-eyebrow">{t(({ 'quick-order': 'QUICK ORDER PREVIEW', pharmacies: 'YOUR NEIGHBOURHOOD PHARMACY DIRECTORY', account: 'YOUR CUSTOMER ACCOUNT', requests: 'ORDERS, BILLS & PAYMENT STATUS', care: 'YOUR CUSTOMER ACCOUNT' })[activeStorefrontPage] || 'MEDVAIDYA CUSTOMER SERVICES')}</p>
+      <h1>{activeStorefrontPage === 'pharmacies' && account ? `${t('Welcome back')}, ${customerName}.` : t(({ home: 'Your Medicine Finder', 'quick-order': 'Quick Order', pharmacies: 'Pharmacies in your area', cabinet: 'Your medicine cabinet & SOS card', requests: 'Orders, bills & payments', account: 'My MedVaidya', care: 'Care and health records' })[activeStorefrontPage])}</h1>
+      <p>{t(({ home: 'Find listed medicines and explore product categories from participating pharmacies.', 'quick-order': 'Choose a safe demo route to browse listings or contact a pharmacy. No order, upload, call, or payment is submitted here.', pharmacies: account ? `Browse participating pharmacies and medicine listings for ${locationLabel}. Confirm availability and price with the store.` : 'Compare local pharmacies, explore their public listings, and filter by store name, area, or medicine.', cabinet: 'Review your medicine schedule and emergency information. Follow timing instructions from your pharmacist or product label.', requests: 'Review request status, pharmacy bills, and payment instructions. Online payments and delivery are not connected.', account: 'Review your profile, bills, accessibility preferences, and privacy choices.', care: 'Review caregiver coordination, lab records, insurance pre-checks, and clinic tools.' })[activeStorefrontPage])}</p>
       {activeStorefrontPage === 'care' && <div className={`storefront-care-hero-actions${isLocalDemoBuild() ? ' storefront-care-hero-actions-demo' : ''}`}>
-        {isLocalDemoBuild() && <a className="storefront-button" href="#provider-mock-workspace"><StorefrontActionIcon name="care" />{t('Explore demo workflows')}</a>}
+        {isLocalDemoBuild() && <button type="button" className="storefront-button" onClick={() => selectCareHubTab('ai')}><StorefrontActionIcon name="care" />{t('Explore demo workflows')}</button>}
         <button type="button" className="storefront-button secondary" onClick={() => navigateStorefrontPage('pharmacies')}><StorefrontActionIcon name="pharmacy" />{t('Browse pharmacies')}</button>
-        {isLocalDemoBuild() && <div className="storefront-care-demo-action">
+        {isLocalDemoBuild() && activeCareHubTab === 'family-care' && <div className="storefront-care-demo-action">
           <button
             type="button"
             className="storefront-button secondary storefront-care-tracker-action"
@@ -2756,7 +2809,7 @@ export function CustomerStorefront() {
         </div>}
       </div>}
     </header>}
-    {activeStorefrontPage === 'care' && account && isLocalDemoBuild() && isLocalDemoMode() && <MedicineShareLab onTrackerReady={handleMedicineShareTrackerReady} />}
+    {activeStorefrontPage === 'care' && activeCareHubTab === 'family-care' && account && isLocalDemoBuild() && isLocalDemoMode() && <MedicineShareLab onTrackerReady={handleMedicineShareTrackerReady} />}
     {activeStorefrontPage === 'quick-order' && <section className="storefront-quick-order" aria-labelledby="storefront-quick-order-title">
       <div className="storefront-quick-order-layout">
         <aside className="storefront-quick-order-promo">
@@ -2867,16 +2920,20 @@ export function CustomerStorefront() {
       </div>
       <div className="storefront-quick-actions-grid">
         <button type="button" onClick={() => searchInputRef.current?.focus()}>
+          <HealthcareIllustration kind="pharmacy" className="storefront-action-illustration" />
           <Search size={20} aria-hidden="true" /><strong>Search medicines</strong><span>Check pharmacy-listed availability</span>
         </button>
         <button type="button" onClick={() => document.getElementById('storefront-pill-scanner')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+          <HealthcareIllustration kind="scanner" className="storefront-action-illustration" />
           <Camera size={20} aria-hidden="true" /><strong>Scan prescription</strong><span>Review extracted text with a pharmacist</span>
         </button>
         <button type="button" onClick={() => navigateStorefrontPage('care', { tab: 'generics' })}>
+          <HealthcareIllustration kind="generics" className="storefront-action-illustration" />
           <BadgePercent size={20} aria-hidden="true" /><strong>Generic savings</strong><span>Compare listed alternatives carefully</span>
         </button>
-        <button type="button" onClick={() => navigateStorefrontPage('care', { tab: 'labs' })}>
-          <CalendarDays size={20} aria-hidden="true" /><strong>Book a lab test</strong><span>Review available booking options</span>
+        <button type="button" onClick={() => navigateStorefrontPage('care', { tab: 'clinic-qr' })}>
+          <HealthcareIllustration kind="labs" className="storefront-action-illustration" />
+          <QrCode size={20} aria-hidden="true" /><strong>Redeem Clinic QR</strong><span>Open the clinic redemption workflow</span>
         </button>
       </div>
     </section>
@@ -2889,6 +2946,7 @@ export function CustomerStorefront() {
         {catalog.slice(0, 4).map((store) => {
           const directionsUrl = getDirectionsUrl(store)
           return <article className="storefront-nearby-pharmacy-card" key={store.id}>
+            <HealthcareIllustration kind="pharmacy" className="storefront-pharmacy-illustration" />
             <span className="storefront-listing-badge"><MapPin size={16} aria-hidden="true" /> Participating pharmacy</span>
             <h3>{store.name}</h3>
             <p>{store.region || store.address || 'Location details not provided'}</p>
@@ -3133,6 +3191,7 @@ export function CustomerStorefront() {
     </>}
     {activeStorefrontPage === 'cabinet' && <>
       <section className="storefront-cabinet-intro">
+        <HealthcareIllustration kind="dose" className="storefront-cabinet-illustration" />
         <p className="storefront-eyebrow">MEDICINE CABINET</p>
         <h2>Medicines and emergency information</h2>
         <p>Keep medicine details and timing instructions from your pharmacist together. This page does not create or change a prescription.</p>
@@ -3161,84 +3220,141 @@ export function CustomerStorefront() {
     {activeStorefrontPage === 'care' && <>
       {caregiverNotice && <p className="storefront-alert" role="status">{caregiverNotice}</p>}
       {(account || healthDemoMode) ? <div className="storefront-care-drawers">
-        <details className="storefront-care-drawer">
-          <summary>Caregiver co-management</summary>
-          <CaregiverAndSosPanel
-            demoMode={healthDemoMode}
-            activeProfile={activeCareProfile}
-            isAuthenticated={Boolean(account)}
-            userId={account?.uid}
-            familyProfiles={healthDemoMode ? [
-              { id: 'demo-family-1', name: 'Synthetic family member', adherencePct: 82, city: 'Demo location', daysOfStockLeft: 4, nextRefillTotal: '₹0 demo' },
-            ] : []}
-            onTriggerRefill={prepareCaregiverRefill}
-            showSosCard={false}
-            showScanner={false}
-            showClinicQr={false}
-            showPushNotifications={false}
-          />
-        </details>
-        <details className="storefront-care-drawer">
-          <summary>Lab &amp; ABDM biomarker trends</summary>
-          <LongitudinalHealthCard
-            key={account?.uid ? `longitudinal-${account.uid}` : 'longitudinal-synthetic-demo'}
-            isAuthenticated={Boolean(account)}
-            demoMode={healthDemoMode}
-          />
-          <HomeVitalsCard
-            key={account?.uid ? `vitals-${account.uid}` : 'vitals-synthetic-demo'}
-            isAuthenticated={Boolean(account)}
-            demoMode={healthDemoMode}
-          />
-        </details>
-        <details className="storefront-care-drawer">
-          <summary>Insurance claim pre-check</summary>
-          <InsurancePrecheckCard isAuthenticated={Boolean(account)} demoMode={healthDemoMode} />
-        </details>
-        <details className="storefront-care-drawer">
-          <summary>Clinic QR redemption</summary>
-          <CaregiverAndSosPanel
-            demoMode={healthDemoMode}
-            activeProfile={null}
-            isAuthenticated={Boolean(account)}
-            showSosCard={false}
-            showCareManagement={false}
-            showScanner={false}
-            showPushNotifications={false}
-          />
-        </details>
-        <details className="storefront-care-drawer">
-          <summary>Medicine scanning and safety tools</summary>
-          <VisionPillScanner isAuthenticated={Boolean(account)} offline={!navigator.onLine} />
-          <ClinicalCareCards
-            key={account?.uid ? `clinical-care-${account.uid}` : 'clinical-care-synthetic-demo'}
-            isAuthenticated={Boolean(account)}
-            demoMode={healthDemoMode}
-          />
-          <VoiceAssistantPanel isAuthenticated={Boolean(account)} demoMode={healthDemoMode} />
-          <AntiCounterfeitCard isAuthenticated={Boolean(account)} demoMode={healthDemoMode} />
-        </details>
-        <details
-          className="storefront-care-drawer"
-          open={['labs', 'abdm', 'erasure', 'generics'].includes(new URLSearchParams(window.location.search).get('tab'))}
-        >
-          <summary>Connected clinic and health tools</summary>
-          <CustomerFeatureWorkbench
-            isAuthenticated={Boolean(account)}
-            demoMode={healthDemoMode}
-            stores={catalog}
-            medicines={catalog.flatMap((store) => store.medicines.map((medicine) => ({
-              ...medicine,
-              store_name: store.name,
-            })))}
-          />
-        </details>
+        <nav className="storefront-care-tablist" role="tablist" aria-label="Care and records sections">
+          {careHubTabs.map((tab) => <button
+            key={tab.id}
+            id={`care-tab-${tab.id}`}
+            type="button"
+            role="tab"
+            aria-selected={activeCareHubTab === tab.id}
+            aria-controls={`care-panel-${tab.id}`}
+            className={activeCareHubTab === tab.id ? 'is-active' : ''}
+            onClick={() => selectCareHubTab(tab.id)}
+          >{tab.label}</button>)}
+        </nav>
+        <section className="storefront-care-tab-panel" id="care-panel-family-care" role="tabpanel" aria-labelledby="care-tab-family-care" hidden={activeCareHubTab !== 'family-care'}>
+          <div className="storefront-care-panel-hero">
+            <HealthcareIllustration kind="caregiver" />
+            <p>Coordinate family support and pharmacy follow-up. Information here does not replace professional care.</p>
+          </div>
+          <details className="storefront-care-drawer" open>
+            <summary>Caregiver co-management</summary>
+            <CaregiverAndSosPanel
+              demoMode={healthDemoMode}
+              activeProfile={activeCareProfile}
+              isAuthenticated={Boolean(account)}
+              userId={account?.uid}
+              familyProfiles={healthDemoMode ? [
+                { id: 'demo-family-1', name: 'Synthetic family member', adherencePct: 82, city: 'Demo location', daysOfStockLeft: 4, nextRefillTotal: '₹0 demo' },
+              ] : []}
+              onTriggerRefill={prepareCaregiverRefill}
+              showSosCard={false}
+              showScanner={false}
+              showClinicQr={false}
+              showPushNotifications={false}
+            />
+          </details>
+        </section>
+        <section className="storefront-care-tab-panel" id="care-panel-labs" role="tabpanel" aria-labelledby="care-tab-labs" hidden={activeCareHubTab !== 'labs'}>
+          <div className="storefront-care-panel-hero">
+            <HealthcareIllustration kind="labs" />
+            <p>Review saved records, lab tools, and consented health-vault connections.</p>
+          </div>
+          <details className="storefront-care-drawer" open>
+            <summary>Labs, reports &amp; ABDM health vault</summary>
+            <LongitudinalHealthCard
+              key={account?.uid ? `longitudinal-${account.uid}` : 'longitudinal-synthetic-demo'}
+              isAuthenticated={Boolean(account)}
+              demoMode={healthDemoMode}
+            />
+            <HomeVitalsCard
+              key={account?.uid ? `vitals-${account.uid}` : 'vitals-synthetic-demo'}
+              isAuthenticated={Boolean(account)}
+              demoMode={healthDemoMode}
+            />
+            <CustomerFeatureWorkbench
+              isAuthenticated={Boolean(account)}
+              demoMode={healthDemoMode}
+              tabGroup="labs"
+              stores={catalog}
+              medicines={catalog.flatMap((store) => store.medicines.map((medicine) => ({
+                ...medicine,
+                store_name: store.name,
+              })))}
+            />
+          </details>
+          <details className="storefront-care-drawer">
+            <summary>Clinic QR redemption</summary>
+            <CaregiverAndSosPanel
+              demoMode={healthDemoMode}
+              activeProfile={null}
+              isAuthenticated={Boolean(account)}
+              showSosCard={false}
+              showCareManagement={false}
+              showScanner={false}
+              showPushNotifications={false}
+            />
+          </details>
+        </section>
+        <section className="storefront-care-tab-panel" id="care-panel-insurance" role="tabpanel" aria-labelledby="care-tab-insurance" hidden={activeCareHubTab !== 'insurance'}>
+          <div className="storefront-care-panel-hero">
+            <HealthcareIllustration kind="generics" />
+            <p>Check available claim and consultation workflows; estimates are not approvals or medical advice.</p>
+          </div>
+          <details className="storefront-care-drawer" open>
+            <summary>Insurance claim pre-check</summary>
+            <InsurancePrecheckCard isAuthenticated={Boolean(account)} demoMode={healthDemoMode} />
+          </details>
+          <details className="storefront-care-drawer" open>
+            <summary>Teleconsultation &amp; e-prescription status</summary>
+            <CustomerFeatureWorkbench
+              isAuthenticated={Boolean(account)}
+              demoMode={healthDemoMode}
+              tabGroup="insurance"
+              stores={catalog}
+            />
+          </details>
+        </section>
+        <section className="storefront-care-tab-panel" id="care-panel-ai" role="tabpanel" aria-labelledby="care-tab-ai" hidden={activeCareHubTab !== 'ai'}>
+          <div className="storefront-care-panel-hero">
+            <HealthcareIllustration kind="scanner" />
+            <p>Optional tools remain consent-gated and do not diagnose, prescribe, or approve substitutions.</p>
+          </div>
+          <details className="storefront-care-drawer" open>
+            <summary>Medicine scanning and safety tools</summary>
+            <VisionPillScanner isAuthenticated={Boolean(account)} offline={!navigator.onLine} />
+            <ClinicalCareCards
+              key={account?.uid ? `clinical-care-${account.uid}` : 'clinical-care-synthetic-demo'}
+              isAuthenticated={Boolean(account)}
+              demoMode={healthDemoMode}
+            />
+            <VoiceAssistantPanel isAuthenticated={Boolean(account)} demoMode={healthDemoMode} />
+            <AntiCounterfeitCard isAuthenticated={Boolean(account)} demoMode={healthDemoMode} />
+          </details>
+          <details className="storefront-care-drawer" open>
+            <summary>AI care copilot &amp; connected clinic tools</summary>
+            <CustomerFeatureWorkbench
+              isAuthenticated={Boolean(account)}
+              demoMode={healthDemoMode}
+              tabGroup="ai"
+              stores={catalog}
+              medicines={catalog.flatMap((store) => store.medicines.map((medicine) => ({
+                ...medicine,
+                store_name: store.name,
+              })))}
+            />
+          </details>
+          {isLocalDemoBuild() && <details id="provider-mock-workspace" className="storefront-care-drawer">
+            <summary>Preview provider workflows</summary>
+            <ProviderMockWorkspace audience="customer" signedIn={Boolean(account)} />
+          </details>}
+        </section>
       </div> : <section className="storefront-account-hub storefront-account-hub-signed-out">
         <h2>Sign in to access Care &amp; Records</h2>
         <p>Caregiver, lab, insurance, and clinic tools require a signed-in customer account.</p>
         <button type="button" className="storefront-button" onClick={openCustomerAccount}>Customer sign in</button>
       </section>}
-    {account && <details className="storefront-care-drawer">
+    {account && <details className="storefront-care-drawer" hidden={activeCareHubTab !== 'labs'}>
       <summary>Recent orders and health records</summary>
       <section className="storefront-health-timeline" aria-labelledby="storefront-health-timeline-title">
       <div className="storefront-health-timeline-heading">
@@ -3279,7 +3395,7 @@ export function CustomerStorefront() {
       <p className="storefront-health-timeline-note">A pharmacy request is not a confirmed order. Saved records are shown for organization only and are not medical advice.</p>
       </section>
     </details>}
-    <details className="storefront-care-drawer">
+    <details className="storefront-care-drawer" hidden={activeCareHubTab !== 'family-care'}>
       <summary>Quick care actions</summary>
       <section className="storefront-health-actions" aria-labelledby="storefront-health-actions-title">
       <div className="storefront-health-actions-heading">
@@ -3318,8 +3434,9 @@ export function CustomerStorefront() {
       </div>
       </section>
     </details>
-    {isLocalDemoBuild() && <ProviderMockWorkspace audience="customer" signedIn={Boolean(account)} />}
-    {isLocalDemoBuild() && <section className="storefront-health-diagnostics" aria-labelledby="storefront-health-diagnostics-title">
+    {isLocalDemoBuild() && <details className="storefront-care-drawer" hidden={activeCareHubTab !== 'labs'}>
+      <summary>Illustrative diagnostic categories</summary>
+      <section className="storefront-health-diagnostics" aria-labelledby="storefront-health-diagnostics-title">
       <div className="storefront-health-diagnostics-heading">
         <div>
           <p className="storefront-eyebrow">{t('DIAGNOSTIC CATEGORY PREVIEW')}</p>
@@ -3368,9 +3485,10 @@ export function CustomerStorefront() {
         </div>
       </section>
       <p className="storefront-diagnostics-disclaimer" role="note">{t('DEMO ONLY. These original illustrations are not medical advice or an offer of tests. No providers, booking, prices, or report results are connected. Ask a clinician whether any test is appropriate.')}</p>
-    </section>}
-    {account && featureFlags?.medicine_cabinet && <MedicineCabinet />}
-    {account && (reminderEnabled || reportEnabled) && <section className="storefront-health-tools" aria-labelledby="storefront-health-tools-title">
+      </section>
+    </details>}
+    {account && featureFlags?.medicine_cabinet && activeCareHubTab === 'family-care' && <MedicineCabinet />}
+    {account && (reminderEnabled || reportEnabled) && <section className="storefront-health-tools" hidden={activeCareHubTab !== 'labs'} aria-labelledby="storefront-health-tools-title">
       <div className="storefront-health-actions-heading">
         <p className="storefront-eyebrow">Personal care</p>
         <h2 id="storefront-health-tools-title">Manage medicines and records</h2>
@@ -3583,12 +3701,29 @@ export function CustomerStorefront() {
         <AccessibilityControls />
         <div className="storefront-account-privacy-actions">
           <a className="storefront-button secondary" href="/compliance.html#privacy">Privacy information</a>
-          <button type="button" className="storefront-button secondary" onClick={() => navigateStorefrontPage('care', { tab: 'erasure' })}>Open account erasure controls</button>
+          <button type="button" className="storefront-button secondary" onClick={() => navigateStorefrontPage('account', { tab: 'erasure' })}>Open account erasure controls</button>
         </div>
       </section>
+      {account && <details
+        className="storefront-care-drawer"
+        open={new URLSearchParams(window.location.search).get('tab') === 'erasure'}
+      >
+        <summary>Privacy &amp; account erasure</summary>
+        <CustomerFeatureWorkbench
+          isAuthenticated={Boolean(account)}
+          demoMode={healthDemoMode}
+          tabGroup="privacy"
+        />
+      </details>}
     </>}
     {activeStorefrontPage === 'requests' && <>
     {!account && <section className="storefront-empty storefront-request-signin"><h2>{t('Sign in to view your requests')}</h2><p>{t('Your medicine requests and pharmacy replies will appear here.')}</p><button type="button" className="storefront-button" onClick={openCustomerAccount}>{t('Customer sign in')}</button></section>}
+    <CheckoutPaymentPanel
+      items={cartItems}
+      subtotal={cartTotal}
+      order={selectedOrder}
+      hasCart={Boolean(account && Object.keys(cart).length)}
+    />
     {sourcingOpen && account && catalog.length > 0 && <section className="storefront-account storefront-sourcing-request">
       <div><p className="storefront-eyebrow">MEDICINE SOURCING REQUEST</p><h2>Ask a pharmacy to source it</h2><p>Attach a web-search screenshot. The pharmacy will check availability, prescription requirements, delivery, and price. This request is not an accepted order.</p></div>
       <form onSubmit={submitSourcingRequest}>

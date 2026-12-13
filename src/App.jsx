@@ -57,10 +57,22 @@ function supplierSearchUrl(supplier, medicine) {
 }
 
 const navGroups = [
-  { label: 'WORKSPACE', items: [['Overview', 'grid'], ['Inventory', 'box'], ['Out of stock', 'alert'], ['Sales', 'trend'], ['Bills', 'receipt'], ['Purchases', 'cart'], ['Calendar', 'calendar']] },
-  { label: 'MANAGE', items: [['Online orders', 'globe'], ['Pharmacy OS', 'grid'], ['Profile', 'store'], ['Customer chat', 'chat'], ['Notifications', 'inbox'], ['Customer history', 'users'], ['Team access', 'users'], ['New medicines', 'bookmark'], ['Reports', 'chart']] },
-  { label: 'INTELLIGENCE', items: [['Analytics', 'chart'], ['AI insights', 'spark'], ['Feature status', 'spark'], ['Connections', 'link']] },
+  { id: 'orders', label: 'Orders & Pharmacist Queue', items: [['Overview', 'grid'], ['Online orders', 'globe'], ['Sales', 'trend'], ['Bills', 'receipt'], ['Purchases', 'cart'], ['Customer chat', 'chat'], ['Customer history', 'users']] },
+  { id: 'inventory', label: 'Inventory & Smart Importer', items: [['Inventory', 'box'], ['Out of stock', 'alert'], ['New medicines', 'bookmark'], ['Connections', 'link'], ['Smart import', 'grid'], ['Pharmacy OS', 'grid']] },
+  { id: 'compliance', label: 'Compliance & Analytics', items: [['Analytics', 'chart'], ['Reports', 'chart'], ['Calendar', 'calendar'], ['Notifications', 'inbox'], ['AI insights', 'spark'], ['Feature status', 'spark']] },
+  { id: 'profile', label: 'Store Profile & Team', items: [['Profile', 'store'], ['Team access', 'users'], ['Privacy & data', 'users']] },
 ]
+
+function workspaceForPage(page) {
+  return navGroups.find(({ items }) => items.some(([label]) => label === page))?.id || 'orders'
+}
+
+function workspaceSelectionFromUrl(activePage) {
+  const requestedId = new URL(window.location.href).searchParams.get('workspace')
+  return navGroups.some(({ id }) => id === requestedId)
+    ? { activePage, id: requestedId }
+    : null
+}
 
 const staffNavigation = new Set(['Overview', 'Inventory', 'Out of stock', 'Sales'])
 const staffSectionPermission = {
@@ -496,11 +508,20 @@ function App() {
     return [1, 2, 5, 10].includes(saved) ? saved : 5
   })
   const [active, setActive] = useState(() => getUrlTab('Overview'))
+  const [workspaceSelection, setWorkspaceSelection] = useState(() => workspaceSelectionFromUrl(getUrlTab('Overview')))
+  const activeWorkspaceId = workspaceSelection?.activePage === active
+    ? workspaceSelection.id
+    : workspaceForPage(active)
+  const activeWorkspace = navGroups.find(({ id }) => id === activeWorkspaceId) || navGroups[0]
   useEffect(() => {
     setUrlTab(active)
   }, [active])
   useEffect(() => {
-    const syncFromUrl = () => setActive(getUrlTab('Overview'))
+    const syncFromUrl = () => {
+      const nextActivePage = getUrlTab('Overview')
+      setActive(nextActivePage)
+      setWorkspaceSelection(workspaceSelectionFromUrl(nextActivePage))
+    }
     window.addEventListener('popstate', syncFromUrl)
     return () => window.removeEventListener('popstate', syncFromUrl)
   }, [])
@@ -978,12 +999,24 @@ function App() {
     if (authRole !== 'platform_admin' && page === 'Recall registry') return
     if (authRole === 'staff' && !staffCanAccessPage(page, staffPermissions)) return
     setActive(page)
+    const url = new URL(window.location.href)
+    url.searchParams.set('tab', page)
+    url.searchParams.set('workspace', workspaceForPage(page))
+    window.history.replaceState({ tab: page, workspace: workspaceForPage(page) }, '', `${url.pathname}${url.search}${url.hash}`)
     setQuery('')
     setInventorySearchQuery('')
     if (tourOpen) {
       const step = availableTourSteps.findIndex((item) => item.page === page)
       if (step !== -1) setTourStep(step)
     }
+  }
+
+  function navigateToWorkspace(id) {
+    if (!navGroups.some((group) => group.id === id)) return
+    setWorkspaceSelection({ activePage: active, id })
+    const url = new URL(window.location.href)
+    url.searchParams.set('workspace', id)
+    window.history.pushState({ workspace: id }, '', `${url.pathname}${url.search}${url.hash}`)
   }
 
   function beginAuthAction() {
@@ -1676,15 +1709,38 @@ function App() {
           <button className={`nav-item ${active === 'Recall registry' ? 'active' : ''}`} onClick={() => navigateToSection('Recall registry')}>
             <Icon name="alert" size={17} /><span>{t('Recall registry')}</span>
           </button>
-        </div> : navGroups.filter((group) => authRole === 'owner' || group.items.some(([label]) => staffCanAccessPage(label, staffPermissions))).map((group) => <div className="nav-group" key={group.label}>
-          <div className="nav-group-label">{t(group.label)}</div>
-          {group.items.filter(([label]) => authRole === 'owner' || staffCanAccessPage(label, staffPermissions)).map(([label, icon]) => <button key={label} className={`nav-item ${active === label ? 'active' : ''}`} onClick={() => navigateToSection(label)}>
-            <Icon name={icon} size={17} /><span>{t(label)}</span>
-            {label === 'Out of stock' && outOfStock.length > 0 && <span className="nav-count">{outOfStock.length}</span>}
-            {label === 'Online orders' && <span className="nav-count nav-count-green">{onlineOrders.length}</span>}
-            {label === 'Notifications' && unreadNotifications > 0 && <span className="nav-count">{unreadNotifications > 9 ? '9+' : unreadNotifications}</span>}
-          </button>)}
-        </div>)}
+        </div> : <>
+          <div className="owner-workspace-tabs" role="tablist" aria-label={t('Store workspaces')}>
+            {navGroups
+              .filter((group) => authRole === 'owner' || group.items.some(([label]) => staffCanAccessPage(label, staffPermissions)))
+              .map((group) => <button
+                key={group.id}
+                id={`workspace-tab-${group.id}`}
+                type="button"
+                role="tab"
+                aria-selected={activeWorkspaceId === group.id}
+                aria-controls="owner-workspace-panel"
+                className={activeWorkspaceId === group.id ? 'is-active' : ''}
+                onClick={() => navigateToWorkspace(group.id)}
+              >{t(group.label)}</button>)}
+          </div>
+          <div
+            className="nav-group"
+            id="owner-workspace-panel"
+            role="tabpanel"
+            aria-labelledby={`workspace-tab-${activeWorkspace.id}`}
+          >
+            <div className="nav-group-label">{t(activeWorkspace.label)}</div>
+            {activeWorkspace.items
+              .filter(([label]) => authRole === 'owner' || staffCanAccessPage(label, staffPermissions))
+              .map(([label, icon]) => <button key={label} className={`nav-item ${active === label ? 'active' : ''}`} onClick={() => navigateToSection(label)}>
+                <Icon name={icon} size={17} /><span>{t(label)}</span>
+                {label === 'Out of stock' && outOfStock.length > 0 && <span className="nav-count">{outOfStock.length}</span>}
+                {label === 'Online orders' && <span className="nav-count nav-count-green">{onlineOrders.length}</span>}
+                {label === 'Notifications' && unreadNotifications > 0 && <span className="nav-count">{unreadNotifications > 9 ? '9+' : unreadNotifications}</span>}
+              </button>)}
+          </div>
+        </>}
       </div>
       <div className="sidebar-bottom">
         <div className="help-card"><button type="button" aria-label={t('Get help')} aria-expanded={pageGuideOpen} onClick={() => setPageGuideOpen(true)}><Icon name="spark" size={15} /> {t('Get help')} <Icon name="arrow" size={13} /></button></div>
@@ -1724,6 +1780,16 @@ function App() {
         {active === 'Purchases' && authRole === 'owner' && <Transactions kind="Purchases" records={purchases} onRecord={() => openTransaction('purchase')} />}
         {active === 'Online orders' && authRole === 'owner' && <StorefrontAdmin />}
         {active === 'Pharmacy OS' && authRole === 'owner' && <ProviderMockWorkspace audience="store" onNavigate={navigateToSection} />}
+        {active === 'Smart import' && authRole === 'owner' && <>
+          <StoreOperationsWorkbench
+            medicines={medicines}
+            demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+          />
+          <FdeOnboardingCopilot
+            storeId={authUser?.uid || ''}
+            demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+          />
+        </>}
         {active === 'Feature status' && authRole === 'owner' && <StoreFeatureAvailability />}
         {active === 'Profile' && authRole === 'owner' && <StorefrontProfile />}
         {active === 'Customer chat' && authRole === 'owner' && <StorefrontChatInbox />}
@@ -1736,14 +1802,6 @@ function App() {
         {active === 'Analytics' && authRole === 'owner' && <>
           <OutbreakSignals demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'} />
           <StoreComplianceAudit demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'} />
-          <StoreOperationsWorkbench
-            medicines={medicines}
-            demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
-          />
-          <FdeOnboardingCopilot
-            storeId={authUser?.uid || ''}
-            demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
-          />
         </>}
         {active === 'AI insights' && authRole === 'owner' && <Insights medicines={medicines} lowStock={lowStock} outOfStock={outOfStock} onSelectInsight={(insight) => setDetailView({ type: 'insight', data: insight })} />}
         {active === 'Connections' && authRole === 'owner' && <Connections medicines={medicines} onPurchase={(company, medicineId) => openTransaction('purchase', company, medicineId)} />}
