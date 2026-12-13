@@ -142,7 +142,10 @@ from app.api import clinical_care
 from app.agents.orchestrator import router as agents_router
 from app.agents.clinical_graph_rag import router as clinical_graph_rag_router
 from app.mcp.server import router as mcp_router
-from app.middleware.rate_limiter import distributed_rate_limit
+from app.middleware.rate_limiter import (
+    consume_ai_daily_quota,
+    distributed_rate_limit,
+)
 from app.services.provider_adapters import ProviderUnavailable
 from app.services.push_notifications import send_customer_notification
 from app.ai_safety import schedule_x_blocks_online_order
@@ -201,7 +204,6 @@ from app.p3_governance import (
     supply_planning_decision,
     trust_signal_decision,
 )
-from app.security import MutationRateLimitMiddleware
 from app.rag_support import retrieve_support_documents
 from app.vertex_ai import (
     VertexAIError,
@@ -239,7 +241,6 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
-app.add_middleware(MutationRateLimitMiddleware)
 app.include_router(payments_api.router)
 app.include_router(caregiver_api.router)
 app.include_router(whatsapp_webhook.router)
@@ -274,9 +275,35 @@ async def distributed_security_and_rate_limit(request: Request, call_next: Any) 
     if (
         path not in ("/healthz", "/readyz")
         and not path.startswith("/api/webhooks/")
-        and (request.method in {"POST", "PUT", "PATCH", "DELETE"} or path.startswith("/api/ai/"))
+        and (
+            request.method in {"POST", "PUT", "PATCH", "DELETE"}
+            or path.startswith("/api/ai/")
+            or path.startswith("/api/vision/")
+            or path.startswith("/api/voice/")
+            or path.startswith("/api/mcp/")
+            or path.startswith("/mcp/")
+        )
     ):
-        limit = 30 if request.method in {"POST", "PUT", "PATCH", "DELETE"} or path.startswith("/api/ai/") else 120
+        limit = 30
+        if (
+            path.startswith("/api/ai/")
+            or path.startswith("/api/vision/")
+            or path.startswith("/api/voice/")
+            or path.startswith("/api/mcp/")
+            or path.startswith("/mcp/")
+        ):
+            limit = 10
+        elif request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+            limit = 30
+        try:
+            content_length = int(request.headers.get("content-length", "0") or "0")
+        except ValueError:
+            content_length = 0
+        estimated_tokens = max(1, min(10000, content_length // 4))
+        await consume_ai_daily_quota(
+            request,
+            estimated_tokens=estimated_tokens,
+        )
         await distributed_rate_limit(request, limit=limit, window_seconds=60)
     return await call_next(request)
 
@@ -377,11 +404,21 @@ class MedicineInput(BaseModel):
     price: Decimal = Field(default=Decimal("0"), ge=0, max_digits=12, decimal_places=2)
     sales: int = Field(default=0, ge=0, le=1_000_000_000)
     expiry: str | None = Field(default=None, max_length=32)
+    batch_number: str | None = Field(default=None, max_length=100)
+    batch_expiry_date: date | None = None
     icon: str = Field(default="pill", max_length=32)
     tone: str = Field(default="mint", max_length=32)
     public_listed: bool = False
     prescription_required: bool = False
     label_information: MedicineLabelInformationInput | None = None
+
+    @field_validator("batch_number")
+    @classmethod
+    def strip_batch_number(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip().upper()
+        return normalized or None
 
     @field_validator("name")
     @classmethod
@@ -402,6 +439,8 @@ class TransactionInput(BaseModel):
     phone: str | None = Field(default=None, max_length=32)
     customerConsent: bool = False
     pharmacistReviewCompleted: bool = False
+    batch_number: str | None = Field(default=None, max_length=100)
+    batch_expiry_date: date | None = None
 
 
 class PrivacySettingsInput(BaseModel):
@@ -1285,6 +1324,12 @@ def _jsonable_medicine(row: Medicine, *, include_sales: bool = True) -> dict[str
         "available_stock": max(0, row.stock - reserved_qty),
         "price": float(row.price),
         "expiry": row.expiry,
+        "batch_number": getattr(row, "batch_number", None),
+        "batch_expiry_date": (
+            row.batch_expiry_date.isoformat()
+            if getattr(row, "batch_expiry_date", None) is not None
+            else None
+        ),
         "icon": row.icon,
         "tone": row.tone,
         "public_listed": row.public_listed,
@@ -1340,6 +1385,13 @@ def _jsonable_transaction(
         "payment": "Supplier purchase" if kind == "purchase" else "Recorded sale",
         "status": "Received" if kind == "purchase" else "Completed",
     }
+    if kind == "purchase":
+        value["batch_number"] = getattr(row, "batch_number", None)
+        value["batch_expiry_date"] = (
+            row.batch_expiry_date.isoformat()
+            if getattr(row, "batch_expiry_date", None) is not None
+            else None
+        )
     if kind == "sale" and include_customer:
         if row.customer_id and row.customer and (row.customer.name or row.customer.phone):
             value["customer"] = row.customer.name
@@ -5502,7 +5554,11 @@ def _cabinet_item_response(
         today=today,
         policy=policy,
     )
-    normalized = row.normalized_salts if isinstance(row.normalized_salts, list) else []
+    normalized = (
+        getattr(row, "normalized_salts", [])
+        if isinstance(getattr(row, "normalized_salts", None), list)
+        else []
+    )
     is_antibiotic = any(
         isinstance(salt, dict) and salt.get("is_antibiotic") is True
         for salt in normalized
@@ -5531,13 +5587,21 @@ def _cabinet_item_response(
         "is_controlled": row.is_controlled,
         "is_injectable": row.is_injectable,
         "prescription_required": row.prescription_required,
-        "family_profile_id": row.family_profile_id,
+        "family_profile_id": getattr(row, "family_profile_id", None),
         "normalized_salts": normalized,
-        "daily_dosage_units": float(row.daily_dosage_units) if row.daily_dosage_units is not None else None,
-        "initial_units_count": row.initial_units_count,
-        "estimated_depletion_date": row.estimated_depletion_date.isoformat() if row.estimated_depletion_date else None,
-        "taper_schedule_json": row.taper_schedule_json,
-        "source_type": row.source_type,
+        "daily_dosage_units": (
+            float(row.daily_dosage_units)
+            if getattr(row, "daily_dosage_units", None) is not None
+            else None
+        ),
+        "initial_units_count": getattr(row, "initial_units_count", None),
+        "estimated_depletion_date": (
+            row.estimated_depletion_date.isoformat()
+            if getattr(row, "estimated_depletion_date", None) is not None
+            else None
+        ),
+        "taper_schedule_json": getattr(row, "taper_schedule_json", None),
+        "source_type": getattr(row, "source_type", "manual"),
         "is_antibiotic": is_antibiotic,
         "course_completion_badge": "Complete Full Course" if is_antibiotic else None,
         "antibiotic_reuse_warning": (
@@ -7233,6 +7297,10 @@ def record_transaction(
         kind = "sale"
     else:
         medicine.stock += body.quantity
+        if body.batch_number:
+            medicine.batch_number = body.batch_number.strip().upper()
+        if body.batch_expiry_date:
+            medicine.batch_expiry_date = body.batch_expiry_date
         transaction = Purchase(
             owner_id=user.uid,
             reference=reference,
@@ -7242,6 +7310,12 @@ def record_transaction(
             quantity=body.quantity,
             unit_price=body.unitPrice,
             amount=total,
+            batch_number=(
+                body.batch_number.strip().upper()
+                if body.batch_number
+                else None
+            ),
+            batch_expiry_date=body.batch_expiry_date,
         )
         db.add(transaction)
         kind = "purchase"

@@ -31,6 +31,23 @@ These are starting tokens, not a contrast certification. Verify foreground and
 background combinations against WCAG 2.2 AA in implementation; never rely on
 color alone for medicine status, Rx/OTC state, or safety outcomes.
 
+## Clinical trust implementation
+
+- Bundle Atkinson Hyperlegible for Latin text and Noto Sans Telugu, Devanagari,
+  Tamil, and Kannada for Indic scripts. No remote font request is required at
+  runtime.
+- High-contrast and 80–200% text-size preferences are restored before React
+  hydration and persist in local storage. Signed-in customer preferences also
+  sync to `customer_accessibility_preferences`.
+- Standardized clinical severity badges use text plus shape/color:
+  `Safe / Verified`, `Pharmacist Review`, `Interaction Warning`, and
+  `Emergency 112`. Emergency text is always paired with immediate 112/108
+  guidance and never treated as an app-generated clearance.
+- `/shop` pre-checkout uses the existing polypharmacy, renal/biomarker,
+  duplicate-salt, and generic/Jan Aushadhi review endpoints. It is a
+  pharmacist-review aid and must not enable autonomous dispensing or
+  substitution.
+
 ## Component contract
 
 - **Buttons and icon buttons:** minimum 48 by 48 CSS pixels; clear focus,

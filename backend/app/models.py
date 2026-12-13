@@ -214,6 +214,8 @@ class Medicine(Base):
     sales: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
     reserved_qty: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     expiry: Mapped[str | None] = mapped_column(String(32))
+    batch_number: Mapped[str | None] = mapped_column(Text)
+    batch_expiry_date: Mapped[date | None] = mapped_column(Date)
     icon: Mapped[str] = mapped_column(String(32), nullable=False, default="pill", server_default="pill")
     tone: Mapped[str] = mapped_column(String(32), nullable=False, default="mint", server_default="mint")
     public_listed: Mapped[bool] = mapped_column(
@@ -316,6 +318,8 @@ class Purchase(Base):
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    batch_number: Mapped[str | None] = mapped_column(Text)
+    batch_expiry_date: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
     )
@@ -376,6 +380,36 @@ class CustomerConsent(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class CustomerAccessibilityPreferences(Base):
+    __tablename__ = "customer_accessibility_preferences"
+    __table_args__ = (
+        CheckConstraint(
+            "text_scale BETWEEN 80 AND 200",
+            name="ck_customer_accessibility_text_scale",
+        ),
+    )
+
+    subject_uid: Mapped[str] = mapped_column(String(128), primary_key=True)
+    high_contrast: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
+    )
+    text_scale: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=100,
+        server_default="100",
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
     )
 
 

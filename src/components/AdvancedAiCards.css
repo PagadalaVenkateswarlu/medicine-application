@@ -78,6 +78,42 @@
 .specialized-audit-section { display: grid; gap: 10px; border-top: 1px solid #e6ece7; padding-top: 12px; }
 .specialized-audit-section h3 { margin: 0; font-size: 16px; }
 .specialized-audit-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.clinical-severity-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: normal;
+}
+.clinical-severity-verified { border-color: #7fb49a; background: #edf7f1; color: #17663a; }
+.clinical-severity-warning { border-color: #d8b56c; background: #fff7df; color: #854d0e; }
+.clinical-severity-info { border-color: #9eb3d9; background: #eff4ff; color: #1d4ed8; }
+.clinical-severity-emergency { border-color: #d58d89; background: #fff1ef; color: #a12622; }
+.pre-checkout-clinical-shield {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0;
+  border: 1px solid #b9cec1;
+  border-left: 5px solid #397c64;
+  border-radius: 12px;
+  background: #f8fbf9;
+  padding: 16px;
+}
+.pre-checkout-clinical-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.pre-checkout-clinical-heading h3 { margin: 3px 0 0; font-size: 17px; }
+.pre-checkout-clinical-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.pre-checkout-clinical-list li { display: grid; grid-template-columns: minmax(145px, auto) 1fr; align-items: start; gap: 10px; color: #4b5d57; }
+.pre-checkout-clinical-disclaimer, .pre-checkout-emergency-copy { color: #4b5d57; font-size: 13px; }
+.pre-checkout-clinical-disclaimer { margin: 0; }
+@media (max-width: 520px) {
+  .pre-checkout-clinical-heading { display: grid; }
+  .pre-checkout-clinical-list li { grid-template-columns: 1fr; }
+}
 .specialized-audit-heading > div { display: grid; gap: 4px; }
 .specialized-audit-heading span { color: #64716b; font-size: 12px; }
 .specialized-audit-table-wrap { overflow-x: auto; }

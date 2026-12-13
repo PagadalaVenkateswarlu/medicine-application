@@ -4,6 +4,13 @@ React/Vite frontend with Google Cloud Identity Platform and a FastAPI/PostgreSQL
 
 **This is deployment scaffolding, not authorization to store real customer or medicine-linked data.** There is no provisioned GCP project, verified production Identity Platform configuration, live PostgreSQL migration, restore test, independent security test, or legal review in this workspace. Prescription content, cabinet photos, secure-order contact/address fields, store-customer chat bodies, registered push tokens, and lab booking request details use application-level encryption when Cloud KMS or a local development key is configured. Customer health-linked data can reveal sensitive information. Start with synthetic staging data only.
 
+**Distributed abuse controls:** staging and production require `REDIS_URL` for
+the sliding-window API limiter and daily Vertex/Indic AI call-token quotas.
+Missing Redis configuration fails closed with `503` in staging/production;
+development may use the local in-process resilience fallback. Configure
+`AI_DAILY_CALL_QUOTA`, `AI_DAILY_TOKEN_QUOTA`,
+`VOICE_DAILY_CALL_QUOTA`, and `VOICE_DAILY_TOKEN_QUOTA` before deployment.
+
 **Synthetic P1 rules foundation:** `FEATURE_P1_SAFETY_RULES=true` enables an
 authenticated `POST /api/synthetic/p1/evaluate` test endpoint only in development
 or explicitly allowlisted staging. Its schedule, prescription, quantity, MRP,

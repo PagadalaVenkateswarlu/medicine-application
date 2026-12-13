@@ -1,4 +1,8 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react'
+import { apiRequest } from '../lib/api'
+import { identityPlatformAuth, isIdentityPlatformConfigured } from '../lib/identityPlatform'
+import { getDevAuthToken } from '../lib/devAuth'
+import { isLocalDemoBuild } from '../lib/localDemoMode'
 
 const CONTRAST_KEY = 'med_ui_contrast_v1'
 const TEXT_SCALE_KEY = 'med_ui_text_scale_v1'
@@ -42,6 +46,50 @@ function readInitialTextScale() {
 export function AccessibilityProvider({ children }) {
   const [themeMode, setThemeMode] = useState(readInitialThemeMode)
   const [textScale, setTextScaleState] = useState(readInitialTextScale)
+  const [profileSyncReady, setProfileSyncReady] = useState(false)
+
+  useEffect(() => {
+    if (isLocalDemoBuild()) {
+      setProfileSyncReady(true)
+      return undefined
+    }
+    const hasIdentitySession = isIdentityPlatformConfigured && identityPlatformAuth?.currentUser
+    const hasDevSession = Boolean(getDevAuthToken())
+    if (!hasIdentitySession && !hasDevSession) {
+      setProfileSyncReady(true)
+      return undefined
+    }
+    const controller = new AbortController()
+    apiRequest('/api/customer/accessibility-preferences', { signal: controller.signal })
+      .then((preferences) => {
+        if (typeof preferences?.high_contrast === 'boolean') {
+          setThemeMode(preferences.high_contrast ? 'high-contrast' : 'standard')
+        }
+        if (Number.isFinite(Number(preferences?.text_scale))) {
+          setTextScaleState(normalizeTextScale(preferences.text_scale))
+        }
+      })
+      .catch(() => {})
+      .finally(() => setProfileSyncReady(true))
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    if (!profileSyncReady || isLocalDemoBuild()) return undefined
+    const hasIdentitySession = isIdentityPlatformConfigured && identityPlatformAuth?.currentUser
+    const hasDevSession = Boolean(getDevAuthToken())
+    if (!hasIdentitySession && !hasDevSession) return undefined
+    const timer = globalThis.setTimeout(() => {
+      apiRequest('/api/customer/accessibility-preferences', {
+        method: 'PUT',
+        body: {
+          high_contrast: themeMode === 'high-contrast',
+          text_scale: normalizeTextScale(textScale),
+        },
+      }).catch(() => {})
+    }, 500)
+    return () => globalThis.clearTimeout(timer)
+  }, [profileSyncReady, themeMode, textScale])
 
   useLayoutEffect(() => {
     try {

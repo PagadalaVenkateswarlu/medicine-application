@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.auth import AuthenticatedUser, get_current_user
 from app.database import get_tenant_db
 from app.feature_flags import require_feature
+from app.jobs.cdsco_sync import find_store_batch_recall_matches
 
 router = APIRouter(prefix="/api/pharmacist", tags=["pharmacist safety"])
 
@@ -21,6 +22,7 @@ class PrescriptionItemInput(BaseModel):
     strength: str | None = Field(default=None, max_length=80)
     salt: str | None = Field(default=None, max_length=120)
     ambiguous: bool = False
+    dosage_form: str | None = Field(default=None, max_length=80)
 
 
 class PharmacistCopilotInput(BaseModel):
@@ -122,6 +124,60 @@ def pharmacist_copilot_assist(
         [dict(pair) for pair in pairs],
     )
 
+    exact_inventory_matches: list[dict[str, object]] = []
+    for item in payload.items:
+        dosage_form = item.dosage_form
+        rows = db.execute(
+            text(
+                """
+                SELECT id, name, generic, strength, dosage_form,
+                       batch_number, batch_expiry_date,
+                       stock, reserved_qty, public_listed
+                FROM medicines
+                WHERE owner_id = current_setting('app.user_id', true)
+                  AND LOWER(TRIM(COALESCE(generic, ''))) =
+                      LOWER(TRIM(COALESCE(:salt, '')))
+                  AND (:strength IS NULL
+                       OR LOWER(TRIM(COALESCE(strength, ''))) =
+                          LOWER(TRIM(:strength)))
+                  AND (:dosage_form IS NULL
+                       OR LOWER(TRIM(COALESCE(dosage_form, ''))) =
+                          LOWER(TRIM(:dosage_form)))
+                  AND stock - reserved_qty > 0
+                ORDER BY batch_expiry_date DESC NULLS LAST, name, id
+                LIMIT 20
+                """
+            ),
+            {
+                "salt": item.salt,
+                "strength": item.strength,
+                "dosage_form": dosage_form,
+            },
+        ).mappings().all()
+        exact_inventory_matches.extend(
+            {
+                "prescribed_name": item.name,
+                "medicine_id": int(row["id"]),
+                "medicine_name": row["name"],
+                "salt": row["generic"],
+                "strength": row["strength"],
+                "dosage_form": row["dosage_form"],
+                "batch_number": row["batch_number"],
+                "batch_expiry_date": (
+                    row["batch_expiry_date"].isoformat()
+                    if row["batch_expiry_date"] is not None
+                    else None
+                ),
+                "available_quantity": max(
+                    0,
+                    int(row["stock"]) - int(row["reserved_qty"]),
+                ),
+                "public_listed": bool(row["public_listed"]),
+            }
+            for row in rows
+        )
+    recall_matches = find_store_batch_recall_matches(db, user.uid)
+
     clarification = None
     if any(item.ambiguous for item in payload.items):
         clarification = {
@@ -141,6 +197,9 @@ def pharmacist_copilot_assist(
         "draft_doctor_clarification": clarification,
         "nti_substitution_flags": nti_flags,
         "substitution_allowed": not bool(nti_flags),
+        "exact_inventory_matches": exact_inventory_matches,
+        "recalled_store_batches": recall_matches,
+        "batch_recall_block": bool(recall_matches),
         "requires_human_verification": True,
         "confidence_score": 0.95,
         "disclaimer": (

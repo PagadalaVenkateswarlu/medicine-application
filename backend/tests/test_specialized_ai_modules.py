@@ -168,6 +168,28 @@ def test_near_expiry_flags_respect_90_and_180_day_windows():
     assert rows[1]["actions"] == ["DO_NOT_DISPATCH_ONLINE"]
 
 
+def test_near_expiry_uses_exact_batch_expiry_before_sku_expiry():
+    today = date(2026, 12, 12)
+    rows = build_near_expiry_actions(
+        [
+            {
+                "id": 9,
+                "name": "Batch-tracked medicine",
+                "expiry": (today + timedelta(days=365)).isoformat(),
+                "batch_number": "LOT-ABC123",
+                "batch_expiry_date": today + timedelta(days=45),
+                "stock": 12,
+                "reserved_qty": 2,
+            }
+        ],
+        today,
+    )
+    assert len(rows) == 1
+    assert rows[0]["batch_number"] == "LOT-ABC123"
+    assert rows[0]["expiry_date"] == (today + timedelta(days=45)).isoformat()
+    assert rows[0]["batch_tracking_available"] is True
+
+
 def test_caregiver_digest_uses_repeated_evening_log_gaps(monkeypatch):
     class FakeRows:
         def __init__(self, rows):

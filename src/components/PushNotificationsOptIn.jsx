@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { PushNotifications } from '@capacitor/push-notifications'
 import { apiRequest } from '../lib/api'
+import { openClinicalDeepLink } from '../utils/platformNavigation'
 import './MarketParityTools.css'
 
 const CONSENT_NOTICE = 'market-parity-push-v1'
@@ -71,7 +72,20 @@ export default function PushNotificationsOptIn({ isAuthenticated = false }) {
       const failureListener = await PushNotifications.addListener('registrationError', (event) => {
         setError(event.error || 'Native push registration failed.')
       })
-      listeners.current.push(registrationListener, failureListener)
+      const actionListener = await PushNotifications.addListener(
+        'pushNotificationActionPerformed',
+        (event) => {
+          const data = event.notification?.data || {}
+          if (typeof data.tab === 'string' || typeof data.profile === 'string') {
+            openClinicalDeepLink({
+              tab: typeof data.tab === 'string' ? data.tab : '',
+              profile: typeof data.profile === 'string' ? data.profile : '',
+              route: data.route === '/shop' ? '/shop' : '/health-hub',
+            })
+          }
+        },
+      )
+      listeners.current.push(registrationListener, failureListener, actionListener)
       setStatus('Waiting for secure device registration…')
       await PushNotifications.register()
     } catch (registrationError) {

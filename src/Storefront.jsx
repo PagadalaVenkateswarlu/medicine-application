@@ -23,6 +23,7 @@ import InsurancePrecheckCard from './components/InsurancePrecheckCard'
 import AntiCounterfeitCard from './components/AntiCounterfeitCard'
 import VoiceAssistantPanel from './components/VoiceAssistantPanel'
 import ClinicalCareCards from './components/ClinicalCareCards'
+import PreCheckoutClinicalShield from './components/PreCheckoutClinicalShield'
 import CustomerFeatureWorkbench from './components/CustomerFeatureWorkbench'
 import MedicineShareLab from './MedicineShareLab'
 import MedicineProductImage from './MedicineProductImage'
@@ -3542,6 +3543,11 @@ export function CustomerStorefront() {
     </section>}
     {account && Boolean(Object.keys(cart).length) && <section className="storefront-account" id="customer-cart">
       <div><p className="storefront-eyebrow">ORDER REQUEST · NO PAYMENT</p><h2>Send a request to the selected store</h2><p>Estimated item total ₹{cartTotal.toFixed(2)}. The store must verify stock, price, and any prescription before confirming.</p></div>
+      <PreCheckoutClinicalShield
+        cart={cart}
+        catalog={catalog}
+        isAuthenticated={Boolean(account)}
+      />
       <form onSubmit={submitOrder}><label>Full name<input name="name" required maxLength="100" /></label><label>Phone<input name="phone" type="tel" required minLength="7" maxLength="32" /></label><label>Delivery address<textarea name="address" required minLength="8" maxLength="600" /></label><label className="storefront-consent"><input name="privacy_notice" type="checkbox" required /><span>I understand my contact, address, and requested items will be shared with this store to respond to my request ({privacyNoticeVersion}).</span></label><button className="storefront-button" disabled={busy}>{busy ? 'Sending…' : 'Submit order request'}</button><small>Prescription-required items are never automatically approved. No online payment or delivery is arranged by this request.</small></form>
     </section>}
     {account && <section className="storefront-orders" id="customer-orders"><div className="storefront-store-heading"><div><p className="storefront-eyebrow">YOUR REQUESTS</p><h2>Order status</h2><p className="storefront-refresh-note">Updates every 5 minutes and when you return to this page.</p></div><button type="button" className="storefront-button secondary" onClick={() => void refreshCustomerOrders()}>Refresh</button></div>

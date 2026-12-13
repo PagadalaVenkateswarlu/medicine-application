@@ -90,6 +90,44 @@ def ingest_cdsco_recall_records(db: Session, recall_rows: list[dict]) -> None:
     db.commit()
 
 
+def find_store_batch_recall_matches(
+    db: Session,
+    owner_id: str,
+) -> list[dict]:
+    rows = db.execute(
+        text(
+            """
+            SELECT medicine.id, medicine.name, medicine.batch_number,
+                   recall.drug_name, recall.manufacturer, recall.reason,
+                   recall.alert_date
+            FROM medicines medicine
+            JOIN cdsco_recall_registry recall
+              ON UPPER(TRIM(medicine.batch_number)) = UPPER(TRIM(recall.batch_number))
+            WHERE medicine.owner_id = :owner_id
+              AND medicine.batch_number IS NOT NULL
+            ORDER BY recall.alert_date DESC, medicine.name, medicine.id
+            """
+        ),
+        {"owner_id": owner_id},
+    ).mappings().all()
+    return [
+        {
+            "medicine_id": int(row["id"]),
+            "medicine_name": row["name"],
+            "batch_number": row["batch_number"],
+            "drug_name": row["drug_name"],
+            "manufacturer": row["manufacturer"],
+            "reason": row["reason"],
+            "alert_date": (
+                row["alert_date"].isoformat()
+                if hasattr(row["alert_date"], "isoformat")
+                else str(row["alert_date"])
+            ),
+        }
+        for row in rows
+    ]
+
+
 def evaluate_checkout_safety(
     db: Session,
     user_id: str,

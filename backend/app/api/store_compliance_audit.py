@@ -113,7 +113,10 @@ def build_near_expiry_actions(
 ) -> list[dict[str, object]]:
     actions: list[dict[str, object]] = []
     for medicine in medicines:
-        expiry_value = medicine.get("expiry")
+        batch_expiry = medicine.get("batch_expiry_date")
+        expiry_value = batch_expiry if batch_expiry is not None else medicine.get("expiry")
+        if hasattr(expiry_value, "isoformat"):
+            expiry_value = expiry_value.isoformat()
         if not isinstance(expiry_value, str) or not expiry_value.strip():
             continue
         try:
@@ -140,7 +143,10 @@ def build_near_expiry_actions(
                 "days_until_expiry": days_until_expiry,
                 "available_quantity": available,
                 "actions": recommended_actions,
-                "batch_tracking_available": medicine.get("batch_number") is not None,
+                "batch_tracking_available": (
+                    medicine.get("batch_number") is not None
+                    and medicine.get("batch_expiry_date") is not None
+                ),
             }
         )
     return sorted(actions, key=lambda item: int(item["days_until_expiry"]))
@@ -156,11 +162,12 @@ def get_near_expiry_actions(
     rows = db.execute(
         text(
             """
-            SELECT id, name, expiry, stock, reserved_qty
+            SELECT id, name, expiry, batch_number, batch_expiry_date,
+                   stock, reserved_qty
             FROM medicines
             WHERE owner_id = current_setting('app.user_id', true)
-              AND expiry IS NOT NULL
-            ORDER BY expiry
+              AND (batch_expiry_date IS NOT NULL OR expiry IS NOT NULL)
+            ORDER BY batch_expiry_date NULLS LAST, expiry NULLS LAST
             LIMIT 1000
             """
         )
@@ -171,8 +178,9 @@ def get_near_expiry_actions(
     return {
         "items": items,
         "source_limitation": (
-            "The current inventory schema stores expiry by SKU, not by batch. "
-            "Batch-specific actions require verified batch-level stock records."
+            "Exact batch expiry is used when batch_number and batch_expiry_date "
+            "are recorded. Legacy SKU expiry remains a fallback and is labeled "
+            "SKU-level until exact batch metadata is supplied."
         ),
         "disclaimer": "Review applicable pharmacy rules and distributor terms; these are operational flags, not legal advice.",
     }

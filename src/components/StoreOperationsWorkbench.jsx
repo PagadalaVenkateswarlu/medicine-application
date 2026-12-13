@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { apiRequest } from '../lib/api'
 import './AdvancedAiCards.css'
 
@@ -17,7 +17,10 @@ function ResponsePanel({ value }) {
 }
 
 export default function StoreOperationsWorkbench({ medicines = [], demoMode = false }) {
-  const [activeTab, setActiveTab] = useState('erp')
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = new URL(window.location.href).searchParams.get('tab')
+    return ['erp', 'copilot', 'shipments'].includes(tab) ? tab : 'erp'
+  })
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -31,6 +34,25 @@ export default function StoreOperationsWorkbench({ medicines = [], demoMode = fa
   const [coldChain, setColdChain] = useState(false)
   const [shipmentId, setShipmentId] = useState('')
   const [shipmentConfirmed, setShipmentConfirmed] = useState(false)
+
+  useEffect(() => {
+    function syncTab() {
+      const tab = new URL(window.location.href).searchParams.get('tab')
+      if (['erp', 'copilot', 'shipments'].includes(tab)) setActiveTab(tab)
+    }
+    syncTab()
+    window.addEventListener('popstate', syncTab)
+    return () => window.removeEventListener('popstate', syncTab)
+  }, [])
+
+  function selectTab(tab) {
+    setActiveTab(tab)
+    setResult(null)
+    setError('')
+    const url = new URL(window.location.href)
+    url.searchParams.set('tab', tab)
+    window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`)
+  }
 
   async function run(action) {
     setResult(null)
@@ -159,7 +181,7 @@ export default function StoreOperationsWorkbench({ medicines = [], demoMode = fa
       </div>
       <p className="advanced-ai-disclaimer">Live operations are owner-authenticated and store-scoped by the API. Demo mode never changes stock, orders, or dispatch records.</p>
       <nav className="specialized-workbench-tabs" aria-label="Store operations tools">
-        {tabs.map(([id, label]) => <button key={id} type="button" className={activeTab === id ? 'is-active' : ''} aria-current={activeTab === id ? 'page' : undefined} onClick={() => { setActiveTab(id); setResult(null); setError('') }}>{label}</button>)}
+        {tabs.map(([id, label]) => <button key={id} type="button" className={activeTab === id ? 'is-active' : ''} aria-current={activeTab === id ? 'page' : undefined} onClick={() => selectTab(id)}>{label}</button>)}
       </nav>
 
       {activeTab === 'erp' && <form className="specialized-feature-form" onSubmit={(event) => void submitInventorySync(event)}>

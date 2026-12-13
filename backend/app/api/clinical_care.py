@@ -18,6 +18,72 @@ from app.core.kms_crypto import field_encryptor
 router = APIRouter(prefix="/api", tags=["clinical care"])
 
 
+@router.get("/customer/accessibility-preferences")
+def get_accessibility_preferences(
+    user: Annotated[AuthenticatedUser, Depends(require_customer)],
+    db: Session = Depends(get_customer_db),
+) -> dict[str, object]:
+    del user
+    row = db.execute(
+        text(
+            """
+            SELECT high_contrast, text_scale, updated_at
+            FROM customer_accessibility_preferences
+            WHERE subject_uid = current_setting('app.user_id', true)
+            """
+        )
+    ).mappings().first()
+    if row is None:
+        return {
+            "high_contrast": False,
+            "text_scale": 100,
+            "synced": False,
+        }
+    return {
+        "high_contrast": bool(row["high_contrast"]),
+        "text_scale": int(row["text_scale"]),
+        "updated_at": row["updated_at"].isoformat(),
+        "synced": True,
+    }
+
+
+@router.put("/customer/accessibility-preferences")
+def save_accessibility_preferences(
+    body: AccessibilityPreferencesInput,
+    user: Annotated[AuthenticatedUser, Depends(require_customer)],
+    db: Session = Depends(get_customer_db),
+) -> dict[str, object]:
+    del user
+    db.execute(
+        text(
+            """
+            INSERT INTO customer_accessibility_preferences (
+                subject_uid, high_contrast, text_scale, updated_at
+            )
+            VALUES (
+                current_setting('app.user_id', true), :high_contrast,
+                :text_scale, now()
+            )
+            ON CONFLICT (subject_uid)
+            DO UPDATE SET
+                high_contrast = EXCLUDED.high_contrast,
+                text_scale = EXCLUDED.text_scale,
+                updated_at = now()
+            """
+        ),
+        {
+            "high_contrast": body.high_contrast,
+            "text_scale": body.text_scale,
+        },
+    )
+    db.commit()
+    return {
+        "high_contrast": body.high_contrast,
+        "text_scale": body.text_scale,
+        "synced": True,
+    }
+
+
 class AdherenceCheckinInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     cabinet_item_id: int | None = Field(default=None, gt=0)
@@ -63,6 +129,12 @@ class PathwayCheckinInput(BaseModel):
     log_date: date
     vitals: dict[str, object] = Field(default_factory=dict)
     symptoms: list[dict[str, object]] = Field(default_factory=list)
+
+
+class AccessibilityPreferencesInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    high_contrast: bool
+    text_scale: int = Field(ge=80, le=200)
 
 
 @router.post("/health/adherence-checkin")

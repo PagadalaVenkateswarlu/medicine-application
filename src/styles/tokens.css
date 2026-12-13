@@ -1,6 +1,6 @@
 :root {
-  --font-ui: "Noto Sans", "Segoe UI", Arial, sans-serif;
-  --font-display: "Noto Sans", "Segoe UI", Arial, sans-serif;
+  --font-ui: "Atkinson Hyperlegible", "Noto Sans", "Noto Sans Indic", "Noto Sans Devanagari", "Segoe UI", Arial, sans-serif;
+  --font-display: "Atkinson Hyperlegible", "Noto Sans", "Noto Sans Indic", "Noto Sans Devanagari", "Segoe UI", Arial, sans-serif;
   --color-ink: #273432;
   --color-muted: #718078;
   --color-line: #e3e9e3;

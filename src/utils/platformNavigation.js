@@ -26,3 +26,32 @@ export function openNativeMap({ latitude, longitude, label = 'Location' }) {
     window.open(`https://www.google.com/maps/search/?api=1&query=${lat}%2C${lng}`, '_blank', 'noopener,noreferrer')
   }
 }
+
+export function openNativeShare({ title = 'MedVaidya', text = '', url = '' }) {
+  if (navigator.share) {
+    return navigator.share({
+      title,
+      text,
+      ...(url ? { url } : {}),
+    })
+  }
+  if (navigator.clipboard && url) {
+    return navigator.clipboard.writeText(url)
+  }
+  return Promise.reject(new Error('Native sharing is unavailable on this device.'))
+}
+
+export function openClinicalDeepLink({ tab, profile, route = '/health-hub' }) {
+  const allowedTabs = new Set([
+    'scanner',
+    'discharge',
+    'polypharmacy',
+    'pathways',
+    'refill',
+  ])
+  const url = new URL(route, window.location.origin)
+  if (allowedTabs.has(tab)) url.searchParams.set('tab', tab)
+  if (profile) url.searchParams.set('profile', String(profile))
+  window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+}

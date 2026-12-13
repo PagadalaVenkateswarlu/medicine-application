@@ -4,7 +4,9 @@ import './AdvancedAiCards.css'
 
 export default function ClinicalCareCards({ isAuthenticated, demoMode = false }) {
   const [profiles, setProfiles] = useState([])
-  const [activeProfile, setActiveProfile] = useState('')
+  const [activeProfile, setActiveProfile] = useState(
+    () => new URL(window.location.href).searchParams.get('profile') || '',
+  )
   const [depletion, setDepletion] = useState(demoMode ? {
     items: [{ cabinet_item_id: 1, medicine_name: 'Synthetic medicine', strength: 'Demo', days_remaining: 4, refill_prompt: true }],
   } : null)
@@ -18,6 +20,34 @@ export default function ClinicalCareCards({ isAuthenticated, demoMode = false })
       .catch((cause) => setError(cause instanceof Error ? cause.message : 'Family profiles could not be loaded.'))
     return undefined
   }, [demoMode, isAuthenticated])
+
+  useEffect(() => {
+    function syncDeepLink() {
+      const url = new URL(window.location.href)
+      setActiveProfile(url.searchParams.get('profile') || '')
+      const tab = url.searchParams.get('tab')
+      if (tab) {
+        const cardId = ['scanner', 'discharge', 'polypharmacy', 'pathways', 'refill'].includes(tab)
+          ? tab
+          : ''
+        window.requestAnimationFrame(() => {
+          if (cardId) {
+            document
+              .querySelector(`[data-clinical-card="${cardId}"]`)
+              ?.scrollIntoView({
+                block: 'start',
+                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                  ? 'auto'
+                  : 'smooth',
+              })
+          }
+        })
+      }
+    }
+    syncDeepLink()
+    window.addEventListener('popstate', syncDeepLink)
+    return () => window.removeEventListener('popstate', syncDeepLink)
+  }, [])
 
   async function loadDepletion(profileId = activeProfile) {
     if (demoMode) return
@@ -59,12 +89,19 @@ export default function ClinicalCareCards({ isAuthenticated, demoMode = false })
   return (
     <section className="advanced-ai-card-grid" aria-label="Clinical care cards">
       {!demoMode && (
-        <article className="advanced-ai-card">
+        <article className="advanced-ai-card" data-clinical-card="refill">
           <p className="advanced-ai-card-eyebrow">Family profile</p>
           <h3>Family Profile Switcher</h3>
           <label>
             Active profile
-            <select value={activeProfile} onChange={(event) => setActiveProfile(event.target.value)}>
+            <select value={activeProfile} onChange={(event) => {
+              const profile = event.target.value
+              setActiveProfile(profile)
+              const url = new URL(window.location.href)
+              if (profile) url.searchParams.set('profile', profile)
+              else url.searchParams.delete('profile')
+              window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`)
+            }}>
               <option value="">Guardian / household</option>
               {profiles.map((profile) => (
                 <option key={profile.id} value={profile.id}>{profile.name}</option>
@@ -74,7 +111,7 @@ export default function ClinicalCareCards({ isAuthenticated, demoMode = false })
         </article>
       )}
 
-      <article className="advanced-ai-card">
+      <article className="advanced-ai-card" data-clinical-card="refill">
         <p className="advanced-ai-card-eyebrow">Refill forecast</p>
         <h3>Refill Countdown Banner</h3>
         {depletion?.items?.filter((item) => item.refill_prompt).map((item) => (
@@ -85,7 +122,7 @@ export default function ClinicalCareCards({ isAuthenticated, demoMode = false })
         {!demoMode && <button type="button" onClick={() => loadDepletion()} disabled={false}>Refresh forecast</button>}
       </article>
 
-      <article className="advanced-ai-card">
+      <article className="advanced-ai-card" data-clinical-card="polypharmacy">
         <p className="advanced-ai-card-eyebrow">Medication review</p>
         <h3>Polypharmacy Shield Card</h3>
         <button type="button" onClick={runPolypharmacyAudit}>Run human-reviewed audit</button>
@@ -99,10 +136,22 @@ export default function ClinicalCareCards({ isAuthenticated, demoMode = false })
         )}
       </article>
 
-      <article className="advanced-ai-card">
+      <article className="advanced-ai-card" data-clinical-card="scanner">
         <p className="advanced-ai-card-eyebrow">Clinical review</p>
-        <h3>Rx / Discharge / Pre-visit tools</h3>
-        <p>Use the Rx Scanner, Discharge Decoder, and Pre-Visit Brief cards for draft extraction only. A pharmacist or clinician must verify every result.</p>
+        <h3>Rx Scanner / Pre-Visit tools</h3>
+        <p>Use draft extraction only. A pharmacist or clinician must verify every result.</p>
+      </article>
+
+      <article className="advanced-ai-card" data-clinical-card="discharge">
+        <p className="advanced-ai-card-eyebrow">Discharge decoder</p>
+        <h3>Post-discharge document review</h3>
+        <p>Decoded medicines, taper schedules, follow-up dates, and red flags require clinician verification.</p>
+      </article>
+
+      <article className="advanced-ai-card" data-clinical-card="pathways">
+        <p className="advanced-ai-card-eyebrow">Post-discharge tracker</p>
+        <h3>Recovery pathways</h3>
+        <p>Use the care pathway check-in template for structured monitoring, not diagnosis or treatment changes.</p>
       </article>
 
       {error && <p role="alert" className="advanced-ai-card-error">{error}</p>}
