@@ -444,9 +444,44 @@ async def parse_lab_report(
         },
     )
     db.commit()
+    cabinet_rows = db.execute(
+        text(
+            """
+            SELECT medicine_name, normalized_salts
+            FROM medicine_cabinet_items
+            WHERE subject_uid = current_setting('app.user_id', true)
+            """
+        )
+    ).mappings().all()
+    active_names = {
+        str(row["medicine_name"]).casefold()
+        for row in cabinet_rows
+    }
+    active_salts = {
+        str(salt.get("salt_name")).casefold()
+        for row in cabinet_rows
+        for salt in (row["normalized_salts"] if isinstance(row["normalized_salts"], list) else [])
+        if isinstance(salt, dict) and salt.get("salt_name")
+    }
+    lab_monitoring_alerts: list[dict[str, str]] = []
+    for needle, alert in (
+        ("metformin", "Periodic HbA1c monitoring may be used to review diabetes care."),
+        ("telmisartan", "Potassium and creatinine/eGFR monitoring may be considered for clinician review."),
+        ("ramipril", "Potassium and creatinine/eGFR monitoring may be considered for clinician review."),
+        ("enalapril", "Potassium and creatinine/eGFR monitoring may be considered for clinician review."),
+        ("atorvastatin", "Liver function and lipid monitoring may be considered for clinician review."),
+        ("rosuvastatin", "Liver function and lipid monitoring may be considered for clinician review."),
+    ):
+        if needle in active_names or needle in active_salts:
+            lab_monitoring_alerts.append(
+                {"salt_or_medicine": needle, "monitoring_note": alert}
+            )
     return {
         "record_id": str(record_id),
         "biomarkers": structured_biomarkers,
+        "lab_monitoring_alerts": lab_monitoring_alerts,
+        "requires_human_verification": True,
+        "confidence_score": 0.75 if lab_monitoring_alerts else 0.5,
         "source": source,
         "synthetic": parser_mode == "synthetic_biomarker",
         "clinical_interpretation": None,

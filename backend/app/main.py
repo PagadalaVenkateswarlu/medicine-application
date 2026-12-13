@@ -138,6 +138,7 @@ from app.api import orders_and_shipments
 from app.api import privacy_and_push, vision_scanner
 from app.api import store_compliance_audit
 from app.api import fde_onboarding
+from app.api import clinical_care
 from app.agents.orchestrator import router as agents_router
 from app.agents.clinical_graph_rag import router as clinical_graph_rag_router
 from app.mcp.server import router as mcp_router
@@ -264,6 +265,7 @@ app.include_router(mcp_router)
 app.include_router(agents_router)
 app.include_router(clinical_graph_rag_router)
 app.include_router(fde_onboarding.router)
+app.include_router(clinical_care.router)
 
 
 @app.middleware("http")
@@ -768,6 +770,10 @@ class FamilyProfileInput(BaseModel):
     allergies: list[str] = Field(default_factory=list, max_length=50)
     conditions: list[str] = Field(default_factory=list, max_length=50)
     current_medicines: list[str] = Field(default_factory=list, max_length=50)
+    relationship: Literal["self", "parent", "spouse", "child", "other"] = "other"
+    age_years: int | None = Field(default=None, ge=0, le=130)
+    biological_sex: str | None = Field(default=None, max_length=24)
+    chronic_flags: dict[str, Any] = Field(default_factory=dict, max_length=50)
 
 
 class HealthReadingInput(BaseModel):
@@ -789,6 +795,13 @@ class CabinetItemInput(BaseModel):
     is_controlled: bool | None = None
     is_injectable: bool | None = None
     prescription_required: bool | None = None
+    family_profile_id: int | None = Field(default=None, gt=0)
+    normalized_salts: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
+    daily_dosage_units: float | None = Field(default=None, gt=0, le=10000)
+    initial_units_count: int | None = Field(default=None, ge=0, le=100000)
+    estimated_depletion_date: date | None = None
+    taper_schedule_json: dict[str, Any] | None = Field(default=None, max_length=100)
+    source_type: Literal["manual", "store_order", "rx_ocr", "discharge_summary", "abdm_record"] = "manual"
 
     @field_validator("medicine_name", "strength", "batch_number")
     @classmethod
@@ -4642,7 +4655,32 @@ def list_family_profiles(
         .where(FamilyProfile.subject_uid == (user.actor_uid or user.uid))
         .order_by(FamilyProfile.created_at)
     ).all()
-    return [{"id": row.id, "name": row.name, "allergies": row.allergies, "conditions": row.conditions, "current_medicines": row.current_medicines} for row in rows]
+    profiles = []
+    for row in rows:
+        name = row.name
+        allergies = row.allergies
+        if row.encrypted_name:
+            try:
+                name = field_encryptor.decrypt_field(row.encrypted_name) or ""
+            except (RuntimeError, ValueError, json.JSONDecodeError):
+                name = "[Encrypted profile name]"
+        if row.encrypted_allergies:
+            try:
+                allergies = json.loads(field_encryptor.decrypt_field(row.encrypted_allergies) or "[]")
+            except (RuntimeError, ValueError, json.JSONDecodeError):
+                allergies = []
+        profiles.append({
+            "id": row.id,
+            "name": name,
+            "allergies": allergies,
+            "conditions": row.conditions,
+            "current_medicines": row.current_medicines,
+            "relationship": row.relationship,
+            "age_years": row.age_years,
+            "biological_sex": row.biological_sex,
+            "chronic_flags": row.chronic_flags,
+        })
+    return profiles
 
 
 @app.post("/api/family-profiles", status_code=status.HTTP_201_CREATED)
@@ -4654,14 +4692,33 @@ def create_family_profile(
     require_feature("family_profiles")
     row = FamilyProfile(
         subject_uid=user.actor_uid or user.uid,
-        name=body.name,
-        allergies=body.allergies,
+        guardian_user_id=user.actor_uid or user.uid,
+        name="",
+        encrypted_name=field_encryptor.encrypt_field(body.name),
+        allergies=[],
+        encrypted_allergies=field_encryptor.encrypt_field(
+            json.dumps(body.allergies, ensure_ascii=False)
+        ),
         conditions=body.conditions,
         current_medicines=body.current_medicines,
+        relationship=body.relationship,
+        age_years=body.age_years,
+        biological_sex=body.biological_sex,
+        chronic_flags=body.chronic_flags,
     )
     db.add(row)
     db.commit()
-    return {"id": row.id, "name": row.name, "allergies": row.allergies, "conditions": row.conditions, "current_medicines": row.current_medicines}
+    return {
+        "id": row.id,
+        "name": body.name,
+        "allergies": body.allergies,
+        "conditions": row.conditions,
+        "current_medicines": row.current_medicines,
+        "relationship": row.relationship,
+        "age_years": row.age_years,
+        "biological_sex": row.biological_sex,
+        "chronic_flags": row.chronic_flags,
+    }
 
 
 @app.get("/api/health-readings")
@@ -5394,6 +5451,7 @@ def create_cabinet_item(
     _require_customer_consent(db, user, "medicine_cabinet")
     row = MedicineCabinetItem(
         subject_uid=user.actor_uid or user.uid,
+        family_profile_id=body.family_profile_id,
         medicine_name=body.medicine_name,
         strength=body.strength,
         expiry_date=body.expiry_date,
@@ -5404,6 +5462,12 @@ def create_cabinet_item(
         is_controlled=body.is_controlled,
         is_injectable=body.is_injectable,
         prescription_required=body.prescription_required,
+        normalized_salts=body.normalized_salts,
+        daily_dosage_units=Decimal(str(body.daily_dosage_units)) if body.daily_dosage_units is not None else None,
+        initial_units_count=body.initial_units_count,
+        estimated_depletion_date=body.estimated_depletion_date,
+        taper_schedule_json=body.taper_schedule_json,
+        source_type=body.source_type,
     )
     db.add(row)
     db.flush()
@@ -5438,6 +5502,22 @@ def _cabinet_item_response(
         today=today,
         policy=policy,
     )
+    normalized = row.normalized_salts if isinstance(row.normalized_salts, list) else []
+    is_antibiotic = any(
+        isinstance(salt, dict) and salt.get("is_antibiotic") is True
+        for salt in normalized
+    )
+    antibiotic_name_terms = (
+        "amoxicillin",
+        "azithromycin",
+        "ciprofloxacin",
+        "cefixime",
+        "doxycycline",
+        "metronidazole",
+    )
+    is_antibiotic = is_antibiotic or any(
+        term in row.medicine_name.casefold() for term in antibiotic_name_terms
+    )
     return {
         "id": row.id,
         "medicine_name": row.medicine_name,
@@ -5451,6 +5531,20 @@ def _cabinet_item_response(
         "is_controlled": row.is_controlled,
         "is_injectable": row.is_injectable,
         "prescription_required": row.prescription_required,
+        "family_profile_id": row.family_profile_id,
+        "normalized_salts": normalized,
+        "daily_dosage_units": float(row.daily_dosage_units) if row.daily_dosage_units is not None else None,
+        "initial_units_count": row.initial_units_count,
+        "estimated_depletion_date": row.estimated_depletion_date.isoformat() if row.estimated_depletion_date else None,
+        "taper_schedule_json": row.taper_schedule_json,
+        "source_type": row.source_type,
+        "is_antibiotic": is_antibiotic,
+        "course_completion_badge": "Complete Full Course" if is_antibiotic else None,
+        "antibiotic_reuse_warning": (
+            "Do not reuse leftover antibiotics. Complete the prescribed course and consult a pharmacist."
+            if is_antibiotic
+            else None
+        ),
         "photo_available": photo_available,
         "status": cabinet_expiry_status(expiry_date, today),
         "expiry_reminder": cabinet_expiry_reminder(expiry_date, today),

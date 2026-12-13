@@ -7,7 +7,7 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
@@ -22,6 +22,33 @@ router = APIRouter(tags=["orders and shipments"])
 class SimulatedShipmentInput(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     cold_chain_required: bool = False
+
+
+class ColdChainTelemetryInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    telemetry_json: list[dict[str, object]] = Field(min_length=1, max_length=5000)
+
+
+def evaluate_cold_chain_samples(samples: list[dict[str, object]]) -> tuple[bool, float]:
+    sorted_samples = sorted(samples, key=lambda sample: str(sample.get("timestamp") or ""))
+    breach_minutes = 0.0
+    out_start = None
+    for sample in sorted_samples:
+        try:
+            temperature = float(sample["temperature_c"])
+            timestamp = datetime.fromisoformat(str(sample["timestamp"]).replace("Z", "+00:00"))
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError("Telemetry requires timestamp and temperature_c.") from error
+        if temperature < 2.0 or temperature > 8.0:
+            if out_start is None:
+                out_start = timestamp
+            breach_minutes = max(
+                breach_minutes,
+                (timestamp - out_start).total_seconds() / 60.0,
+            )
+        else:
+            out_start = None
+    return breach_minutes > 30.0, breach_minutes
 
 
 def _telemetry_mode() -> str:
@@ -110,6 +137,54 @@ def create_simulated_shipment(
         "mode": "simulated_gps",
         "synthetic": True,
         "idempotent_replay": False,
+    }
+
+
+@router.post("/api/shipments/{shipment_id}/evaluate-cold-chain")
+def evaluate_cold_chain(
+    shipment_id: UUID,
+    body: ColdChainTelemetryInput,
+    user: Annotated[AuthenticatedUser, Depends(require_owner)],
+    db: Session = Depends(get_tenant_db),
+) -> dict[str, object]:
+    require_feature("logistics")
+    shipment = db.scalar(
+        select(Shipment).where(
+            Shipment.id == shipment_id,
+            Shipment.owner_id == user.uid,
+        )
+    )
+    if shipment is None:
+        raise HTTPException(status_code=404, detail="Shipment not found.")
+    if not shipment.cold_chain_required:
+        return {
+            "breach": False,
+            "status": shipment.status,
+            "replacement_workflow": "not_required",
+            "requires_human_verification": True,
+            "confidence_score": 1.0,
+        }
+
+    try:
+        breach, breach_minutes = evaluate_cold_chain_samples(body.telemetry_json)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    if breach:
+        shipment.status = "COLD_CHAIN_BREACH"
+        shipment.telemetry_json = {"samples": body.telemetry_json, "breach_minutes": breach_minutes}
+        db.commit()
+    else:
+        shipment.telemetry_json = {"samples": body.telemetry_json, "breach_minutes": breach_minutes}
+        db.commit()
+    return {
+        "breach": breach,
+        "status": shipment.status,
+        "out_of_range_minutes": round(breach_minutes, 1),
+        "replacement_workflow": "replacement_required" if breach else "none",
+        "automatic_delivery_completion_blocked": breach,
+        "requires_human_verification": True,
+        "confidence_score": 0.95,
+        "disclaimer": "Telemetry is only a draft operational signal; replacement requires authorized pharmacotherapy/logistics review.",
     }
 
 

@@ -68,6 +68,29 @@ def build_lasa_warnings(
     return warnings
 
 
+def build_nti_substitution_flags(items: list[PrescriptionItemInput]) -> list[dict[str, object]]:
+    nti_terms = {
+        "levothyroxine",
+        "warfarin",
+        "phenytoin",
+        "carbamazepine",
+        "valproate",
+        "tacrolimus",
+        "cyclosporine",
+    }
+    return [
+        {
+            "medicine_name": item.name,
+            "salt": item.salt,
+            "block_substitution": True,
+            "requires_explicit_prescriber_approval": True,
+            "reason": "Narrow therapeutic index medicine substitution requires explicit prescriber approval.",
+        }
+        for item in items
+        if any(term in (item.name + " " + (item.salt or "")).casefold() for term in nti_terms)
+    ]
+
+
 @router.post("/copilot-assist")
 def pharmacist_copilot_assist(
     payload: PharmacistCopilotInput,
@@ -109,12 +132,17 @@ def pharmacist_copilot_assist(
                 "Please confirm before the request is processed. No substitutions have been made."
             ),
         }
+    nti_flags = build_nti_substitution_flags(payload.items)
     return {
         "mode": "deterministic_lasa_rules",
         "synthetic": development,
         "verified_operator": _is_store_verified(user),
         "lasa_warnings": warnings,
         "draft_doctor_clarification": clarification,
+        "nti_substitution_flags": nti_flags,
+        "substitution_allowed": not bool(nti_flags),
+        "requires_human_verification": True,
+        "confidence_score": 0.95,
         "disclaimer": (
             "This is a non-diagnostic double-check aid. Confirm against the original prescription; "
             "it does not approve, prescribe, or substitute medicines."

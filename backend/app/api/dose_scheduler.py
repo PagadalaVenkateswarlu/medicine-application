@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
@@ -24,6 +24,7 @@ _WINDOWS = (
 
 class DoseScheduleInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    locale: Literal["en", "te", "hi", "ta", "kn", "mr"] = "en"
 
 
 def _medicine_group(name: str) -> str:
@@ -36,10 +37,19 @@ def _medicine_group(name: str) -> str:
         return "iron"
     if any(term in normalized for term in ("metronidazole", "insulin", "sulfonylurea", "glimepiride", "glipizide")):
         return "manual_review"
+    if "ciprofloxacin" in normalized or "levofloxacin" in normalized or "doxycycline" in normalized or "tetracycline" in normalized:
+        return "dairy_separation"
+    if "telmisartan" in normalized or "losartan" in normalized or "ramipril" in normalized or "enalapril" in normalized:
+        return "ace_arb"
+    if "paracetamol" in normalized or "acetaminophen" in normalized:
+        return "paracetamol"
     return "manual_review"
 
 
-def build_candidate_schedule(medicines: list[dict[str, Any]]) -> dict[str, object]:
+def build_candidate_schedule(
+    medicines: list[dict[str, Any]],
+    locale: str = "en",
+) -> dict[str, object]:
     slots: dict[str, list[dict[str, object]]] = {key: [] for key, _, _ in _WINDOWS}
     manual_review: list[dict[str, object]] = []
     safety_notes: list[str] = []
@@ -60,6 +70,22 @@ def build_candidate_schedule(medicines: list[dict[str, Any]]) -> dict[str, objec
             "medicine_name": name,
             "strength": medicine.get("strength"),
         }
+        if group == "dairy_separation":
+            manual_review.append(
+                {
+                    **entry,
+                    "reason": "Fluoroquinolone/tetracycline spacing from dairy and mineral supplements requires label-specific review.",
+                }
+            )
+            continue
+        if group == "ace_arb":
+            safety_notes.append(
+                f"{name}: high-potassium foods and potassium supplements may require clinician/pharmacist review."
+            )
+        if group == "paracetamol":
+            safety_notes.append(
+                f"{name}: avoid alcohol and duplicate acetaminophen products; confirm safe use with a pharmacist."
+            )
         if group == "manual_review":
             manual_review.append(
                 {
@@ -111,6 +137,18 @@ def build_candidate_schedule(medicines: list[dict[str, Any]]) -> dict[str, objec
 
     return {
         "mode": "deterministic_rule_preview",
+        "locale": locale,
+        "regional_tip": (
+            {
+                "te": "చెర్రీ, పాలపదార్థాలు, కాఫీ/టీ మరియు మిరియాల పుష్కలమైన ఆహారాల విరుద్ధ సూచనల కోసం ఫార్మసిస్ట్‌ను అడగండి.",
+                "hi": "दूध, चाय/कॉफी और पोटेशियम युक्त भारतीय भोजन से दूरी के लिए फार्मासिस्ट से जांच करवाएं.",
+                "ta": "பால், தேநீர்/காபி மற்றும் அதிக பொட்டாசியம் உணவுகளுக்கான இடைவெளியை மருந்தாளரிடம் உறுதிப்படுத்தவும்.",
+                "kn": "ಹಾಲು, ಚಹಾ/ಕಾಫಿ ಮತ್ತು ಅಧಿಕ ಪೊಟ್ಯಾಸಿಯಮ್ ಆಹಾರಗಳ ಅಂತರಕ್ಕಾಗಿ ಔಷಧಜ್ಞರನ್ನು ಕೇಳಿ.",
+                "mr": "दूध, चहा/कॉफी आणि भरपूर पोटॅशियम असलेल्या आहारासाठी फार्मासिस्टशी तपासा.",
+            }.get(locale)
+            if locale != "en"
+            else "Ask a pharmacist about spacing from tea, coffee, dairy, mineral supplements, and alcohol."
+        ),
         "schedule": [
             {
                 "key": key,
@@ -135,7 +173,6 @@ def optimize_dose_schedule(
     body: DoseScheduleInput,
     db: Session = Depends(get_customer_db),
 ) -> dict[str, object]:
-    del body
     require_feature("dose_scheduler")
     require_feature("medicine_cabinet")
     consent = db.execute(
@@ -166,5 +203,5 @@ def optimize_dose_schedule(
             """
         )
     ).mappings().all()
-    result = build_candidate_schedule([dict(row) for row in medicines])
+    result = build_candidate_schedule([dict(row) for row in medicines], body.locale)
     return result

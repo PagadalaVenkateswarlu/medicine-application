@@ -22,6 +22,7 @@ import HomeVitalsCard from './components/HomeVitalsCard'
 import InsurancePrecheckCard from './components/InsurancePrecheckCard'
 import AntiCounterfeitCard from './components/AntiCounterfeitCard'
 import VoiceAssistantPanel from './components/VoiceAssistantPanel'
+import ClinicalCareCards from './components/ClinicalCareCards'
 import CustomerFeatureWorkbench from './components/CustomerFeatureWorkbench'
 import MedicineShareLab from './MedicineShareLab'
 import MedicineProductImage from './MedicineProductImage'
@@ -3152,6 +3153,11 @@ export function CustomerStorefront() {
         />
         <DoseTimelineCard
           key={account?.uid ? `dose-${account.uid}` : 'dose-synthetic-demo'}
+          isAuthenticated={Boolean(account)}
+          demoMode={healthDemoMode}
+        />
+        <ClinicalCareCards
+          key={account?.uid ? `clinical-care-${account.uid}` : 'clinical-care-synthetic-demo'}
           isAuthenticated={Boolean(account)}
           demoMode={healthDemoMode}
         />

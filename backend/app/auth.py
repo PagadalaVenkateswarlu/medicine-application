@@ -6,7 +6,7 @@ import logging
 import os
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Annotated, Any
+from typing import Annotated, Any, Optional
 
 import firebase_admin
 from fastapi import Depends, HTTPException, status
@@ -23,14 +23,14 @@ bearer = HTTPBearer(auto_error=False)
 class AuthenticatedUser:
     uid: str
     email: str
-    name: str | None
-    actor_uid: str | None = None
+    name: Optional[str]
+    actor_uid: Optional[str] = None
     role: str = "owner"
-    staff_permissions: tuple[str, ...] | None = None
-    phone_number: str | None = None
+    staff_permissions: Optional[tuple[str, ...]] = None
+    phone_number: Optional[str] = None
     mfa_verified: bool = False
     pharmacist_verified: bool = False
-    pharmacist_registration: str | None = None
+    pharmacist_registration: Optional[str] = None
 
 
 @lru_cache(maxsize=1)
@@ -90,7 +90,7 @@ def _mfa_claim_present(claims: dict[str, Any]) -> bool:
     )
 
 
-def _local_development_user(token: str) -> AuthenticatedUser | None:
+def _local_development_user(token: str) -> Optional[AuthenticatedUser]:
     if (
         os.environ.get("APP_ENV", "production").strip().casefold() != "development"
         or os.environ.get("DEV_AUTH_BYPASS", "").strip().casefold() != "true"
@@ -132,7 +132,7 @@ def _local_development_user(token: str) -> AuthenticatedUser | None:
 
 
 def _get_authenticated_user(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(bearer)],
 ) -> AuthenticatedUser:
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
@@ -263,19 +263,19 @@ def _verify_token_claims(token: str) -> dict[str, Any]:
 
 
 def get_current_user(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(bearer)],
 ) -> AuthenticatedUser:
     return _get_authenticated_user(credentials)
 
 
 def get_verified_user(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(bearer)],
 ) -> AuthenticatedUser:
     return _get_authenticated_user(credentials)
 
 
 def get_customer_activation_user(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(bearer)],
 ) -> AuthenticatedUser:
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
@@ -312,8 +312,8 @@ def get_customer_activation_user(
 
 
 def get_optional_verified_user(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-) -> AuthenticatedUser | None:
+    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(bearer)],
+) -> Optional[AuthenticatedUser]:
     if credentials is None:
         return None
     return _get_authenticated_user(credentials)

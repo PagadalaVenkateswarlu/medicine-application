@@ -2,12 +2,56 @@ from __future__ import annotations
 
 import json
 import math
+import csv
+import io
+import re
 from datetime import datetime, timezone
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.kms_crypto import field_encryptor
+
+
+def parse_cdsco_recall_notice(payload: dict) -> dict:
+    required = ("batch_number", "drug_name", "manufacturer", "reason", "alert_date")
+    missing = [key for key in required if not payload.get(key)]
+    if missing:
+        raise ValueError(f"CDSCO recall missing required fields: {', '.join(missing)}")
+    batch = str(payload["batch_number"]).strip().upper()
+    if not re.fullmatch(r"[A-Z0-9][A-Z0-9/-]{2,31}", batch):
+        raise ValueError("CDSCO batch_number has an invalid format.")
+    return {
+        "batch_number": batch,
+        "drug_name": str(payload["drug_name"]).strip(),
+        "manufacturer": str(payload["manufacturer"]).strip(),
+        "reason": str(payload["reason"]).strip(),
+        "alert_date": payload["alert_date"],
+    }
+
+
+def parse_jan_aushadhi_mrp_csv(csv_text: str) -> list[dict]:
+    reader = csv.DictReader(io.StringIO(csv_text))
+    required = {"generic_name", "strength", "dosage_form", "mrp"}
+    if reader.fieldnames is None or not required.issubset(set(reader.fieldnames)):
+        raise ValueError("Jan Aushadhi CSV is missing required columns.")
+    parsed: list[dict] = []
+    for row in reader:
+        try:
+            mrp = float(str(row["mrp"]).replace(",", "").strip())
+        except (TypeError, ValueError) as error:
+            raise ValueError("Jan Aushadhi MRP must be numeric.") from error
+        if not math.isfinite(mrp) or mrp < 0:
+            raise ValueError("Jan Aushadhi MRP is invalid.")
+        parsed.append(
+            {
+                "generic_name": str(row["generic_name"]).strip(),
+                "strength": str(row["strength"]).strip(),
+                "dosage_form": str(row["dosage_form"]).strip(),
+                "mrp": mrp,
+            }
+        )
+    return parsed
 
 
 def ingest_cdsco_recall_records(db: Session, recall_rows: list[dict]) -> None:

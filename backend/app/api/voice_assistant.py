@@ -74,6 +74,13 @@ class VoiceAssistantInput(BaseModel):
     audio_metadata: AudioMetadata | None = None
 
 
+class PrevisitBriefInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    voice_note_text: str = Field(min_length=1, max_length=1000)
+    locale: SupportedLocale = "en"
+    duration_ms: int = Field(default=30_000, ge=1, le=30_000)
+
+
 def _voice_mode() -> str:
     mode = os.environ.get(
         "VOICE_AGENT_MODE",
@@ -184,4 +191,91 @@ def voice_assistant(
         "matched_cabinet_items": cabinet_items,
         "tts_response_text": _TTS[locale][tts_key],
         "raw_audio_stored": False,
+    }
+
+
+@router.post("/previsit-doctor-brief")
+def previsit_doctor_brief(
+    payload: PrevisitBriefInput,
+    user: Annotated[AuthenticatedUser, Depends(require_customer)],
+    db: Session = Depends(get_customer_db),
+) -> dict[str, object]:
+    require_feature("ai_expansion")
+    require_feature("care_coordination")
+    cabinet = db.execute(
+        text(
+            """
+            SELECT medicine_name, strength, normalized_salts
+            FROM medicine_cabinet_items
+            WHERE subject_uid = current_setting('app.user_id', true)
+            ORDER BY medicine_name
+            LIMIT 100
+            """
+        )
+    ).mappings().all()
+    vitals = db.execute(
+        text(
+            """
+            SELECT device_type, readings_enc, source, recorded_at
+            FROM patient_vitals_logs
+            WHERE subject_uid = current_setting('app.user_id', true)
+            ORDER BY recorded_at DESC
+            LIMIT 20
+            """
+        )
+    ).mappings().all()
+    missed = db.execute(
+        text(
+            """
+            SELECT scheduled_at, status, skip_reason
+            FROM adherence_checkin_events
+            WHERE user_id = current_setting('app.user_id', true)
+              AND status = 'skipped'
+            ORDER BY scheduled_at DESC
+            LIMIT 20
+            """
+        )
+    ).mappings().all()
+    active_salts = []
+    for item in cabinet:
+        normalized = item["normalized_salts"]
+        if isinstance(normalized, list):
+            active_salts.extend(
+                str(salt.get("salt_name"))
+                for salt in normalized
+                if isinstance(salt, dict) and salt.get("salt_name")
+            )
+    active_salts = list(dict.fromkeys(active_salts))
+    return {
+        "title": "Doctor Pre-Visit Summary",
+        "language": payload.locale,
+        "voice_note_duration_ms": payload.duration_ms,
+        "voice_note_summary": normalize_safety_text(payload.voice_note_text),
+        "recent_vitals": [
+            {
+                "device_type": row["device_type"],
+                "source": row["source"],
+                "recorded_at": row["recorded_at"].isoformat(),
+            }
+            for row in vitals
+        ],
+        "missed_dose_reasons": [
+            {
+                "scheduled_at": row["scheduled_at"].isoformat(),
+                "skip_reason": row["skip_reason"],
+            }
+            for row in missed
+        ],
+        "active_medicines": [
+            {
+                "medicine_name": row["medicine_name"],
+                "strength": row["strength"],
+            }
+            for row in cabinet
+        ],
+        "active_salts": active_salts,
+        "raw_audio_stored": False,
+        "requires_human_verification": True,
+        "confidence_score": 0.75,
+        "disclaimer": "This summary organizes patient-entered information only. It is not a diagnosis or prescription.",
     }

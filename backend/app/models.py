@@ -103,8 +103,41 @@ class PatientBiomarker(Base):
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     subject_uid: Mapped[str] = mapped_column(String(128), nullable=False)
+    family_profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("family_profiles.id", ondelete="SET NULL")
+    )
     values_enc: Mapped[str] = mapped_column(Text, nullable=False)
     source: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class PatientVitalsLog(Base):
+    __tablename__ = "patient_vitals_logs"
+    __table_args__ = (
+        Index("ix_patient_vitals_subject_recorded", "subject_uid", "recorded_at"),
+        CheckConstraint(
+            "device_type IN ('glucometer', 'bp_monitor', 'pulse_oximeter')",
+            name="ck_patient_vitals_device_type",
+        ),
+        CheckConstraint(
+            "source IN ('manual', 'synthetic_ocr', 'vertex_gemini')",
+            name="ck_patient_vitals_source",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    subject_uid: Mapped[str] = mapped_column(String(128), nullable=False)
+    family_profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("family_profiles.id", ondelete="SET NULL")
+    )
+    device_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    readings_enc: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(String(24), nullable=False)
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -123,7 +156,7 @@ class Shipment(Base):
             name="ck_shipments_longitude_bounds",
         ),
         CheckConstraint(
-            "status IN ('OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED')",
+            "status IN ('OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'COLD_CHAIN_BREACH')",
             name="ck_shipments_status",
         ),
         Index("ix_shipments_owner_created", "owner_id", "created_at"),
@@ -479,6 +512,44 @@ class OnlineOrder(Base):
     )
 
 
+class OrderItem(Base):
+    __tablename__ = "order_items"
+    __table_args__ = (
+        Index("ix_order_items_order", "order_id"),
+        Index("ix_order_items_customer", "customer_uid"),
+        CheckConstraint("quantity > 0", name="ck_order_items_quantity"),
+        CheckConstraint(
+            "source_type IN ('manual','store_order','rx_ocr','discharge_summary','abdm_record')",
+            name="ck_order_items_source_type",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    order_id: Mapped[int] = mapped_column(
+        ForeignKey("online_orders.id", ondelete="CASCADE"), nullable=False
+    )
+    customer_uid: Mapped[str] = mapped_column(String(128), nullable=False)
+    medicine_id: Mapped[int | None] = mapped_column(
+        ForeignKey("medicines.id", ondelete="SET NULL")
+    )
+    medicine_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    strength: Mapped[str | None] = mapped_column(String(80))
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    normalized_salts: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    daily_dosage_units: Mapped[Decimal | None] = mapped_column(Numeric(10, 3))
+    initial_units_count: Mapped[int | None] = mapped_column(Integer)
+    estimated_depletion_date: Mapped[date | None] = mapped_column(Date)
+    taper_schedule_json: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    source_type: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="manual", server_default="manual"
+    )
+    family_profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("family_profiles.id", ondelete="SET NULL")
+    )
+
+
 class PrescriptionScan(Base):
     __tablename__ = "prescription_scans"
     __table_args__ = (
@@ -566,7 +637,32 @@ class MedicationDoseLog(Base):
         ForeignKey("medication_reminders.id", ondelete="CASCADE"), nullable=False
     )
     customer_uid: Mapped[str] = mapped_column(String(128), nullable=False)
+    family_profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("family_profiles.id", ondelete="SET NULL")
+    )
     taken_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class AdherenceLog(Base):
+    __tablename__ = "adherence_logs"
+    __table_args__ = (
+        Index("ix_adherence_logs_phone_logged", "phone_hash", "logged_at"),
+        CheckConstraint(
+            "status IN ('taken','skipped','delayed')",
+            name="ck_adherence_logs_status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    schedule_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    phone_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    family_profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("family_profiles.id", ondelete="SET NULL")
+    )
+    status: Mapped[str] = mapped_column(String(30), nullable=False)
+    logged_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
@@ -664,10 +760,21 @@ class FamilyProfile(Base):
     __table_args__ = (Index("ix_family_profiles_subject", "subject_uid"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     subject_uid: Mapped[str] = mapped_column(String(128), nullable=False)
+    guardian_user_id: Mapped[str | None] = mapped_column(String(128))
     name: Mapped[str] = mapped_column(String(100), nullable=False)
+    encrypted_name: Mapped[str | None] = mapped_column(Text)
+    relationship: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="self", server_default="self"
+    )
+    age_years: Mapped[int | None] = mapped_column(Integer)
+    biological_sex: Mapped[str | None] = mapped_column(String(24))
     allergies: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    encrypted_allergies: Mapped[str | None] = mapped_column(Text)
     conditions: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
     current_medicines: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    chronic_flags: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
@@ -698,6 +805,9 @@ class MedicineCabinetItem(Base):
     )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     subject_uid: Mapped[str] = mapped_column(String(128), nullable=False)
+    family_profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("family_profiles.id", ondelete="SET NULL")
+    )
     medicine_name: Mapped[str] = mapped_column(String(160), nullable=False)
     strength: Mapped[str | None] = mapped_column(String(80))
     expiry_date: Mapped[str] = mapped_column(String(10), nullable=False)
@@ -712,7 +822,191 @@ class MedicineCabinetItem(Base):
         String(30), nullable=False, default="CLEAR", server_default="CLEAR"
     )
     safety_alert_note: Mapped[str | None] = mapped_column(Text)
+    normalized_salts: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    daily_dosage_units: Mapped[Decimal | None] = mapped_column(Numeric(10, 3))
+    initial_units_count: Mapped[int | None] = mapped_column(Integer)
+    estimated_depletion_date: Mapped[date | None] = mapped_column(Date)
+    taper_schedule_json: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    source_type: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="manual", server_default="manual"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class AdherenceCheckinEvent(Base):
+    __tablename__ = "adherence_checkin_events"
+    __table_args__ = (
+        Index("ix_adherence_checkin_user_scheduled", "user_id", "scheduled_at"),
+        CheckConstraint(
+            "status IN ('taken','skipped','delayed')",
+            name="ck_adherence_checkin_status",
+        ),
+        CheckConstraint(
+            "skip_reason IS NULL OR skip_reason IN "
+            "('side_effect','too_expensive','out_of_stock','felt_better','forgot','other')",
+            name="ck_adherence_checkin_skip_reason",
+        ),
+        CheckConstraint(
+            "triggered_action IN "
+            "('jan_aushadhi_alternative','pvpi_draft_signal','pharmacist_escalation','refill_prompt','none')",
+            name="ck_adherence_checkin_triggered_action",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    family_profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("family_profiles.id", ondelete="SET NULL")
+    )
+    cabinet_item_id: Mapped[int | None] = mapped_column(
+        ForeignKey("medicine_cabinet_items.id", ondelete="SET NULL")
+    )
+    scheduled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    skip_reason: Mapped[str | None] = mapped_column(String(32))
+    encrypted_notes: Mapped[str | None] = mapped_column(Text)
+    triggered_action: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="none", server_default="none"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class CarePathway(Base):
+    __tablename__ = "care_pathways"
+    __table_args__ = (
+        Index("ix_care_pathways_user_start", "user_id", "start_date"),
+        CheckConstraint(
+            "pathway_type IN ('post_cardiac_stent','post_surgery','dengue_recovery','gestational_diabetes','chronic_hypertension')",
+            name="ck_care_pathways_type",
+        ),
+        CheckConstraint("end_date >= start_date", name="ck_care_pathways_dates"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    family_profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("family_profiles.id", ondelete="SET NULL")
+    )
+    pathway_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    follow_up_date: Mapped[date | None] = mapped_column(Date)
+    expected_daily_vitals: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    expected_symptoms: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    red_flag_thresholds: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class PathwayDailyLog(Base):
+    __tablename__ = "pathway_daily_logs"
+    __table_args__ = (
+        Index("ix_pathway_daily_logs_user_date", "user_id", "log_date"),
+        UniqueConstraint("pathway_id", "log_date", name="uq_pathway_daily_log_date"),
+        CheckConstraint(
+            "anomaly_score IS NULL OR anomaly_score BETWEEN 0 AND 100",
+            name="ck_pathway_daily_anomaly_score",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    pathway_id: Mapped[int] = mapped_column(
+        ForeignKey("care_pathways.id", ondelete="CASCADE"), nullable=False
+    )
+    log_date: Mapped[date] = mapped_column(Date, nullable=False)
+    vitals: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    symptoms: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    anomaly_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    escalated: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ClinicalKnowledgeChunk(Base):
+    __tablename__ = "clinical_knowledge_chunks"
+    __table_args__ = (
+        Index("ix_clinical_knowledge_salt_section", "salt_name", "section_type"),
+        CheckConstraint(
+            "section_type IN ('indication','contraindication','renal_hepatic_dosing','side_effects','food_drug_interaction','lab_monitoring_rule','pregnancy_lactation')",
+            name="ck_clinical_knowledge_section_type",
+        ),
+        CheckConstraint(
+            "source_name IN ('CDSCO','Indian_Pharmacopoeia','Manufacturer_PI')",
+            name="ck_clinical_knowledge_source_name",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    salt_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    brand_examples: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    section_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    content_text: Mapped[str] = mapped_column(Text, nullable=False)
+    source_name: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_url: Mapped[str] = mapped_column(Text, nullable=False)
+    source_verification_date: Mapped[date] = mapped_column(Date, nullable=False)
+    verified_by_role: Mapped[str] = mapped_column(String(160), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class RegulatedFeedStaging(Base):
+    __tablename__ = "regulated_feed_staging"
+    __table_args__ = (
+        Index(
+            "ix_regulated_feed_staging_review",
+            "feed_type",
+            "operator_status",
+            "created_at",
+        ),
+        CheckConstraint(
+            "feed_type IN ('cdsco_recall','jan_aushadhi_mrp')",
+            name="ck_regulated_feed_staging_type",
+        ),
+        CheckConstraint(
+            "validation_status IN ('valid','invalid')",
+            name="ck_regulated_feed_staging_validation",
+        ),
+        CheckConstraint(
+            "operator_status IN ('pending_review','approved','rejected')",
+            name="ck_regulated_feed_staging_operator",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    feed_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    source_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    payload_json: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    validation_status: Mapped[str] = mapped_column(String(24), nullable=False)
+    operator_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="pending_review", server_default="pending_review"
+    )
+    reviewed_by: Mapped[str | None] = mapped_column(String(128))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class MedicineCabinetPhoto(Base):

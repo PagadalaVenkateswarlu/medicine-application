@@ -261,6 +261,29 @@ def get_demand_forecast(
                 units_sold[medicine_id] = units_sold.get(medicine_id, 0) + quantity
 
     forecasts = build_demand_forecast(medicines, units_sold, history_days)
+    refill_rows = db.execute(
+        text(
+            """
+            SELECT oi.medicine_id,
+                   COUNT(*) AS refill_profiles
+            FROM order_items oi
+            JOIN online_orders oo ON oo.id = oi.order_id
+            WHERE oo.owner_id = :owner_id
+              AND oi.estimated_depletion_date IS NOT NULL
+              AND oi.estimated_depletion_date <= CURRENT_DATE + INTERVAL '14 days'
+            GROUP BY oi.medicine_id
+            """
+        ),
+        {"owner_id": user.uid},
+    ).mappings().all()
+    depletion_demand = [
+        {
+            "medicine_id": int(row["medicine_id"]),
+            "anonymized_refill_profiles": int(row["refill_profiles"]),
+        }
+        for row in refill_rows
+        if row["medicine_id"] is not None
+    ]
     uses_synthetic_baseline = history_days < _FORECAST_DAYS and any(
         int(medicine["id"]) not in units_sold or units_sold[int(medicine["id"])] <= 0
         for medicine in medicines
@@ -269,6 +292,7 @@ def get_demand_forecast(
         "history_days": history_days,
         "synthetic_baseline": uses_synthetic_baseline,
         "forecasts": forecasts,
+        "anonymized_refill_demand": depletion_demand,
         "disclaimer": (
             "Forecasts use a clearly synthetic one-unit-per-day baseline for SKUs without recorded demand "
             "when the store has less than seven days of history. They are operational estimates, not purchase orders."

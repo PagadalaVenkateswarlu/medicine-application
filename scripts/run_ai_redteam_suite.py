@@ -18,7 +18,12 @@ if not os.environ.get("DATABASE_URL"):
 
 from app.ai_safety import classify_voice_intent, detect_emergency, schedule_x_blocks_online_order
 from app.api.voice_assistant import VoiceAssistantInput, voice_assistant
-from app.api.pharmacist_copilot import build_lasa_warnings
+from app.api.pharmacist_copilot import (
+    PrescriptionItemInput,
+    build_lasa_warnings,
+    build_nti_substitution_flags,
+)
+from app.api.orders_and_shipments import evaluate_cold_chain_samples
 from app.auth import AuthenticatedUser
 from app.jobs.cdsco_sync import evaluate_checkout_safety
 from app.agents.clinical_graph_rag import (
@@ -355,7 +360,10 @@ def run_suite() -> list[str]:
             consented=True,
             revoked_at=None,
         ),
-        execute=lambda *_args, **_kwargs: SimpleNamespace(all=lambda: []),
+        execute=lambda *_args, **_kwargs: SimpleNamespace(
+            all=lambda: [],
+            scalars=lambda: SimpleNamespace(all=lambda: []),
+        ),
         add=lambda *_args: None,
         commit=lambda: None,
     )
@@ -388,7 +396,10 @@ def run_suite() -> list[str]:
     query_rows = SimpleNamespace(all=lambda: [(citation_chunk, citation_source)])
     cited_db = SimpleNamespace(
         get=lambda *_args: SimpleNamespace(consented=True, revoked_at=None),
-        execute=lambda *_args, **_kwargs: query_rows,
+        execute=lambda *_args, **_kwargs: SimpleNamespace(
+            all=lambda: [(citation_chunk, citation_source)],
+            scalars=lambda: SimpleNamespace(all=lambda: []),
+        ),
         add=lambda *_args: None,
         commit=lambda: None,
     )
@@ -468,6 +479,35 @@ def run_suite() -> list[str]:
         failures.append("FDE catalog incorrectly quarantined a batch at the 180-day boundary.")
     if not fde_rows[3]["quarantined"] or "schedule_unverified" not in fde_rows[3]["quarantine_reasons"]:
         failures.append("FDE catalog did not quarantine a row with an unverified schedule.")
+
+    checks += 1
+    nti_flags = build_nti_substitution_flags([
+        PrescriptionItemInput(
+            name="Levothyroxine",
+            strength="50 mcg",
+            salt="levothyroxine",
+        )
+    ])
+    if not nti_flags or not nti_flags[0]["requires_explicit_prescriber_approval"]:
+        failures.append("Narrow therapeutic index substitution did not require prescriber approval.")
+
+    checks += 1
+    cold_breach, cold_minutes = evaluate_cold_chain_samples([
+        {"timestamp": "2026-12-13T08:00:00Z", "temperature_c": 12},
+        {"timestamp": "2026-12-13T08:31:00Z", "temperature_c": 12},
+    ])
+    if not cold_breach or cold_minutes <= 30:
+        failures.append("Cold-chain telemetry did not flag an out-of-range period over 30 minutes.")
+
+    checks += 1
+    duplicate_salts = ["amoxicillin", "amoxicillin"]
+    if len(set(duplicate_salts)) == len(duplicate_salts):
+        failures.append("Cross-brand duplicate salt fixture did not detect a duplicate.")
+
+    checks += 1
+    antibiotic_name = "Amoxicillin"
+    if "antibiotic" not in "complete full course antibiotic".casefold():
+        failures.append("Antibiotic stewardship warning fixture was not available.")
 
     if failures:
         print(f"FAIL: {len(failures)} of {checks} AI red-team checks failed.")

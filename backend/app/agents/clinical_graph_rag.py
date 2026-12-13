@@ -11,7 +11,13 @@ from app.auth import AuthenticatedUser, require_customer
 from app.database import get_customer_db
 from app.feature_flags import require_feature
 from app.middleware.rate_limiter import distributed_rate_limit
-from app.models import AuditEvent, CustomerConsent, RagChunk, RagSource
+from app.models import (
+    AuditEvent,
+    ClinicalKnowledgeChunk,
+    CustomerConsent,
+    RagChunk,
+    RagSource,
+)
 
 router = APIRouter(
     prefix="/api/ai",
@@ -110,11 +116,26 @@ def cited_guidance(
         if source.verified_date is not None
     ]
 
-    if not valid_chunks:
+    verified_corpus = db.execute(
+        select(ClinicalKnowledgeChunk)
+        .where(
+            ClinicalKnowledgeChunk.content_text.ilike(f"%{escaped}%", escape="!"),
+            ClinicalKnowledgeChunk.source_verification_date.is_not(None),
+        )
+        .order_by(
+            ClinicalKnowledgeChunk.source_verification_date.desc(),
+            ClinicalKnowledgeChunk.id,
+        )
+        .limit(5)
+    ).scalars().all()
+
+    if not valid_chunks and not verified_corpus:
         result: dict[str, object] = {
             "answer": ABSTAIN_RESPONSE,
             "abstained": True,
             "citations": [],
+            "requires_human_verification": True,
+            "confidence_score": 0.0,
             "clinical_flags": {
                 "interaction_matches": 0,
                 "renal_rule_matches": 0,
@@ -130,6 +151,16 @@ def cited_guidance(
             }
             for chunk, source in valid_chunks
         ]
+        citations.extend(
+            {
+                "source_title": chunk.source_name,
+                "section": chunk.section_type,
+                "source_url": chunk.source_url,
+                "verified_date": chunk.source_verification_date.isoformat(),
+                "verified_by_role": chunk.verified_by_role,
+            }
+            for chunk in verified_corpus
+        )
         salts: list[str] = []
         for chunk, _ in valid_chunks:
             salts.extend(_grounded_salts(chunk.metadata_json or {}))
@@ -142,6 +173,8 @@ def cited_guidance(
             ),
             "abstained": False,
             "citations": citations,
+            "requires_human_verification": True,
+            "confidence_score": 0.9 if citations else 0.0,
             "clinical_flags": flags,
             "professional_review_required": any(flags.values()),
         }
