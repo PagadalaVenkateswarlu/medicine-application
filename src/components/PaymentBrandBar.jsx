@@ -1,32 +1,28 @@
 import { useId, useState } from 'react'
-import { Building2, Store } from 'lucide-react'
+import { Building2, CreditCard, QrCode, Store, WalletCards } from 'lucide-react'
 
 const paymentMethods = [
-  { id: 'upi', label: 'UPI', mark: 'UPI' },
-  { id: 'gpay', label: 'Google Pay', mark: 'G' },
-  { id: 'phonepe', label: 'PhonePe', mark: 'पे' },
-  { id: 'paytm', label: 'Paytm', mark: 'paytm' },
-  { id: 'bhim', label: 'BHIM QR', mark: 'BHIM' },
-  { id: 'visa', label: 'Visa', mark: 'VISA' },
-  { id: 'mastercard', label: 'Mastercard', mark: 'MC' },
-  { id: 'rupay', label: 'RuPay', mark: 'RuPay' },
-  { id: 'netbanking', label: 'NetBanking', mark: 'Bank' },
-  { id: 'pharmacy', label: 'Pay at pharmacy', mark: 'Store' },
+  { id: 'upi', label: 'UPI', Icon: WalletCards },
+  { id: 'gpay', label: 'Google Pay', logo: 'google-pay.svg' },
+  { id: 'phonepe', label: 'PhonePe', logo: 'phonepe.svg' },
+  { id: 'paytm', label: 'Paytm', logo: 'paytm.svg' },
+  { id: 'bhim', label: 'BHIM QR', Icon: QrCode },
+  { id: 'visa', label: 'Visa', logo: 'visa.svg' },
+  { id: 'mastercard', label: 'Mastercard', logo: 'mastercard.svg' },
+  { id: 'rupay', label: 'RuPay', Icon: CreditCard },
+  { id: 'netbanking', label: 'NetBanking', Icon: Building2 },
+  { id: 'pharmacy', label: 'Pay at pharmacy', Icon: Store },
 ]
 
 function BrandMark({ method }) {
-  if (method.id === 'netbanking') return <Building2 aria-hidden="true" size={20} />
-  if (method.id === 'pharmacy') return <Store aria-hidden="true" size={20} />
-  if (method.id === 'mastercard') {
-    return <svg className="payment-brand-mark payment-brand-mark-mastercard" viewBox="0 0 64 40" aria-hidden="true">
-      <circle cx="27" cy="20" r="13" fill="#EB001B" />
-      <circle cx="37" cy="20" r="13" fill="#F79E1B" fillOpacity=".9" />
-    </svg>
-  }
-  return <svg className={`payment-brand-mark payment-brand-mark-${method.id}`} viewBox="0 0 64 40" aria-hidden="true">
-    <rect x="1" y="1" width="62" height="38" rx="8" fill="currentColor" fillOpacity=".1" />
-    <text x="32" y="25" fill="currentColor" textAnchor="middle">{method.mark}</text>
-  </svg>
+  const Icon = method.Icon
+  return (
+    <span className={`payment-brand-icon payment-brand-icon-${method.id}`} aria-hidden="true">
+      {method.logo
+        ? <img src={`/images/brand-icons/${method.logo}`} alt="" />
+        : <Icon size={22} strokeWidth={1.8} />}
+    </span>
+  )
 }
 
 export default function PaymentBrandBar({ mode = 'checkout' }) {

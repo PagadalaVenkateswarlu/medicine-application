@@ -98,6 +98,61 @@ function getCareHubTabFromUrlValue(requestedTab) {
   return 'ai'
 }
 
+function CareHubTabNavigation({ tabs, activeTab, onSelect }) {
+  const tabListRef = useRef(null)
+  const [scrollbar, setScrollbar] = useState(null)
+  const updateScrollbar = useCallback(() => {
+    const tabList = tabListRef.current
+    if (!tabList) return
+    const maxScroll = tabList.scrollWidth - tabList.clientWidth
+    if (maxScroll <= 1) {
+      setScrollbar(null)
+      return
+    }
+
+    const thumbWidth = Math.max(12, (tabList.clientWidth / tabList.scrollWidth) * 100)
+    const thumbLeft = (tabList.scrollLeft / maxScroll) * (100 - thumbWidth)
+    setScrollbar((current) => current && Math.abs(current.left - thumbLeft) < 0.1 && Math.abs(current.width - thumbWidth) < 0.1
+      ? current
+      : { left: thumbLeft, width: thumbWidth })
+  }, [])
+
+  useEffect(() => {
+    const tabList = tabListRef.current
+    if (!tabList) return undefined
+
+    const observer = new ResizeObserver(updateScrollbar)
+    observer.observe(tabList)
+    tabList.addEventListener('scroll', updateScrollbar, { passive: true })
+    updateScrollbar()
+
+    return () => {
+      observer.disconnect()
+      tabList.removeEventListener('scroll', updateScrollbar)
+    }
+  }, [updateScrollbar])
+
+  return (
+    <>
+      <nav ref={tabListRef} className="storefront-care-tablist" role="tablist" aria-label="Care and records sections">
+        {tabs.map((tab) => <button
+          key={tab.id}
+          id={`care-tab-${tab.id}`}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === tab.id}
+          aria-controls={`care-panel-${tab.id}`}
+          className={activeTab === tab.id ? 'is-active' : ''}
+          onClick={() => onSelect(tab.id)}
+        >{tab.label}</button>)}
+      </nav>
+      {scrollbar && <div className="storefront-care-tab-scrollbar" aria-hidden="true">
+        <span style={{ left: `${scrollbar.left}%`, width: `${scrollbar.width}%` }} />
+      </div>}
+    </>
+  )
+}
+
 function getStorefrontRouteFromLocation() {
   const searchParams = new URLSearchParams(window.location.search)
   const page = searchParams.get('page')
@@ -3223,18 +3278,11 @@ export function CustomerStorefront() {
     {activeStorefrontPage === 'care' && <>
       {caregiverNotice && <p className="storefront-alert" role="status">{caregiverNotice}</p>}
       {(account || healthDemoMode) ? <div className="storefront-care-drawers">
-        <nav className="storefront-care-tablist" role="tablist" aria-label="Care and records sections">
-          {careHubTabs.map((tab) => <button
-            key={tab.id}
-            id={`care-tab-${tab.id}`}
-            type="button"
-            role="tab"
-            aria-selected={activeCareHubTab === tab.id}
-            aria-controls={`care-panel-${tab.id}`}
-            className={activeCareHubTab === tab.id ? 'is-active' : ''}
-            onClick={() => selectCareHubTab(tab.id)}
-          >{tab.label}</button>)}
-        </nav>
+        <CareHubTabNavigation
+          tabs={careHubTabs}
+          activeTab={activeCareHubTab}
+          onSelect={selectCareHubTab}
+        />
         <section className="storefront-care-tab-panel" id="care-panel-family-care" role="tabpanel" aria-labelledby="care-tab-family-care" hidden={activeCareHubTab !== 'family-care'}>
           <div className="storefront-care-panel-hero">
             <HealthcareIllustration kind="caregiver" />
