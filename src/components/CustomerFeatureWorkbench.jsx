@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { apiRequest, publicApiRequest } from '../lib/api'
 import './AdvancedAiCards.css'
 
@@ -6,7 +6,7 @@ const CONSENT_NOTICE = 'customer-feature-workbench-v1'
 const tabs = [
   ['care', 'Care coordination'],
   ['guidance', 'Cited guidance'],
-  ['mcp', 'MCP tools'],
+  ['mcp', 'Connected Clinic Tools'],
   ['generics', 'Generic alternatives'],
   ['teleconsult', 'Teleconsult'],
   ['abdm', 'ABDM vault'],
@@ -26,7 +26,10 @@ function SyntheticResult({ value }) {
 }
 
 export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = false, medicines = [], stores = [] }) {
-  const [activeTab, setActiveTab] = useState('generics')
+  const [activeTab, setActiveTab] = useState(() => {
+    const requestedTab = new URLSearchParams(window.location.search).get('tab')
+    return tabs.some(([id]) => id === requestedTab) ? requestedTab : 'generics'
+  })
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -56,6 +59,15 @@ export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = f
     cold_chain_required: false,
   })
   const [eraseConfirmation, setEraseConfirmation] = useState('')
+
+  useEffect(() => {
+    function syncTabFromUrl() {
+      const requestedTab = new URLSearchParams(window.location.search).get('tab')
+      if (tabs.some(([id]) => id === requestedTab)) setActiveTab(requestedTab)
+    }
+    window.addEventListener('popstate', syncTabFromUrl)
+    return () => window.removeEventListener('popstate', syncTabFromUrl)
+  }, [])
   const [eraseAcknowledged, setEraseAcknowledged] = useState(false)
   const [aiConsent, setAiConsent] = useState(false)
   const [agentMessage, setAgentMessage] = useState('')
@@ -154,7 +166,7 @@ export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = f
 
   async function loadMcpManifest() {
     await withRequest(async () => {
-      if (!isAuthenticated && !demoMode) throw new Error('Sign in with a customer account to inspect the MCP tools manifest.')
+      if (!isAuthenticated && !demoMode) throw new Error('Sign in with a customer account to inspect connected clinic tools.')
       const manifest = demoMode
         ? {
           synthetic: true,
@@ -460,6 +472,9 @@ export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = f
   function selectTab(id) {
     setActiveTab(id)
     resetResult()
+    const url = new URL(window.location.href)
+    url.searchParams.set('tab', id)
+    window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`)
   }
 
   const catalogSelection = medicines.find((item) => String(item.id) === medicineId)
@@ -476,7 +491,7 @@ export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = f
           <span className="advanced-ai-eyebrow">CUSTOMER SERVICES · AUTHENTICATED APIS</span>
           <h2 id="customer-workbench-title">More health & marketplace tools</h2>
         </div>
-        {demoMode && <span className="advanced-ai-badge is-synthetic">Local synthetic previews</span>}
+        {demoMode && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
       </div>
       <p className="advanced-ai-disclaimer">Demo actions never contact providers or write customer records. Live actions require customer authentication, applicable consent, and enabled server features.</p>
       <nav className="specialized-workbench-tabs" aria-label="Customer feature tools">
@@ -528,10 +543,10 @@ export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = f
       </form>}
 
       {activeTab === 'mcp' && <div className="specialized-workbench-panel">
-        <h3 className="specialized-workbench-heading">MCP-compatible tools</h3>
+        <h3 className="specialized-workbench-heading">Connected Clinic Tools</h3>
         <p className="advanced-ai-disclaimer">Patient tools require saved ai_chat consent and verified identity. Stock results require the configured verified-store allowlist and an exact salt/strength match within 25 km.</p>
         <button className="advanced-ai-secondary-button" type="button" onClick={() => void loadMcpManifest()} disabled={busy || (!isAuthenticated && !demoMode)}>Load tools manifest</button>
-        {mcpManifest?.tools && <ul className="specialized-feature-list" aria-label="Available MCP tools">
+        {mcpManifest?.tools && <ul className="specialized-feature-list" aria-label="Available connected clinic tools">
           {mcpManifest.tools.map((tool) => <li key={tool.name}><strong>{tool.name}</strong>{tool.name === 'mcp_audit_store_readiness' && <small>Verified store owner only</small>}</li>)}
         </ul>}
         <form className="specialized-feature-form" onSubmit={(event) => void checkMcpStock(event)}>

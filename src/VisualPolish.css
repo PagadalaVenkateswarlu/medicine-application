@@ -4550,6 +4550,18 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
   line-height: 1.55;
 }
 
+#root .storefront-page.storefront-customer-marketplace:not(.storefront-theme-dark) .storefront-page-heading-care .storefront-eyebrow {
+  color: #0f766e;
+}
+
+#root .storefront-page.storefront-customer-marketplace:not(.storefront-theme-dark) .storefront-page-heading-care h1 {
+  color: #0f172a;
+}
+
+#root .storefront-page.storefront-customer-marketplace:not(.storefront-theme-dark) .storefront-page-heading-care > p:last-of-type {
+  color: #334155;
+}
+
 #root .storefront-page.storefront-customer-marketplace .storefront-primary-nav {
   min-height: 56px;
   gap: 8px;

@@ -111,7 +111,7 @@ export default function InsurancePrecheckCard({ isAuthenticated, demoMode = fals
           <span className="advanced-ai-eyebrow">CLAIM PRE-CHECK · NOT A CLAIM</span>
           <h2 id="insurance-precheck-title">Insurance & PM-JAY estimate</h2>
         </div>
-        {demoMode && <span className="advanced-ai-badge is-synthetic">Synthetic demo</span>}
+        {demoMode && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
       </div>
       <p className="advanced-ai-disclaimer">Estimates use deterministic sample rules only. No insurer is contacted, no claim is submitted, and this is not a coverage guarantee.</p>
       <form className="specialized-feature-form" onSubmit={(event) => void submit(event)}>

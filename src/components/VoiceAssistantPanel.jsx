@@ -114,7 +114,7 @@ export default function VoiceAssistantPanel({ isAuthenticated, demoMode = false 
           <span className="advanced-ai-eyebrow">VOICE REORDER & SAFETY</span>
           <h2 id="voice-assistant-title">Speak with the pharmacy assistant</h2>
         </div>
-        <span className="advanced-ai-badge">{demoMode ? 'Synthetic demo' : 'Safety-first'}</span>
+        <span className={`advanced-ai-badge${demoMode ? ' is-preview' : ''}`}>{demoMode ? 'Preview Mode' : 'Safety-first'}</span>
       </div>
       <form className="voice-assistant-form" onSubmit={submit}>
         <label>

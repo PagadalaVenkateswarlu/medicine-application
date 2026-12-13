@@ -35,7 +35,7 @@ function normalizeTextScale(value) {
 function readInitialTextScale() {
   try {
     const saved = localStorage.getItem(TEXT_SCALE_KEY)
-    if (saved !== null) return normalizeTextScale(saved)
+    if (saved !== null && Number.isFinite(Number(saved))) return normalizeTextScale(saved)
     const legacy = JSON.parse(localStorage.getItem(LEGACY_PREFERENCES_KEY) || 'null')
     return normalizeTextScale(legacy?.textScale)
   } catch {

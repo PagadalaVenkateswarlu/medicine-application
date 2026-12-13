@@ -1,22 +1,22 @@
 :root {
-  --font-ui: 'Segoe UI', 'Noto Sans', Arial, sans-serif;
-  --font-display: 'Segoe UI', 'Noto Sans', Arial, sans-serif;
+  --font-ui: 'Atkinson Hyperlegible', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans', 'Segoe UI', Arial, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans', 'Segoe UI', Arial, sans-serif;
   font-family: var(--font-ui);
-  color: #273432;
-  background: #f7f8f6;
+  color: #0f172a;
+  background: #f8fafc;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  --ink: #263431;
-  --muted: #8b9791;
-  --line: #e9ece8;
+  --ink: #0f172a;
+  --muted: #475569;
+  --line: #e2e8f0;
   --paper: #fff;
-  --page: #f7f8f6;
-  --green: #2f7864;
-  --green-dark: #235d4c;
-  --green-soft: #edf5f0;
-  --serif: 'Segoe UI', 'Noto Sans', Arial, sans-serif;
+  --page: #f8fafc;
+  --green: #0f766e;
+  --green-dark: #115e59;
+  --green-soft: #f0fdfa;
+  --serif: 'Plus Jakarta Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans', 'Segoe UI', Arial, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -24,7 +24,7 @@ button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 body {
   font-family: var(--font-ui);
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.5;
   letter-spacing: -0.01em;
 }

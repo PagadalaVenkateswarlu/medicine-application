@@ -10,6 +10,38 @@
 }
 
 @font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/PlusJakartaSans-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/PlusJakartaSans-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/PlusJakartaSans-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/PlusJakartaSans-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "Atkinson Hyperlegible";
   src: url("/fonts/AtkinsonHyperlegible-Bold.ttf") format("truetype");
   font-weight: 700;
@@ -119,10 +151,11 @@ body {
   min-height: 100vh;
   margin: 0;
   font-family: var(--font-ui);
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.5;
   letter-spacing: -0.01em;
-  color: #273432;
+  color: var(--color-ink);
+  background: var(--color-page);
 }
 
 button,
@@ -147,13 +180,23 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
+:where(button, [role="button"], .storefront-button) {
+  min-height: 44px;
+}
+
+@media (max-width: 760px) {
+  :where(button, [role="button"], .storefront-button) {
+    min-height: 48px;
+  }
+}
+
 #root {
   min-height: 100vh;
 }
 
 ::selection {
-  background: #dcebdd;
-  color: #2e5941;
+  background: #ccfbf1;
+  color: #134e4a;
 }
 
 html[data-theme="high-contrast"] {
@@ -162,6 +205,14 @@ html[data-theme="high-contrast"] {
   --line: #4d4d4d;
   --paper: #fff;
   --page: #fff;
+  --color-ink: #000;
+  --color-muted: #262626;
+  --color-line: #4d4d4d;
+  --color-paper: #fff;
+  --color-page: #fff;
+  --color-primary: #005a52;
+  --color-primary-dark: #00453f;
+  --color-primary-soft: #e6fffb;
   background: #fff;
   color: #000;
   filter: contrast(1.12);

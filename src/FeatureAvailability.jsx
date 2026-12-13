@@ -215,7 +215,7 @@ const featureCatalog = [
     audiences: ['customer', 'store'],
     title: 'Support coordinator',
     readiness: 'Limited read-only',
-    details: 'A deterministic router can retrieve reviewed app-help text and the signed-in customer’s latest request status. It cannot make purchases, change requests, or provide medical advice. MCP tools beyond the limited read-only set are unavailable.',
+    details: 'A deterministic router can retrieve reviewed app-help text and the signed-in customer’s latest request status. It cannot make purchases, change requests, or provide medical advice. Connected clinic tools beyond the limited read-only set are unavailable.',
     customerTarget: 'agent-platform',
   },
   {

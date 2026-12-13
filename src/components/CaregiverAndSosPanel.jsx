@@ -56,6 +56,11 @@ export default function CaregiverAndSosPanel({
   demoMode = DEMO_MODE,
   userId,
   onTriggerRefill,
+  showSosCard = true,
+  showCareManagement = true,
+  showScanner = true,
+  showClinicQr = true,
+  showPushNotifications = true,
 }) {
   const [isOffline, setIsOffline] = useState(typeof navigator !== 'undefined' ? !navigator.onLine : false)
   const [dashboardResult, setDashboardResult] = useState(null)
@@ -152,7 +157,7 @@ export default function CaregiverAndSosPanel({
     window.addEventListener('online', handleOnline)
     window.addEventListener('offline', handleOffline)
 
-    if (activeProfile && !demoMode) {
+    if (showSosCard && activeProfile && !demoMode) {
       try {
         localStorage.setItem(SOS_STORAGE_KEY, JSON.stringify(getEmergencyCardData(activeProfile)))
       } catch {
@@ -164,10 +169,10 @@ export default function CaregiverAndSosPanel({
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
     }
-  }, [activeProfile, demoMode])
+  }, [activeProfile, demoMode, showSosCard])
 
   useEffect(() => {
-    if (demoMode || !isAuthenticated || !userId || isOffline) return undefined
+    if (!showCareManagement || demoMode || !isAuthenticated || !userId || isOffline) return undefined
 
     const controller = new AbortController()
     apiRequest('/api/caregiver/dashboard', { signal: controller.signal })
@@ -186,17 +191,17 @@ export default function CaregiverAndSosPanel({
       })
 
     return () => controller.abort()
-  }, [demoMode, isAuthenticated, isOffline, userId])
+  }, [demoMode, isAuthenticated, isOffline, showCareManagement, userId])
 
   return (
     <div className="caregiver-sos-panel">
-      {isOffline && (
+      {showSosCard && isOffline && (
         <div className="caregiver-sos-offline" role="status">
           Offline Mode Active — Showing locally cached Emergency SOS Card and schedule.
         </div>
       )}
 
-      {sosData && (
+      {showSosCard && sosData && (
         <section className="caregiver-sos-card" aria-labelledby="caregiver-sos-title">
           <div className="caregiver-sos-card-heading">
             <div>
@@ -217,6 +222,10 @@ export default function CaregiverAndSosPanel({
               <strong>ABHA Health ID</strong>
               <p>{sosData.abhaAddress}</p>
             </div>
+            {sosData.emergencyContact && <div>
+              <strong>Emergency Contact</strong>
+              <p><a href={`tel:${sosData.emergencyContact.replace(/[^\d+]/g, '')}`}>{sosData.emergencyContact}</a></p>
+            </div>}
             <div className="caregiver-sos-medicines">
               <strong>Active Critical Medications</strong>
               {sosData.criticalMeds.length > 0 ? (
@@ -235,13 +244,13 @@ export default function CaregiverAndSosPanel({
 
       {(isAuthenticated || demoMode) && (
         <>
-          <VisionPillScanner isAuthenticated={isAuthenticated} offline={isOffline} />
-          <ClinicQrPad isAuthenticated={isAuthenticated} offline={isOffline} />
-          <PushNotificationsOptIn isAuthenticated={isAuthenticated} />
+          {showScanner && <VisionPillScanner isAuthenticated={isAuthenticated} offline={isOffline} />}
+          {showClinicQr && <ClinicQrPad isAuthenticated={isAuthenticated} offline={isOffline} />}
+          {showPushNotifications && <PushNotificationsOptIn isAuthenticated={isAuthenticated} />}
         </>
       )}
 
-      <section className="caregiver-family-panel" aria-labelledby="caregiver-family-title">
+      {showCareManagement && <section className="caregiver-family-panel" aria-labelledby="caregiver-family-title">
         <h2 id="caregiver-family-title">Family Caregiver Co-Management</h2>
         <div className="caregiver-link-actions">
           <form onSubmit={(event) => void submitCaregiverInvite(event)}>
@@ -273,7 +282,7 @@ export default function CaregiverAndSosPanel({
         {weeklyDigest && (
           <aside className="caregiver-weekly-digest" aria-labelledby="caregiver-weekly-digest-title">
             <div>
-              {demoMode && <span className="advanced-ai-badge is-synthetic">Synthetic example</span>}
+              {demoMode && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
               <span className="caregiver-digest-priority">{weeklyDigest.priority} PRIORITY · WEEKLY DIGEST</span>
               <h3 id="caregiver-weekly-digest-title">A gentle check-in may help</h3>
               {weeklyDigest.reason === 'THREE_CONSECUTIVE_EVENING_REMINDER_GAPS'
@@ -322,7 +331,7 @@ export default function CaregiverAndSosPanel({
             ))}
           </div>
         )}
-      </section>
+      </section>}
     </div>
   )
 }

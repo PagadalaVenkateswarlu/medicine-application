@@ -80,7 +80,9 @@ export default function PushNotificationsOptIn({ isAuthenticated = false }) {
             openClinicalDeepLink({
               tab: typeof data.tab === 'string' ? data.tab : '',
               profile: typeof data.profile === 'string' ? data.profile : '',
-              route: data.route === '/shop' ? '/shop' : '/health-hub',
+              route: ['/shop', '/cabinet', '/health-hub', '/account'].includes(data.route)
+                ? data.route
+                : '/health-hub',
             })
           }
         },

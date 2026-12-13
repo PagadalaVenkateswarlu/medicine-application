@@ -45,7 +45,7 @@ export default function PharmacovigilanceSignals({ demoMode = false }) {
           <span className="advanced-ai-eyebrow">PLATFORM ADMIN · HUMAN REVIEW REQUIRED</span>
           <h2 id="pv-signals-title">PvPI pharmacovigilance draft signals</h2>
         </div>
-        {demoMode && <span className="advanced-ai-badge is-synthetic">Synthetic sample</span>}
+        {demoMode && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
       </div>
       <p className="advanced-ai-disclaimer">PII-free cluster summaries only. Live access requires platform-admin authorization and an MFA claim; signals are not proof of causality or a regulatory report.</p>
       <button className="advanced-ai-secondary-button" type="button" onClick={() => void loadSignals()} disabled={loading}>

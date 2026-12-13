@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#a64e77" />
+    <meta name="theme-color" content="#0f766e" />
     <meta name="description" content="MedVaidya pharmacy workspace and customer directory." />
     <link rel="icon" type="image/svg+xml" href="/medv.svg" />
     <title>MedVaidya | Pharmacy workspace</title>
@@ -11,11 +11,24 @@
       (function () {
         try {
           var contrast = localStorage.getItem("med_ui_contrast_v1");
+          var legacy = JSON.parse(localStorage.getItem("medv-accessibility-preferences") || "null");
+          if (contrast !== "high-contrast" && legacy && legacy.highContrast) {
+            contrast = "high-contrast";
+          }
           if (contrast === "high-contrast") {
             document.documentElement.setAttribute("data-theme", "high-contrast");
+            document.documentElement.dataset.accessibilityContrast = "high";
+          } else {
+            document.documentElement.dataset.accessibilityContrast = "normal";
           }
-          var scale = Number(localStorage.getItem("med_ui_text_scale_v1"));
-          if (scale >= 80 && scale <= 200) {
+          var savedScale = localStorage.getItem("med_ui_text_scale_v1");
+          var scale = savedScale === null ? Number.NaN : Number(savedScale);
+          if (!Number.isFinite(scale) && legacy) {
+            scale = Number(legacy.textScale);
+          }
+          if (Number.isFinite(scale)) {
+            scale = Math.min(200, Math.max(80, Math.round(scale / 10) * 10));
+            document.documentElement.dataset.textScale = String(scale);
             document.documentElement.style.fontSize = scale + "%";
           }
         } catch (error) {}

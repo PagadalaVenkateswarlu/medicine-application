@@ -28,7 +28,7 @@ async function encodeImage(file) {
   return btoa(binary)
 }
 
-export default function VisionPillScanner({ isAuthenticated = false, offline = false }) {
+export default function VisionPillScanner({ id, isAuthenticated = false, offline = false }) {
   const [file, setFile] = useState(null)
   const [scanType, setScanType] = useState('blister_pack')
   const [speechLanguage, setSpeechLanguage] = useState('hi-IN')
@@ -102,7 +102,7 @@ export default function VisionPillScanner({ isAuthenticated = false, offline = f
   }
 
   return (
-    <section className="market-parity-card" aria-labelledby="vision-scanner-title">
+    <section id={id} className="market-parity-card" aria-labelledby="vision-scanner-title">
       <h2 id="vision-scanner-title">Prescription &amp; Blister Scanner</h2>
       <p className="market-parity-notice">
         Development can return a deterministic synthetic VLM-shaped response; it does not inspect your image. Local Tesseract OCR is unverified and does not identify medicines. Photos are not stored or sent to a cloud AI provider.

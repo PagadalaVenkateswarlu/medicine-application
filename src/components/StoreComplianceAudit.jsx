@@ -88,7 +88,7 @@ export default function StoreComplianceAudit({ demoMode = false }) {
           <span className="advanced-ai-eyebrow">OWNER WORKSPACE · SOURCE DATA LIMITATIONS APPLY</span>
           <h2 id="store-compliance-title">Dispensing & near-expiry review</h2>
         </div>
-        {demoMode && <span className="advanced-ai-badge is-synthetic">Synthetic demo</span>}
+        {demoMode && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
       </div>
       {loading && <p role="status">Loading owner-scoped audit records…</p>}
       {error && <p className="advanced-ai-error" role="alert">{error}</p>}

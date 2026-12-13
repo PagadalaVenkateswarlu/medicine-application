@@ -48,7 +48,7 @@ export default function DoseTimelineCard({ isAuthenticated, demoMode = false }) 
           <span className="advanced-ai-eyebrow">TIMING REVIEW · NOT A PRESCRIPTION</span>
           <h2 id="dose-timeline-title">Meal-aligned dose timing preview</h2>
         </div>
-        {result?.mode === 'synthetic_demo_fixture' && <span className="advanced-ai-badge is-synthetic">Synthetic example</span>}
+        {result?.mode === 'synthetic_demo_fixture' && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
       </div>
       {loading && <p role="status">Preparing a timing preview from your consented cabinet…</p>}
       {error && <p className="advanced-ai-error" role="alert">{error}</p>}

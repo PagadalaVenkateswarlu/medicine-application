@@ -149,7 +149,7 @@ export default function HomeVitalsCard({ isAuthenticated, demoMode = false }) {
           <span className="advanced-ai-eyebrow">HOME DEVICE LOG · NO DIAGNOSIS</span>
           <h2 id="home-vitals-title">Home vitals</h2>
         </div>
-        {demoMode && <span className="advanced-ai-badge is-synthetic">Synthetic example</span>}
+        {demoMode && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
       </div>
       <p className="advanced-ai-disclaimer">Enter a value shown by your device. This is not a continuous monitor or medical advice.</p>
       <form className="home-vitals-form" onSubmit={(event) => void submitReading(event)}>

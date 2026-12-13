@@ -177,7 +177,7 @@ export default function StoreOperationsWorkbench({ medicines = [], demoMode = fa
           <span className="advanced-ai-eyebrow">STORE OWNER · PHARMACY OPERATIONS</span>
           <h2 id="store-operations-workbench-title">Inventory, verification & dispatch tools</h2>
         </div>
-        {demoMode && <span className="advanced-ai-badge is-synthetic">Local synthetic previews</span>}
+        {demoMode && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
       </div>
       <p className="advanced-ai-disclaimer">Live operations are owner-authenticated and store-scoped by the API. Demo mode never changes stock, orders, or dispatch records.</p>
       <nav className="specialized-workbench-tabs" aria-label="Store operations tools">
@@ -199,9 +199,9 @@ export default function StoreOperationsWorkbench({ medicines = [], demoMode = fa
 
       {activeTab === 'copilot' && <form className="specialized-workbench-panel" onSubmit={(event) => void submitCopilot(event)}>
         <h3 className="specialized-workbench-heading">Prescription double-check co-pilot</h3>
-        <p className="advanced-ai-disclaimer">Enter only the minimum medicine text needed. The service flags possible LASA pairs and ambiguity; it never approves, substitutes, or prescribes.</p>
+        <p className="advanced-ai-disclaimer">Enter only the minimum medicine text needed. The service checks for possible look-alike name risks and ambiguity; it never approves, substitutes, or prescribes.</p>
         <label>Extracted items JSON<textarea required rows={6} value={copilotItems} onChange={(event) => setCopilotItems(event.target.value)} /></label>
-        <button className="advanced-ai-secondary-button" type="submit" disabled={busy}>Check LASA warnings</button>
+        <button className="advanced-ai-secondary-button" type="submit" disabled={busy}>Run Look-Alike Name Safety Check</button>
       </form>}
 
       {activeTab === 'shipments' && <div className="specialized-workbench-panel">

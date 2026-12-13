@@ -2,10 +2,10 @@
 
 Status: Approved by product owner, 2026-12-07.
 
-The existing application already uses a calm green/off-white pharmacy palette.
-This proposal aligns future customer, care, and operations screens around a
-teal-led extension without replacing existing screens in this phase. Branding,
-copy, and assets remain original.
+The customer experience now uses a calm clinical-teal palette and four primary
+destinations. Existing workspace and care workflows remain connected through
+their established APIs and consent gates. Branding, copy, and assets remain
+original.
 
 ## Design tokens
 
@@ -13,29 +13,32 @@ copy, and assets remain original.
 |---|---|---|
 | Brand primary | `#0F766E` | Primary actions, active navigation, links |
 | Brand dark | `#115E59` | Hover/pressed states and high-emphasis text |
-| Page background | `#F7F8F6` | Main canvas |
+| Soft surface | `#F0FDFA` | Highlighted clinical surfaces |
+| Page background | `#F8FAFC` | Main canvas |
 | Surface | `#FFFFFF` | Cards, fields, dialogs |
-| Primary text | `#1F2D2A` | Headings and body copy |
-| Secondary text | `#4B5D57` | Supporting copy |
-| Border | `#C9D6D0` | Card and form boundaries |
-| Success | `#17663A` | Verified/completed states with text/icon |
-| Warning | `#854D0E` | Review/expiring states with text/icon |
-| Error | `#A12622` | Blocked/failed states with text/icon |
+| Primary text | `#0F172A` | Headings and body copy |
+| Secondary text | `#475569` | Supporting copy |
+| Border | `#E2E8F0` | Card and form boundaries |
+| Success | `#15803D` | Verified/completed states with text/icon |
+| Warning | `#B45309` | Review/expiring states with text/icon |
+| Error | `#B91C1C` | Blocked/failed states with text/icon |
 | Information | `#1D4ED8` | Neutral informational state |
 | Spacing | 4, 8, 12, 16, 24, 32, 40, 48 px | 4-point spacing scale |
-| Radius | 8, 12, 16 px | Fields, cards, and large panels |
+| Radius | `12px` | Buttons, cards, fields, and panels |
 | Type scale | 12, 14, 16, 20, 24, 32 px | Caption through page title |
-| Body font | `Inter, "Noto Sans", "Noto Sans Telugu", system-ui, sans-serif` | Use local/system fonts; no remote font request in prototype |
+| Display font | `Plus Jakarta Sans` | Headings, bundled locally |
+| Body/numeric font | `Atkinson Hyperlegible` | Body text, medicines, and numbers |
+| Indic fallbacks | Noto Sans Telugu, Devanagari, Tamil, Kannada | Script-specific local fonts |
 
-These are starting tokens, not a contrast certification. Verify foreground and
-background combinations against WCAG 2.2 AA in implementation; never rely on
+Text and control contrast must be checked against WCAG 2.2 AAA where applicable;
+this is not a claim of full-app accessibility certification. Never rely on
 color alone for medicine status, Rx/OTC state, or safety outcomes.
 
 ## Clinical trust implementation
 
-- Bundle Atkinson Hyperlegible for Latin text and Noto Sans Telugu, Devanagari,
-  Tamil, and Kannada for Indic scripts. No remote font request is required at
-  runtime.
+- Bundle Atkinson Hyperlegible, Plus Jakarta Sans, and Noto Sans Telugu,
+  Devanagari, Tamil, and Kannada locally; font use does not require a remote
+  runtime request.
 - High-contrast and 80–200% text-size preferences are restored before React
   hydration and persist in local storage. Signed-in customer preferences also
   sync to `customer_accessibility_preferences`.
@@ -50,7 +53,7 @@ color alone for medicine status, Rx/OTC state, or safety outcomes.
 
 ## Component contract
 
-- **Buttons and icon buttons:** minimum 48 by 48 CSS pixels; clear focus,
+- **Buttons and icon buttons:** minimum 44px desktop and 48px mobile; clear focus,
   disabled, loading, and destructive states; accessible name for icon-only
   actions.
 - **Fields and OTP input:** visible persistent labels, clear validation text,
@@ -111,17 +114,15 @@ Patterns suitable for the current product are applied to existing flows:
   marketplace-card and soft-surface patterns without copying reference-brand
   colors, fonts, or assets; the existing Sage/Ocean/Berry/Amber palette choices
   continue to control the accent.
-- Customer navigation now uses the selected accent in desktop categories,
-  page tabs, mobile navigation, and search focus. Redundant shortcut cards that
-  duplicated these destinations on every page are removed; page links remain
-  grouped under their category, and customer category navigation no longer
-  shows page-count badges.
+- Customer navigation uses four clear destinations—Shop, Cabinet & SOS,
+  Care & Records, and Orders & Privacy—with desktop top navigation and a
+  fixed mobile bottom bar. Care and record tools use progressive disclosure.
 - Dark mode keeps the selected Sage, Ocean, Berry, or Amber accent across
   storefront, location, and workspace screens instead of replacing every
   palette with lavender. Dark surfaces remain neutral; accent-on-page and
   primary-button text contrast were checked at 6.3:1 or better for these
   palettes.
-- On narrow customer screens, the search field and action are 48px high, and
+- Customer screens use 44px desktop and 48px mobile actions, and
   the accessibility, theme, and palette controls retain separate 48px targets
   without overlapping at 320px. The search row gives those controls a 50px
   outer box, and prototype boundary badges stay grouped above the role selector
@@ -129,9 +130,8 @@ Patterns suitable for the current product are applied to existing flows:
 - Pharmacy-detail tabs stay limited to populated medicine data. Categories
   appear only when the pharmacy has categorized listings; lab services remain
   out of the tab set until participating providers supply those listings.
-- Typography stays with the existing local/system and Indic-script-aware font
-  stacks. The references' useful hierarchy and spacing patterns are adapted
-  without adding proprietary or remotely fetched fonts.
+- Typography uses bundled Plus Jakarta Sans headings and Atkinson Hyperlegible
+  body/numeric text with local Indic script fallbacks.
 - Existing safety and consent copy, dark-mode support, Indian-language font
   fallbacks, larger-text controls, and text-plus-status treatments remain the
   source of truth for the screens that already use them.

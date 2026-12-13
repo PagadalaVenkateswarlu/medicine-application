@@ -57,7 +57,7 @@ export default function LongitudinalHealthCard({ isAuthenticated, demoMode = fal
           <span className="advanced-ai-eyebrow">PRE-CONSULT SUMMARY</span>
           <h2 id="health-trends-title">Health trends & doctor brief</h2>
         </div>
-        {summary?.synthetic_trend_fixture_included && <span className="advanced-ai-badge is-synthetic">Synthetic example</span>}
+        {summary?.synthetic_trend_fixture_included && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
       </div>
       {loading && <p role="status">Loading your encrypted health summary…</p>}
       {error && <p className="advanced-ai-error" role="alert">{error}</p>}

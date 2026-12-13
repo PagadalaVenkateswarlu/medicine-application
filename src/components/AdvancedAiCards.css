@@ -4,6 +4,7 @@
 .advanced-ai-eyebrow { color: #64746a; font-size: 11px; font-weight: 800; letter-spacing: .08em; }
 .advanced-ai-badge { border-radius: 999px; background: #edf4ef; color: #37644c; padding: 5px 9px; font-size: 11px; font-weight: 800; white-space: nowrap; text-transform: capitalize; }
 .advanced-ai-badge.is-synthetic { background: #fff3d8; color: #77550d; }
+.advanced-ai-badge.is-preview { border: 1px solid #cbd5e1; background: #f1f5f9; color: #334155; text-transform: none; }
 .voice-assistant-form { display: grid; gap: 12px; }
 .voice-assistant-form label { display: grid; gap: 5px; font-weight: 700; }
 .voice-assistant-form select, .voice-assistant-form textarea { min-height: 42px; border: 1px solid #cbd6ce; border-radius: 8px; padding: 9px 11px; font: inherit; }

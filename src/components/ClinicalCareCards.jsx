@@ -32,9 +32,9 @@ export default function ClinicalCareCards({ isAuthenticated, demoMode = false })
           : ''
         window.requestAnimationFrame(() => {
           if (cardId) {
-            document
-              .querySelector(`[data-clinical-card="${cardId}"]`)
-              ?.scrollIntoView({
+            const card = document.querySelector(`[data-clinical-card="${cardId}"]`)
+            card?.closest('details')?.setAttribute('open', '')
+            card?.scrollIntoView({
                 block: 'start',
                 behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
                   ? 'auto'

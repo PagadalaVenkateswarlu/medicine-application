@@ -13,7 +13,7 @@ createRoot(document.getElementById('root')).render(
     <AccessibilityProvider>
       <LocaleProvider>
         <PageScrollProgress />
-        {window.location.pathname === '/shop' || window.location.pathname === '/health-hub'
+        {['/shop', '/cabinet', '/health-hub', '/account'].includes(window.location.pathname)
           ? <CustomerStorefront />
           : <App />}
       </LocaleProvider>

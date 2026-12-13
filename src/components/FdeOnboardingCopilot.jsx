@@ -112,11 +112,11 @@ export default function FdeOnboardingCopilot({ storeId = '', platformAdmin = fal
     setMcpReadiness(null)
     setResult(null)
     if (demoMode) {
-      setError('The MCP store-readiness audit requires the authenticated API and is unavailable in local demo mode.')
+      setError('The connected clinic readiness check requires the authenticated API and is unavailable in local preview mode.')
       return
     }
     if (platformAdmin || !storeId) {
-      setError('The MCP store-readiness audit is available only in the signed-in store owner workspace.')
+      setError('The connected clinic readiness check is available only in the signed-in store owner workspace.')
       return
     }
     setBusy(true)
@@ -126,7 +126,7 @@ export default function FdeOnboardingCopilot({ storeId = '', platformAdmin = fal
         body: { tool_name: 'mcp_audit_store_readiness', arguments: {} },
       }))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The MCP readiness audit could not be completed.')
+      setError(cause instanceof Error ? cause.message : 'The connected clinic readiness check could not be completed.')
     } finally {
       setBusy(false)
     }
@@ -138,8 +138,8 @@ export default function FdeOnboardingCopilot({ storeId = '', platformAdmin = fal
     <section className="fde-onboarding-card" aria-labelledby="fde-onboarding-title">
       <header className="fde-onboarding-heading">
         <div>
-          <span className="fde-onboarding-eyebrow">FDE · PHARMACY ONBOARDING</span>
-          <h2 id="fde-onboarding-title">Catalog normalization & readiness</h2>
+          <span className="fde-onboarding-eyebrow">PHARMACY INVENTORY SETUP</span>
+          <h2 id="fde-onboarding-title">Smart CSV Inventory Importer</h2>
         </div>
         {result?.score !== undefined && <strong className="fde-readiness-score">{result.score}% readiness</strong>}
         {result?.readiness?.score !== undefined && <strong className="fde-readiness-score">{result.readiness.score}% readiness</strong>}
@@ -149,7 +149,7 @@ export default function FdeOnboardingCopilot({ storeId = '', platformAdmin = fal
         unverified schedules, and batches with fewer than 180 days to expiry are quarantined. No
         inventory is imported or published.
       </p>
-      {demoMode && <p className="fde-onboarding-note">API-backed catalog normalization, readiness checks, and MCP audits are disabled in local demo mode.</p>}
+      {demoMode && <p className="fde-onboarding-note">Inventory import, readiness checks, and connected clinic audits require the authenticated service and are unavailable in preview mode.</p>}
       {platformAdmin && <>
         <p className="fde-onboarding-note">Platform-admin access requires a verified MFA claim and is scoped to the selected store.</p>
         <label className="fde-admin-store-id">Store ID
@@ -220,7 +220,7 @@ export default function FdeOnboardingCopilot({ storeId = '', platformAdmin = fal
             Check readiness
           </button>
           {!platformAdmin && <button type="button" className="fde-secondary-button" onClick={() => void runMcpReadinessAudit()} disabled={busy || demoMode}>
-            Run MCP readiness audit
+            Run connected clinic readiness check
           </button>}
         </div>
       </form>

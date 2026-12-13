@@ -58,7 +58,7 @@ export default function AntiCounterfeitCard({ isAuthenticated, demoMode = false 
           <span className="advanced-ai-eyebrow">PACK METADATA · MANUAL REVIEW</span>
           <h2 id="anti-counterfeit-title">Medicine strip verification</h2>
         </div>
-        {demoMode && <span className="advanced-ai-badge is-synthetic">Synthetic demo</span>}
+        {demoMode && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
       </div>
       <p className="advanced-ai-disclaimer">This form checks GS1 metadata and local recall records only. It does not analyze a photo or establish authenticity; use authorized pharmacy sourcing.</p>
       <form className="specialized-feature-form" onSubmit={(event) => void submit(event)}>

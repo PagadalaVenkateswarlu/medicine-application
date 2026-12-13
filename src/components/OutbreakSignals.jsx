@@ -43,7 +43,7 @@ export default function OutbreakSignals({ demoMode = false }) {
           <span className="advanced-ai-eyebrow">REGIONAL SEARCH ESTIMATES</span>
           <h2 id="outbreak-signals-title">Hyperlocal interest & safety-stock review</h2>
         </div>
-        {result?.synthetic && <span className="advanced-ai-badge is-synthetic">Synthetic demo</span>}
+        {result?.synthetic && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
       </div>
       {loading && <p role="status">Loading regional aggregates…</p>}
       {error && <p className="advanced-ai-error" role="alert">{error}</p>}
