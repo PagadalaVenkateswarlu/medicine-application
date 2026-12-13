@@ -181,6 +181,10 @@ illustrative or demo-only content visibly identified as such.
   colors independently contrast-tested.
 - Keep core flows usable at 320 CSS px, with large touch targets and no
   horizontal scrolling except labelled tab/navigation strips.
+- Keep the floating pharmacy-support panel separate from page content: align it
+  to the viewport edge, cap it at 390 CSS px, and leave at least 12px of
+  viewport gutter (including narrow screens and safe-area insets). It must not
+  inherit full-width page-section sizing or create horizontal page overflow.
 - Use loading, empty, error, offline, and not-serviceable states on every
   network-backed screen. Avoid fake success when a provider is unavailable.
 
