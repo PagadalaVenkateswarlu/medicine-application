@@ -14007,9 +14007,24 @@
 
 .storefront-care-tab-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 14px;
   min-width: 0;
+}
+
+.storefront-care-tab-panel > *,
+.storefront-care-drawer,
+.storefront-care-drawer > *,
+.storefront-care-panel-hero,
+.storefront-care-panel-hero p,
+.storefront-care-tab-panel .advanced-ai-card {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.storefront-care-panel-hero p {
+  overflow-wrap: anywhere;
 }
 
 .storefront-care-tab-panel[hidden],
@@ -14533,16 +14548,48 @@
 }
 
 @media (max-width: 700px) {
+  .storefront-care-drawers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .storefront-care-tablist {
     display: flex;
     gap: 6px;
     overflow-x: auto;
+    grid-column: 1;
+    grid-row: auto;
   }
 
   .storefront-care-tablist button {
     flex: 0 0 150px;
     min-height: 48px;
     text-align: left;
+  }
+
+  .storefront-care-tab-panel {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
+@media (min-width: 701px) {
+  .storefront-care-drawers {
+    grid-template-columns: minmax(190px, 230px) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .storefront-care-tablist {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-column: 1;
+    grid-row: 1;
+    position: sticky;
+    top: 16px;
+  }
+
+  .storefront-care-tab-panel {
+    grid-column: 2;
+    grid-row: 1;
   }
 }
 
@@ -14559,4 +14606,326 @@
   border-color: #0f766e;
   background: #1d3832;
   color: #ccfbf1;
+}
+
+.checkout-payment-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.checkout-payment-left,
+.checkout-payment-right {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.checkout-payment-right > h3 {
+  margin: 0;
+  color: #0f172a;
+  font: 700 16px/1.35 var(--font-display);
+}
+
+.checkout-payment-art {
+  width: 72px;
+  height: 72px;
+}
+
+.checkout-request-cta {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.payment-brand-bar {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.payment-brand-bar > h2 {
+  margin: 0;
+  color: #0f172a;
+  font: 700 17px/1.35 var(--font-display);
+}
+
+.payment-brand-caption,
+.payment-brand-disclaimer {
+  margin: 0;
+  color: #475569;
+  font: 400 13px/1.5 var(--font-ui);
+}
+
+.payment-brand-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.payment-brand-option {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 60px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.payment-brand-option:has(input:checked) {
+  border-color: #0f766e;
+  background: #f0fdfa;
+  box-shadow: 0 0 0 1px #0f766e;
+}
+
+.storefront-page .payment-brand-option input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: #0f766e;
+}
+
+.payment-brand-mark {
+  display: inline-grid;
+  width: 36px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 7px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font: 700 10px/1 var(--font-ui);
+}
+
+.payment-brand-mark-gpay {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #4285f4;
+  font-size: 19px;
+}
+
+.payment-brand-mark-phonepe {
+  border-radius: 50%;
+  background: #6b21a8;
+  color: #fff;
+  font-size: 16px;
+}
+
+.payment-brand-mark-paytm {
+  background: #eff6ff;
+  color: #00a6e6;
+  font-size: 9px;
+}
+
+.payment-brand-mark-visa {
+  color: #1a1f71;
+  font-style: italic;
+}
+
+.payment-brand-mark-mastercard {
+  background: #fff7ed;
+  color: #dc2626;
+}
+
+.payment-brand-mark-rupay {
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 9px;
+}
+
+.payment-brand-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 0;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+
+.payment-brand-copy strong {
+  color: #0f172a;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.payment-brand-copy small {
+  color: #475569;
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.payment-brand-bar.is-footer {
+  padding: 20px 0;
+  border-block: 1px solid #e2e8f0;
+}
+
+.payment-brand-bar.is-footer .payment-brand-options {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.payment-brand-bar.is-footer .payment-brand-option {
+  width: auto;
+  min-height: 40px;
+  flex: 0 1 auto;
+  padding: 5px 9px;
+  cursor: default;
+}
+
+.payment-brand-bar.is-footer .payment-brand-copy small {
+  display: none;
+}
+
+.responsive-table-wrap {
+  margin-block: 12px;
+}
+
+.responsive-table-wrap > h3 {
+  margin: 0 0 10px;
+}
+
+.responsive-health-table {
+  min-width: 700px;
+}
+
+.responsive-health-table th,
+.responsive-health-table td {
+  padding: 12px 14px;
+  font-size: 13px;
+}
+
+.responsive-health-table th {
+  color: #334155;
+  font-weight: 700;
+}
+
+.responsive-health-table td {
+  color: #334155;
+}
+
+.responsive-health-table thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: #f8fafc;
+}
+
+.responsive-health-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.responsive-health-table td {
+  vertical-align: top;
+}
+
+.responsive-health-table td details {
+  margin-top: 6px;
+  white-space: normal;
+}
+
+.responsive-table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.responsive-table-actions .storefront-button {
+  min-height: 38px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.medicine-cabinet-record-details {
+  margin-top: 16px;
+}
+
+.medicine-cabinet-record-details > summary {
+  min-height: 44px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  color: #0f766e;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.medicine-cabinet-record-details .medicine-cabinet-list {
+  padding-top: 12px;
+}
+
+.medicine-cabinet-item[id] {
+  scroll-margin-top: 24px;
+}
+
+.status-pill.status-recall {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .payment-brand-option {
+  border-color: #354a3c;
+  background: #17231d;
+  color: #e2eee5;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .payment-brand-copy strong,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .checkout-payment-right > h3,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .payment-brand-bar > h2 {
+  color: #e2eee5;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .payment-brand-copy small,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .payment-brand-caption,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .payment-brand-disclaimer {
+  color: #b7c8bb;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .payment-brand-option:has(input:checked) {
+  border-color: #5eead4;
+  background: #1d3832;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .payment-brand-bar.is-footer {
+  border-color: #354a3c;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .responsive-health-table thead th,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .responsive-health-table tbody tr:hover {
+  background: #22332a;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .responsive-health-table th,
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .responsive-health-table td {
+  color: #d7e5da;
+}
+
+:is(.dark-theme, .storefront-page.storefront-theme-dark) .status-pill.status-recall {
+  background: #4a2020;
+  color: #fecaca;
+}
+
+@media (max-width: 760px) {
+  .checkout-payment-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .payment-brand-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

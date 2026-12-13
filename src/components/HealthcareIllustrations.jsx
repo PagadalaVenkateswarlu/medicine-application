@@ -89,6 +89,32 @@ function GenericSavingsIllustration() {
   )
 }
 
+function BiomarkerChartIllustration() {
+  return (
+    <>
+      <rect x="14" y="13" width="72" height="74" rx="12" fill={palette.soft} stroke={palette.teal} strokeWidth="3" />
+      <path d="M27 70h48M27 55h48M27 40h48" stroke="#99F6E4" strokeWidth="2" />
+      <path d="m27 65 13-12 11 5 13-19 11 4" fill="none" stroke={palette.teal} strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" />
+      <circle cx="64" cy="39" r="4" fill={palette.amber} />
+      <circle cx="75" cy="43" r="4" fill="#F43F5E" />
+      <path d="M28 78h44" stroke={palette.slate} strokeLinecap="round" strokeWidth="3" />
+    </>
+  )
+}
+
+function EscrowPaymentIllustration() {
+  return (
+    <>
+      <rect x="16" y="24" width="68" height="49" rx="10" fill={palette.white} stroke={palette.teal} strokeWidth="4" />
+      <path d="M18 37h64" stroke={palette.teal} strokeWidth="8" />
+      <rect x="26" y="52" width="19" height="11" rx="5.5" fill={palette.mint} />
+      <path d="M50 72v8m-11 0h22" stroke={palette.slate} strokeLinecap="round" strokeWidth="4" />
+      <circle cx="73" cy="22" r="15" fill={palette.amber} stroke={palette.white} strokeWidth="3" />
+      <path d="m66 22 5 5 9-11" fill="none" stroke={palette.slate} strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" />
+    </>
+  )
+}
+
 const illustrations = {
   scanner: PillVisionIllustration,
   pharmacy: NeighborhoodPharmacyIllustration,
@@ -96,6 +122,8 @@ const illustrations = {
   caregiver: CaregiverSosIllustration,
   labs: LabVaultIllustration,
   generics: GenericSavingsIllustration,
+  biomarker: BiomarkerChartIllustration,
+  payment: EscrowPaymentIllustration,
 }
 
 export default function HealthcareIllustration({ kind, className = '', label }) {

@@ -29,6 +29,7 @@ export default function MedicineCabinet() {
   const { t } = useLocalization()
   const offlineDemo = isLocalDemoMode()
   const [items, setItems] = useState([])
+  const [detailsExpanded, setDetailsExpanded] = useState(false)
   const [form, setForm] = useState(emptyForm)
   const [formOpen, setFormOpen] = useState(false)
   const [packPhoto, setPackPhoto] = useState(null)
@@ -481,11 +482,31 @@ export default function MedicineCabinet() {
 
     {loading ? <p role="status">{t('Loading your cabinet…')}</p> : !consentGranted ? null : items.length === 0
       ? <div className="medicine-cabinet-empty"><strong>{t('No medicines logged yet')}</strong><p>{t('Add pack details to keep expiry information in one private place.')}</p></div>
-      : <div className="medicine-cabinet-list">{items.map((item) => {
+      : <>
+        <div className="table-scroll responsive-table-wrap">
+          <table className="data-table responsive-health-table">
+            <thead><tr><th>{t('Medicine & strength')}</th><th>{t('Batch & expiry')}</th><th>{t('CDSCO recall status')}</th><th>{t('Storage')}</th><th>{t('Details')}</th></tr></thead>
+            <tbody>{items.map((item) => {
+              const reasons = item.safety_check?.blocking_reasons || []
+              const recall = reasonMessage(reasons, 'recalled_batch')
+              const recallUnavailable = reasonMessage(reasons, 'recall_check_unavailable')
+              return <tr key={`summary-${item.id}`}>
+                <td><div className="company-cell"><strong>{item.medicine_name}</strong><span>{item.strength || t('Strength not recorded')}</span></div></td>
+                <td><div className="company-cell"><strong>{item.batch_number || t('Batch not recorded')}</strong><span>{item.expiry_month}</span></div></td>
+                <td><span className={`status-pill${recall ? ' status-recall' : recallUnavailable ? ' status-pending' : ''}`}>{recall || recallUnavailable || t('No match reported')}</span></td>
+                <td>{item.storage_type === 'ambient' ? t('Room temperature') : item.storage_type === 'refrigerated' ? t('Refrigerated') : t('Not recorded')}</td>
+                <td><button type="button" className="storefront-link" onClick={() => setDetailsExpanded(true)}>{t('Open record')}</button></td>
+              </tr>
+            })}</tbody>
+          </table>
+        </div>
+        <details className="medicine-cabinet-record-details" open={detailsExpanded} onToggle={(event) => setDetailsExpanded(event.currentTarget.open)}>
+          <summary>{t('Open detailed safety checks, saved photos, and record actions')}</summary>
+          <div className="medicine-cabinet-list">{items.map((item) => {
         const reasons = item.safety_check?.blocking_reasons || []
         const notices = item.safety_check?.notices || []
         const recallReason = reasonMessage(reasons, 'recalled_batch') || reasonMessage(reasons, 'recall_check_unavailable')
-        return <article className="medicine-cabinet-item" key={item.id}>
+        return <article className="medicine-cabinet-item" id={`medicine-cabinet-record-${item.id}`} key={item.id}>
           <div className="medicine-cabinet-item-header">
             <div><h3>{item.medicine_name}</h3><p>{item.strength || t('Strength not recorded')} · {item.expiry_month} · {t('Qty')} {item.quantity ?? t('unknown')}</p></div>
             <span className={`medicine-cabinet-expiry medicine-cabinet-expiry-${item.status.toLowerCase().replaceAll(' ', '-')}`}>{t(item.status)}</span>
@@ -515,6 +536,8 @@ export default function MedicineCabinet() {
             <button type="button" className="storefront-link" onClick={() => setSavedPhoto(null)}>{t('Close photo')}</button>
           </div>}
         </article>
-      })}</div>}
+          })}</div>
+        </details>
+      </>}
   </section>
 }

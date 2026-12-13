@@ -545,7 +545,7 @@ function App() {
   const [selectedSupplier, setSelectedSupplier] = useState('')
   const [calendarOffset, setCalendarOffset] = useState(0)
   const [notice, setNotice] = useState('')
-  const [form, setForm] = useState({ name: '', brand: '', strength: '', dosage_form: '', route: '', company: '', category: 'Pain relief', stock: '', price: '', publicListed: false, prescriptionRequired: false })
+  const [form, setForm] = useState({ name: '', brand: '', strength: '', dosage_form: '', route: '', company: '', category: 'Pain relief', stock: '', price: '', batchNumber: '', batchExpiryDate: '', publicListed: false, prescriptionRequired: false })
   const [savedNotes, setSavedNotes] = useState([])
 
   useEffect(() => {
@@ -1355,6 +1355,8 @@ function App() {
       price: Number(form.price) || 0,
       sales: 0,
       expiry: null,
+      batch_number: form.batchNumber.trim() || null,
+      batch_expiry_date: form.batchExpiryDate || null,
       icon: 'pill',
       tone: 'mint',
       public_listed: Boolean(form.publicListed),
@@ -1370,7 +1372,7 @@ function App() {
     }
     setMedicines([savedMedicine, ...medicines])
     setModal(false)
-    setForm({ name: '', brand: '', strength: '', dosage_form: '', route: '', company: '', category: 'Pain relief', stock: '', price: '', publicListed: false, prescriptionRequired: false })
+    setForm({ name: '', brand: '', strength: '', dosage_form: '', route: '', company: '', category: 'Pain relief', stock: '', price: '', batchNumber: '', batchExpiryDate: '', publicListed: false, prescriptionRequired: false })
     setNotice(translateTemplate(t, '{medicine} added to inventory', { medicine: item.name }))
     window.setTimeout(() => setNotice(''), 2800)
   }
@@ -1392,6 +1394,8 @@ function App() {
           price: medicine.price,
           sales: medicine.sales,
           expiry: medicine.expiry || null,
+          batch_number: medicine.batch_number || null,
+          batch_expiry_date: medicine.batch_expiry_date || null,
           icon: medicine.icon || 'pill',
           tone: medicine.tone || 'mint',
           public_listed: Boolean(medicine.public_listed),
@@ -1439,6 +1443,8 @@ function App() {
           price: medicine.price,
           sales: medicine.sales,
           expiry: medicine.expiry || null,
+          batch_number: medicine.batch_number || null,
+          batch_expiry_date: medicine.batch_expiry_date || null,
           icon: medicine.icon || 'pill',
           tone: medicine.tone || 'mint',
           public_listed: publicListed,
@@ -1542,6 +1548,10 @@ function App() {
           phone: phone || null,
           customerConsent: Boolean(transaction.customerConsent),
           pharmacistReviewCompleted: Boolean(transaction.pharmacistReviewCompleted),
+          ...(transaction.type === 'purchase' ? {
+            batch_number: transaction.batchNumber || null,
+            batch_expiry_date: transaction.batchExpiryDate || null,
+          } : {}),
         },
       })
     } catch (requestError) {
@@ -1826,6 +1836,7 @@ function App() {
       <label>{t('Medicine name')}<div className="medicine-name-voice-control"><input autoFocus required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder={translateTemplate(t, 'e.g. {medicine}', { medicine: 'Paracetamol 500mg' })} /><VoiceInputButton lang={language} purpose="medicine name" onTranscript={(value) => setForm((current) => ({ ...current, name: value }))} /></div></label>
       <div className="form-row"><label>{t('Brand')}<input value={form.brand} onChange={(event) => setForm({ ...form, brand: event.target.value })} placeholder={t('Brand name')} /></label><label>{t('Company')}<input value={form.company} onChange={(event) => setForm({ ...form, company: event.target.value })} placeholder={t('Manufacturer')} /></label></div>
       <div className="form-row"><label>{t('Category')}<select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>{['Pain relief', 'Antibiotic', 'Vitamin', 'Allergy', 'Diabetes', 'Other'].map((value) => <option key={value} value={value}>{t(value)}</option>)}</select></label><label>{t('Units in stock')}<input type="number" min="0" value={form.stock} onChange={(event) => setForm({ ...form, stock: event.target.value })} placeholder="0" /></label></div>
+      <div className="form-row"><label>{t('Batch number')}<input maxLength="100" value={form.batchNumber} onChange={(event) => setForm({ ...form, batchNumber: event.target.value })} /></label><label>{t('Batch expiry date')}<input type="date" value={form.batchExpiryDate} onChange={(event) => setForm({ ...form, batchExpiryDate: event.target.value })} /></label></div>
       <label>{t('Unit price')}<input type="number" min="0" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="₹ 0.00" /></label>
       {authRole === 'owner' && <><label className="privacy-consent"><input type="checkbox" checked={Boolean(form.publicListed)} onChange={(event) => setForm({ ...form, publicListed: event.target.checked })} /><span>{t('List this medicine in the customer catalog when the public storefront is enabled.')}</span></label><label className="privacy-consent"><input type="checkbox" checked={Boolean(form.prescriptionRequired)} onChange={(event) => setForm({ ...form, prescriptionRequired: event.target.checked })} /><span>{t('Prescription required. Only synthetic testing may simulate review; production dispensing remains disabled.')}</span></label></>}
       <div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setModal(false)}>{t('Cancel')}</button><button type="submit" className="primary-button"><Icon name="plus" size={16} /> {t('Add to inventory')}</button></div>
@@ -2086,6 +2097,18 @@ function Inventory({ medicines, allMedicines = medicines, query, setQuery, onSea
       {canManagePublic && <p className="medicine-photo-policy-note">{t('Only upload a clear photo of the exact product packaging that you own or are licensed to use. Photos on listed products are publicly visible; do not include customer details or prescription labels.')}</p>}
       <div className="table-scroll"><table className="data-table"><thead><tr><th>{t('Medicine inventory')}</th><th>{t('Company / Brand')}</th><th>{t('Category')}</th><th>{t('In stock')}</th><th>{t('Unit price')}</th>{canManageInventory && <th>{t('Sales')}</th>}<th>{t('Expiry')}</th><th>{t('Medicine information')}</th>{canManagePublic && <th>{t('Public listing')}</th>}{canManageInventory && <th></th>}</tr></thead><tbody>{medicines.map((item) => <tr key={item.id}><td><div className="medicine-cell"><MedicineProductImage medicineId={item.id} name={item.name} imageUrl={item.image_url} imageAvailable={item.image_available} variant="compact" /><div className="medicine-cell-copy"><strong>{item.name}</strong><span>{item.generic}</span>{canManagePublic && (item.public_listed ? <MedicinePhotoUpload medicine={item} onUpload={onUploadImage} onRemove={onRemoveImage} /> : <small className="product-photo-hint">{t('List this medicine to add a public pack photo.')}</small>)}</div></div></td><td><div className="company-cell"><strong>{item.company}</strong><span>{item.brand}</span></div></td><td><span className="category-chip">{t(item.category)}</span></td><td><span className={`stock-value ${item.stock === 0 ? 'stock-text-zero' : item.stock <= 20 ? 'stock-text-low' : ''}`}><i></i>{item.stock === 0 ? t('Out of stock') : translateTemplate(t, '{count} units', { count: item.stock })}</span></td><td className="price-cell">{money(item.price)}</td>{canManageInventory && <td><span className="sales-count">{item.sales} <small>{t('units')}</small></span></td>}<td className="expiry-cell">{item.expiry}</td><td className="medicine-info-cell"><div className="medicine-info-actions"><MedicineLabelInformation information={item.label_information} medicineName={item.name} />{canManageInventory && <button className="text-button" type="button" onClick={() => onEditLabelInformation(item)}>{isDemoMode ? t('Preview info workflow') : item.label_information ? t('Review / edit') : t('Add verified info')}</button>}</div></td>{canManagePublic && <td><label className="public-listing-control"><input type="checkbox" checked={Boolean(item.public_listed)} onChange={(event) => onTogglePublic(item.id, event.target.checked)} aria-label={`${t('Public listing')}: ${item.public_listed ? t('Listed') : t('List')} — ${item.name}`} />{item.public_listed ? t('Listed') : t('List')}</label></td>}{canManageInventory && <td><button className="row-delete" title={t('Remove medicine')} aria-label={`${t('Remove medicine')}: ${item.name}`} onClick={() => onDelete(item.id)}><Icon name="close" size={16} /></button></td>}</tr>)}</tbody></table>
       {medicines.length === 0 && <div className="empty-state"><span className="empty-icon"><Icon name="search" size={22} /></span><strong>{t('No medicines found')}</strong><p>{t('Try changing your search or category filter.')}</p></div>}</div>
+      {canManageInventory && <div className="table-scroll responsive-table-wrap">
+        <h3>{t('Exact batch & expiry details')}</h3>
+        <table className="data-table responsive-health-table">
+          <thead><tr><th>{t('Medicine & strength')}</th><th>{t('Stock')}</th><th>{t('Batch number')}</th><th>{t('Batch expiry date')}</th></tr></thead>
+          <tbody>{medicines.map((item) => <tr key={`batch-${item.id}`}>
+            <td><div className="company-cell"><strong>{item.name}</strong><span>{item.strength || t('Strength not recorded')}</span></div></td>
+            <td>{item.stock}</td>
+            <td>{item.batch_number || t('Batch not recorded')}</td>
+            <td><span className="status-pill">{item.batch_expiry_date || t('Expiry not recorded')}</span></td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
       <div className="table-footer"><span>{t('Showing')} <strong>{medicines.length}</strong> {t('medicines')}</span><span>{canManageInventory ? t('Sales ranked by units sold') : t('Select a medicine to record its current sale')}</span></div>
     </section>
   </>
@@ -2143,6 +2166,16 @@ function Transactions({ kind, records = [], onRecord }) {
     <div className="stats-grid transaction-stats"><StatCard label={isSales ? 'Recorded sales' : 'Recorded purchases'} value={money(recordedAmount)} change={translateTemplate(t, '{count} saved records', { count: records.length })} caption={translateTemplate(t, '{count} units · select to review', { count: recordedUnits })} icon={isSales ? 'trend' : 'cart'} tone="mint" onClick={focusRecords} /><StatCard label={isSales ? 'Recorded bills' : 'Purchase records'} value={String(records.length).padStart(2, '0')} change="Saved to your store" caption={translateTemplate(t, '{kind} · select to review', { kind: t(isSales ? 'customer sales' : 'received purchases') })} icon="bookmark" tone="blue" onClick={focusRecords} /><StatCard label={isSales ? 'Average recorded bill' : 'Units purchased'} value={isSales ? money(records.length ? Math.round(recordedAmount / records.length) : 0) : recordedUnits.toLocaleString(language)} change={isSales ? 'Per recorded sale' : 'Across saved records'} caption={translateTemplate(t, '{kind} · select to review', { kind: t(isSales ? 'based on saved sales' : 'items received') })} icon="box" tone="lavender" onClick={focusRecords} /><StatCard label="Saved records" value={records.length.toLocaleString(language)} change="Private store data" caption="select to review this account" icon="users" tone="peach" onClick={focusRecords} /></div>
     <section ref={recordsPanelRef} className="panel transaction-panel"><div className="panel-heading" data-tour-target={kind}><div><span className="panel-kicker">{t('A LITTLE HISTORY')}</span><h2>{t(isSales ? 'Recent sales' : 'Recent purchases')}</h2></div><span className="channel-tag">{translateTemplate(t, '{count} saved', { count: records.length })}</span></div>
       {records.length ? <table className="data-table"><thead><tr><th>{t(isSales ? 'BILL / CUSTOMER' : 'ORDER / SUPPLIER')}</th><th>{t('ITEMS')}</th><th>{t('DATE & TIME')}</th><th>{t('PAYMENT')}</th><th>{t('AMOUNT')}</th><th>{t('STATUS')}</th></tr></thead><tbody>{records.map((record) => <tr key={record.id}><td><div className="company-cell"><strong>{record.reference}</strong><span>{isSales ? (record.customer || t('Walk-in customer')) : record.company}</span></div></td><td>{record.quantity} × {record.medicine}</td><td className="expiry-cell">{record.date}</td><td><span className="category-chip">{t(record.payment)}</span></td><td className="price-cell">{money(record.amount)}</td><td><span className="status-pill status-done">{t(record.status)}</span></td></tr>)}</tbody></table> : <div className="empty-state"><span className="empty-icon"><Icon name={isSales ? 'receipt' : 'cart'} size={22} /></span><strong>{t('No saved records yet')}</strong><p>{t('Records you enter for this store will appear here.')}</p></div>}
+      {!isSales && records.some((record) => record.batch_number || record.batch_expiry_date) && <div className="table-scroll responsive-table-wrap">
+        <h3>{t('Received purchase batches')}</h3>
+        <table className="data-table responsive-health-table">
+          <thead><tr><th>{t('Purchase')}</th><th>{t('Medicine')}</th><th>{t('Quantity received')}</th><th>{t('Batch number')}</th><th>{t('Batch expiry date')}</th></tr></thead>
+          <tbody>{records.filter((record) => record.batch_number || record.batch_expiry_date).map((record) => <tr key={`purchase-batch-${record.id}`}>
+            <td>{record.reference}</td><td>{record.medicine}</td><td>{record.quantity}</td>
+            <td>{record.batch_number || t('Batch not recorded')}</td><td>{record.batch_expiry_date || t('Expiry not recorded')}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
     </section>
     <div className="footnote-card"><span className="footnote-icon"><Icon name="spark" size={17} /></span><p><strong>{t(isSales ? 'Every visit is a relationship.' : 'A little planning goes a long way.')}</strong><br />{t(isSales ? 'Saved sales update stock and units sold. Only enter customer details that are necessary for your store.' : 'Received purchases update on-hand stock and are saved to your store account.')}</p></div>
   </>
@@ -2620,6 +2653,8 @@ function TransactionDialog({ type, medicines, initialCompany, initialMedicineId,
       phone: formData.get('phone'),
       customerConsent: formData.get('customerConsent') === 'on',
       pharmacistReviewCompleted: formData.get('pharmacistReviewCompleted') === 'on',
+      batchNumber: formData.get('batchNumber'),
+      batchExpiryDate: formData.get('batchExpiryDate'),
     })
   }
 
@@ -2632,6 +2667,7 @@ function TransactionDialog({ type, medicines, initialCompany, initialMedicineId,
       <div className="form-row"><label>{t('Quantity')}<input required name="quantity" type="number" min="1" step="1" placeholder={t('Units')} /></label><label>{t('Unit')} {t(isPurchase ? 'cost' : 'price')} (₹)<input required name="unitPrice" type="number" min="0.01" step="0.01" value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} placeholder="0.00" /></label></div>
       {!isPurchase && selectedMedicine?.prescription_required && <label className="privacy-consent"><input required type="checkbox" name="pharmacistReviewCompleted" /><span>{t('I am the responsible pharmacist and have reviewed prescription requirements and eligibility for sale.')}</span></label>}
       {isPurchase ? <label>{t('Supplier / company')}<input value={selectedMedicine?.company || initialCompany} readOnly /></label> : allowCustomerDetails ? <><div className="form-row"><label>{t('Customer name')}<input name="customer" maxLength="100" autoComplete="off" placeholder={t('Optional')} /></label><label>{t('Phone number')}<input name="phone" type="tel" maxLength="32" autoComplete="off" placeholder={t('Optional')} /></label></div><label className="privacy-consent"><input name="customerConsent" type="checkbox" disabled={!privacySettings.privacy_contact_email} /> <span>{translateTemplate(t, 'I confirm the customer was told their name/phone and medicine sale may be kept for store records and shown to the owner as a read-only reference on a future visit, for up to {months} months of inactivity, and explicitly agreed. The history does not recommend or authorize a repeat sale. Privacy contact: {email}.', { months: privacySettings.customer_retention_months, email: privacySettings.privacy_contact_email || t('not configured') })}</span></label>{!privacySettings.privacy_contact_email && <div className="detail-note">{t('A monitored privacy contact must be configured before saving customer details.')} <button type="button" className="text-button" onClick={onOpenPrivacySettings}>{t('Open Privacy & data settings')}</button></div>}<div className="detail-note">{t('Leave customer details blank if they do not agree. Do not enter diagnoses, prescriptions, dosage instructions, or clinical notes. Notice version')} {customerPrivacyNoticeVersion}.</div></> : <div className="detail-note">{t('Customer contact details are restricted to the store owner. Do not enter customer-identifying information here.')}</div>}
+      {isPurchase && <div className="form-row" key={`batch-${medicineId}`}><label>{t('Batch number')}<input name="batchNumber" maxLength="100" defaultValue={selectedMedicine?.batch_number || ''} /></label><label>{t('Batch expiry date')}<input name="batchExpiryDate" type="date" defaultValue={selectedMedicine?.batch_expiry_date || ''} /></label></div>}
       <div className="detail-note">{t(isPurchase ? 'On save, quantity is added to stock and this purchase is saved in Purchases.' : 'On save, quantity is deducted from stock and added to medicine sales.')}</div>
       <div className="modal-actions"><button type="button" className="secondary-button" onClick={onClose}>{t('Cancel')}</button><button type="submit" className="primary-button"><Icon name="check" size={15} /> {t(isPurchase ? 'Save purchase' : 'Save sale')}</button></div>
     </form>

@@ -18,7 +18,8 @@ const tabs = [
 ]
 const tabGroups = {
   all: tabs,
-  labs: tabs.filter(([id]) => ['abdm', 'labs', 'report'].includes(id)),
+  labs: tabs.filter(([id]) => ['labs', 'report'].includes(id)),
+  abdm: tabs.filter(([id]) => id === 'abdm'),
   insurance: tabs.filter(([id]) => id === 'teleconsult'),
   ai: tabs.filter(([id]) => ['care', 'guidance', 'mcp', 'generics'].includes(id)),
   account: tabs.filter(([id]) => ['orders', 'delivery', 'erasure'].includes(id)),
@@ -31,6 +32,48 @@ function makeIdempotencyKey() {
 
 function SyntheticResult({ value }) {
   return value && <pre className="specialized-workbench-output" role="status">{JSON.stringify(value, null, 2)}</pre>
+}
+
+function GenericComparisonTable({ value, catalogSelection }) {
+  const baseline = Number(catalogSelection?.price)
+  const hasBaseline = catalogSelection?.price != null && Number.isFinite(baseline)
+  const products = [
+    ...(value.alternatives || []).map((item) => ({ ...item, type: 'Exact listed generic' })),
+    ...(value.jan_aushadhi || []).map((item) => ({ ...item, type: 'Jan Aushadhi index' })),
+  ]
+
+  function priceDifference(price) {
+    const amount = Number(price)
+    if (!hasBaseline || !Number.isFinite(amount)) return 'Not calculable'
+    const difference = baseline - amount
+    const percentage = baseline > 0 ? Math.abs((difference / baseline) * 100).toFixed(1) : null
+    if (difference > 0) return `₹${difference.toFixed(2)} lower (${percentage}% of listed price)`
+    if (difference < 0) return `₹${Math.abs(difference).toFixed(2)} higher`
+    return 'Same listed price'
+  }
+
+  return (
+    <section className="specialized-workbench-panel" aria-label="Generic and Jan Aushadhi listed-price comparison">
+      <h3 className="specialized-workbench-heading">Listed-price comparison</h3>
+      <p className="advanced-ai-disclaimer">Prices are not normalized by pack size. This is not a substitution recommendation; confirm exact product, pack, and price with a pharmacist.</p>
+      <div className="table-scroll responsive-table-wrap">
+        <table className="data-table responsive-health-table">
+          <thead><tr><th>Listing</th><th>Strength / form</th><th>Store / source</th><th>Listed price</th><th>Raw difference vs selected item</th></tr></thead>
+          <tbody>
+            {hasBaseline && <tr><td>Selected listing baseline</td><td>{catalogSelection.strength || 'Not listed'} · {catalogSelection.dosage_form || 'Form not listed'}</td><td>{catalogSelection.store_name || 'Selected pharmacy'}</td><td>₹{baseline.toFixed(2)}</td><td>Baseline</td></tr>}
+            {products.map((item, index) => <tr key={`${item.type}-${item.medicine_id || item.name}-${index}`}>
+              <td>{item.name || item.type}</td>
+              <td>{item.strength || 'Not listed'} · {item.dosage_form || 'Form not listed'}</td>
+              <td>{item.store_name || item.source || item.type}</td>
+              <td>{Number.isFinite(Number(item.price_inr)) ? `₹${Number(item.price_inr).toFixed(2)}` : 'Not priced'}</td>
+              <td>{priceDifference(item.price_inr)}</td>
+            </tr>)}
+            {products.length === 0 && <tr><td colSpan="5">No exact-match alternatives or Jan Aushadhi price index entries were returned.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
 }
 
 export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = false, medicines = [], stores = [], tabGroup = 'all' }) {
@@ -664,7 +707,12 @@ export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = f
       </form>}
 
       {error && <p className="advanced-ai-error" role="alert">{error}</p>}
-      {result && <SyntheticResult value={result} />}
+      {result && activeTab === 'generics' && Array.isArray(result.alternatives)
+        ? <>
+          <GenericComparisonTable value={result} catalogSelection={catalogSelection} />
+          <details className="specialized-workbench-panel"><summary>Show complete comparison response</summary><SyntheticResult value={result} /></details>
+        </>
+        : result && <SyntheticResult value={result} />}
       {demoMode && <p className="advanced-ai-disclaimer">Local demo mode: actions above only show deterministic fixtures and do not call the API.</p>}
     </section>
   )

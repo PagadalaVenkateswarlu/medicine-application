@@ -29,6 +29,13 @@ function formatBiomarker(value) {
   return typeof value === 'string' ? value : '—'
 }
 
+function biomarkerValue(record, key) {
+  const match = Object.entries(record.biomarkers || {}).find(([name]) =>
+    name.toLowerCase().replaceAll(/[^a-z0-9]/g, '') === key,
+  )
+  return match ? formatBiomarker(match[1]) : '—'
+}
+
 export default function LongitudinalHealthCard({ isAuthenticated, demoMode = false }) {
   const [summary, setSummary] = useState(demoMode ? demoSummary : null)
   const [error, setError] = useState('')
@@ -65,12 +72,21 @@ export default function LongitudinalHealthCard({ isAuthenticated, demoMode = fal
         <p className="advanced-ai-disclaimer">{summary.disclaimer}</p>
         {records.length > 0 && <div className="health-trend-records">
           <h3>Your stored lab records</h3>
-          {records.slice(0, 5).map((record) => (
-            <article key={`${record.recorded_at}-${record.source}`}>
-              <time>{new Date(record.recorded_at).toLocaleDateString()}</time>
-              <span>{Object.entries(record.biomarkers || {}).map(([key, value]) => `${key.toUpperCase()} ${formatBiomarker(value)}`).join(' · ') || 'No supported values'}</span>
-            </article>
-          ))}
+          <div className="table-scroll responsive-table-wrap">
+            <table className="data-table responsive-health-table">
+              <thead><tr><th>Recorded</th><th>eGFR</th><th>HbA1c</th><th>Creatinine</th><th>Potassium</th><th>Source &amp; other values</th></tr></thead>
+              <tbody>{records.slice(0, 5).map((record) => (
+                <tr key={`${record.recorded_at}-${record.source}`}>
+                  <td>{new Date(record.recorded_at).toLocaleDateString()}</td>
+                  <td>{biomarkerValue(record, 'egfr')}</td>
+                  <td>{biomarkerValue(record, 'hba1c')}</td>
+                  <td>{biomarkerValue(record, 'creatinine')}</td>
+                  <td>{biomarkerValue(record, 'potassium')}</td>
+                  <td><span>{record.source}</span>{Object.keys(record.biomarkers || {}).length > 0 && <details><summary>Show all recorded values</summary><span>{Object.entries(record.biomarkers || {}).map(([key, value]) => `${key.toUpperCase()} ${formatBiomarker(value)}`).join(' · ')}</span></details>}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
         </div>}
         {latestVitals.length > 0 && <div className="health-trend-records">
           <h3>Latest stored home-device readings · not interpreted</h3>

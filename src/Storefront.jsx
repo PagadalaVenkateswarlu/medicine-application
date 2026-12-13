@@ -17,6 +17,7 @@ import AccessibilityControls from './AccessibilityControls'
 import MedicineCabinet from './MedicineCabinet'
 import CaregiverAndSosPanel from './components/CaregiverAndSosPanel'
 import CheckoutPaymentPanel from './components/CheckoutPaymentPanel'
+import PaymentBrandBar from './components/PaymentBrandBar'
 import HealthcareIllustration from './components/HealthcareIllustrations'
 import VisionPillScanner from './components/VisionPillScanner'
 import LongitudinalHealthCard from './components/LongitudinalHealthCard'
@@ -78,7 +79,8 @@ const categoryDisplayNames = new Map([
 ])
 const careHubTabs = [
   { id: 'family-care', label: 'Family Caregiver' },
-  { id: 'labs', label: 'Labs & Health Vault' },
+  { id: 'labs', label: 'Diagnostic Labs & Biomarkers' },
+  { id: 'abdm', label: 'ABDM Vault & Clinic QR' },
   { id: 'insurance', label: 'Insurance & Consults' },
   { id: 'ai', label: 'AI Care Copilot' },
 ]
@@ -90,7 +92,8 @@ function getCareHubTabFromUrl() {
 
 function getCareHubTabFromUrlValue(requestedTab) {
   if (['family-care', 'caregiver', 'refill'].includes(requestedTab)) return 'family-care'
-  if (['labs', 'abdm', 'report', 'clinic-qr'].includes(requestedTab)) return 'labs'
+  if (['labs', 'report', 'biomarkers'].includes(requestedTab)) return 'labs'
+  if (['abdm', 'clinic-qr'].includes(requestedTab)) return 'abdm'
   if (['insurance', 'teleconsult', 'consults'].includes(requestedTab)) return 'insurance'
   return 'ai'
 }
@@ -3257,11 +3260,11 @@ export function CustomerStorefront() {
         </section>
         <section className="storefront-care-tab-panel" id="care-panel-labs" role="tabpanel" aria-labelledby="care-tab-labs" hidden={activeCareHubTab !== 'labs'}>
           <div className="storefront-care-panel-hero">
-            <HealthcareIllustration kind="labs" />
-            <p>Review saved records, lab tools, and consented health-vault connections.</p>
+            <HealthcareIllustration kind="biomarker" />
+            <p>Review recorded lab results and biomarker trends. Values are transcribed, not clinically interpreted.</p>
           </div>
           <details className="storefront-care-drawer" open>
-            <summary>Labs, reports &amp; ABDM health vault</summary>
+            <summary>Diagnostic labs &amp; biomarker history</summary>
             <LongitudinalHealthCard
               key={account?.uid ? `longitudinal-${account.uid}` : 'longitudinal-synthetic-demo'}
               isAuthenticated={Boolean(account)}
@@ -3283,8 +3286,14 @@ export function CustomerStorefront() {
               })))}
             />
           </details>
-          <details className="storefront-care-drawer">
-            <summary>Clinic QR redemption</summary>
+        </section>
+        <section className="storefront-care-tab-panel" id="care-panel-abdm" role="tabpanel" aria-labelledby="care-tab-abdm" hidden={activeCareHubTab !== 'abdm'}>
+          <div className="storefront-care-panel-hero">
+            <HealthcareIllustration kind="labs" />
+            <p>Manage consented health-vault connections and clinic QR workflows. Provider availability may vary.</p>
+          </div>
+          <details className="storefront-care-drawer" open>
+            <summary>ABDM consent and clinic QR</summary>
             <CaregiverAndSosPanel
               demoMode={healthDemoMode}
               activeProfile={null}
@@ -3293,6 +3302,12 @@ export function CustomerStorefront() {
               showCareManagement={false}
               showScanner={false}
               showPushNotifications={false}
+            />
+            <CustomerFeatureWorkbench
+              isAuthenticated={Boolean(account)}
+              demoMode={healthDemoMode}
+              tabGroup="abdm"
+              stores={catalog}
             />
           </details>
         </section>
@@ -3754,12 +3769,22 @@ export function CustomerStorefront() {
       <form onSubmit={submitOrder}><label>Full name<input name="name" required maxLength="100" /></label><label>Phone<input name="phone" type="tel" required minLength="7" maxLength="32" /></label><label>Delivery address<textarea name="address" required minLength="8" maxLength="600" /></label><label className="storefront-consent"><input name="privacy_notice" type="checkbox" required /><span>I understand my contact, address, and requested items will be shared with this store to respond to my request ({privacyNoticeVersion}).</span></label><button className="storefront-button" disabled={busy}>{busy ? 'Sending…' : 'Submit order request'}</button><small>Prescription-required items are never automatically approved. No online payment or delivery is arranged by this request.</small></form>
     </section>}
     {account && <section className="storefront-orders" id="customer-orders"><div className="storefront-store-heading"><div><p className="storefront-eyebrow">YOUR REQUESTS</p><h2>Order status</h2><p className="storefront-refresh-note">Updates every 5 minutes and when you return to this page.</p></div><button type="button" className="storefront-button secondary" onClick={() => void refreshCustomerOrders()}>Refresh</button></div>
-      {orders.map((order) => {
-        const itemSummary = getOrderItemSummary(order)
-        const statusLabel = order.status.replaceAll('_', ' ')
-        return <article className="storefront-order" key={order.id}><div><strong>{itemSummary}</strong><span>{order.store_name} · {order.region}</span><span>Request #{order.id} · {new Date(order.created_at).toLocaleString('en-IN')}</span>{order.bill && <span>Final bill total: ₹{order.bill.total}</span>}</div><div><button type="button" className={`storefront-status storefront-status-button status-${order.status}`} onClick={() => setSelectedOrder(order)} aria-haspopup="dialog" aria-label={`View ${statusLabel} status for request ${order.id}`}>{statusLabel}</button><button type="button" className="storefront-button secondary" onClick={() => openChatForOrder(order)}>{t('Message pharmacy')}</button>{order.bill && <button type="button" className="storefront-button secondary" onClick={() => downloadInvoice(order)}>Download electronic bill</button>}</div></article>
-      })}
-      {!orders.length && <p>No order requests yet.</p>}
+      {orders.length > 0
+        ? <div className="table-scroll responsive-table-wrap"><table className="data-table responsive-health-table">
+          <thead><tr><th>Request</th><th>Store &amp; items</th><th>Request / review status</th><th>Submitted</th><th>Bill</th><th>Actions</th></tr></thead>
+          <tbody>{orders.map((order) => {
+            const statusLabel = order.status.replaceAll('_', ' ')
+            return <tr key={order.id}>
+              <td><strong>#{order.id}</strong></td>
+              <td><div className="company-cell"><strong>{order.store_name} · {order.region}</strong><span>{getOrderItemSummary(order) || t('Item details unavailable')}</span></div></td>
+              <td><button type="button" className={`storefront-status storefront-status-button status-${order.status}`} onClick={() => setSelectedOrder(order)} aria-haspopup="dialog" aria-label={`View ${statusLabel} status for request ${order.id}`}>{statusLabel}</button></td>
+              <td>{new Date(order.created_at).toLocaleString('en-IN')}</td>
+              <td>{order.bill ? `₹${order.bill.total}` : t('Not issued')}</td>
+              <td><div className="responsive-table-actions"><button type="button" className="storefront-button secondary" onClick={() => openChatForOrder(order)}>{t('Message pharmacy')}</button>{order.bill && <button type="button" className="storefront-button secondary" onClick={() => downloadInvoice(order)}>{t('Download electronic bill')}</button>}</div></td>
+            </tr>
+          })}</tbody>
+        </table></div>
+        : <p>No order requests yet.</p>}
     </section>}
     </>}
     {selectedOrder && <div className="storefront-order-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedOrder(null) }} onKeyDown={(event) => { if (event.key === 'Escape') setSelectedOrder(null) }}>
@@ -3832,6 +3857,7 @@ export function CustomerStorefront() {
           <article><strong>Emergency help in India</strong><p>For an emergency, contact local emergency services directly.</p><div><a href="tel:112">Call 112</a><a href="tel:108">Call 108</a></div></article>
         </div>
       </section>
+      <PaymentBrandBar mode="footer" />
       <section className="storefront-footer-connect" aria-label={t('Customer support')}>
         <div className="storefront-footer-help">
           <span className="storefront-footer-help-icon" aria-hidden="true"><StorefrontActionIcon name="boundaries" /></span>

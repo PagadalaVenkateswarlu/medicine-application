@@ -37,6 +37,49 @@ export default function HomeVitalsCard({ isAuthenticated, demoMode = false }) {
     setValues((current) => ({ ...current, [key]: value }))
   }
 
+  async function runSyntheticOcrFixture() {
+    setError('')
+    if (demoMode) {
+      const sample = deviceType === 'glucometer'
+        ? { blood_glucose_mg_dl: 96, fasting_or_postprandial: 'fasting' }
+        : deviceType === 'bp_monitor'
+          ? { systolic_mmhg: 118, diastolic_mmhg: 76, pulse_bpm: 72 }
+          : { spo2_pct: 98 }
+      const fixture = {
+        id: `synthetic-ocr-${Date.now()}`,
+        device_type: deviceType,
+        source: 'synthetic_ocr',
+        recorded_at: 'Synthetic example · not stored',
+        readings: sample,
+        emergency_warning: false,
+        disclaimer: 'Synthetic OCR fixture only. No image was read or stored.',
+      }
+      setResult(fixture)
+      setHistory((current) => [fixture, ...current])
+      return
+    }
+
+    setSaving(true)
+    try {
+      const response = await apiRequest('/api/health/log-device-reading', {
+        method: 'POST',
+        body: { device_type: deviceType, source: 'synthetic_ocr' },
+      })
+      setResult(response)
+      setHistory((current) => [{
+        id: response.id,
+        device_type: response.device_type,
+        source: response.source,
+        recorded_at: response.recorded_at,
+        readings: response.readings,
+      }, ...current])
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Synthetic sample could not be loaded.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function submitReading(event) {
     event.preventDefault()
     setError('')
@@ -53,49 +96,6 @@ export default function HomeVitalsCard({ isAuthenticated, demoMode = false }) {
         pulse_bpm: Number(values.pulse_bpm),
       } : {}),
       ...(deviceType === 'pulse_oximeter' ? { spo2_pct: Number(values.spo2_pct) } : {}),
-    }
-
-    async function runSyntheticOcrFixture() {
-      setError('')
-      if (demoMode) {
-        const sample = deviceType === 'glucometer'
-          ? { blood_glucose_mg_dl: 96, fasting_or_postprandial: 'fasting' }
-          : deviceType === 'bp_monitor'
-            ? { systolic_mmhg: 118, diastolic_mmhg: 76, pulse_bpm: 72 }
-            : { spo2_pct: 98 }
-        const fixture = {
-          id: `synthetic-ocr-${Date.now()}`,
-          device_type: deviceType,
-          source: 'synthetic_ocr',
-          recorded_at: 'Synthetic example · not stored',
-          readings: sample,
-          emergency_warning: false,
-          disclaimer: 'Synthetic OCR fixture only. No image was read or stored.',
-        }
-        setResult(fixture)
-        setHistory((current) => [fixture, ...current])
-        return
-      }
-
-      setSaving(true)
-      try {
-        const response = await apiRequest('/api/health/log-device-reading', {
-          method: 'POST',
-          body: { device_type: deviceType, source: 'synthetic_ocr' },
-        })
-        setResult(response)
-        setHistory((current) => [{
-          id: response.id,
-          device_type: response.device_type,
-          source: response.source,
-          recorded_at: response.recorded_at,
-          readings: response.readings,
-        }, ...current])
-      } catch (cause) {
-        setError(cause instanceof Error ? cause.message : 'Synthetic sample could not be loaded.')
-      } finally {
-        setSaving(false)
-      }
     }
 
     if (demoMode) {
@@ -186,13 +186,19 @@ export default function HomeVitalsCard({ isAuthenticated, demoMode = false }) {
       <div className="home-vitals-history">
         <h3>Recent readings</h3>
         {!history.length && !loading && <p>No readings recorded.</p>}
-        {history.slice(0, 5).map((item) => (
-          <article key={item.id}>
-            <strong>{item.device_type.replaceAll('_', ' ')}</strong>
-            <time>{item.recorded_at === 'Synthetic example' || item.recorded_at?.includes('Synthetic') ? item.recorded_at : new Date(item.recorded_at).toLocaleString()}</time>
-            <span>{item.source === 'synthetic_ocr' || item.source === 'synthetic_fixture' ? 'Synthetic sample · ' : ''}{Object.entries(item.readings || {}).map(([key, value]) => `${key.replaceAll('_', ' ')}: ${value}`).join(' · ')}</span>
-          </article>
-        ))}
+        {history.length > 0 && <div className="table-scroll responsive-table-wrap">
+          <table className="data-table responsive-health-table">
+            <thead><tr><th>Recorded</th><th>Device</th><th>Reading values · not interpreted</th><th>Source</th></tr></thead>
+            <tbody>{history.slice(0, 5).map((item) => (
+              <tr key={item.id}>
+                <td>{item.recorded_at === 'Synthetic example' || item.recorded_at?.includes('Synthetic') ? item.recorded_at : new Date(item.recorded_at).toLocaleString()}</td>
+                <td>{item.device_type.replaceAll('_', ' ')}</td>
+                <td>{Object.entries(item.readings || {}).map(([key, value]) => `${key.replaceAll('_', ' ')}: ${value}`).join(' · ')}</td>
+                <td>{item.source === 'synthetic_ocr' || item.source === 'synthetic_fixture' ? 'Synthetic sample' : item.source}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>}
       </div>
     </section>
   )

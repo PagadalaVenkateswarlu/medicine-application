@@ -86,12 +86,26 @@ color alone for medicine status, Rx/OTC state, or safety outcomes.
   present consultations, labs, payments, and delivery as mock workflows unless
   the relevant provider and operational review are complete.
 - **Customer navigation:** five task-focused hubs—Discover, Orders & Pay, My
-  Cabinet, Care & AI Hub, and Account & Privacy. Care & AI Hub uses four
-  URL-addressable sections: Family Caregiver, Labs & Health Vault, Insurance &
-  Consults, and AI Care Copilot.
+  Cabinet, Care & AI Hub, and Account & Privacy. Care & AI Hub uses five
+  URL-addressable sections: Family Caregiver, Diagnostic Labs & Biomarkers,
+  ABDM Vault & Clinic QR, Insurance & Consults, and AI Care Copilot.
 - **Owner navigation:** four workspaces—Orders & Pharmacist Queue, Inventory &
   Smart Importer, Compliance & Analytics, and Store Profile & Team. Existing
   operations stay store-scoped and retain their existing API permissions.
+- **Structured records:** inventory, customer order status, private cabinet
+  summaries, home-device readings, and stored biomarker records use horizontally
+  scrollable tables on narrow screens. Detailed cabinet safety checks and photo
+  actions remain available in an expandable record section.
+- **Generic listing comparisons:** show the selected catalog listing beside
+  exact generic matches and any configured Jan Aushadhi price-index records.
+  Raw price differences are explicitly not pack-size-normalized and do not
+  recommend substitution.
+- **Batch inventory:** owner inventory accepts the existing batch-number and
+  batch-expiry API fields. Unrecorded values stay explicitly unrecorded; a
+  catalogue item is not proof that every physical pack belongs to that batch.
+- **Payment preference selector:** payment-brand choices are a local preference
+  only. They are not submitted to the API, do not collect credentials, and do
+  not activate UPI, cards, netbanking, COD, payment collection, or fulfillment.
 - **Payment and fulfillment status:** customer checkout is a pharmacy request,
   not an order reservation or payment collection. UPI/card checkout, COD
   fulfillment, and customer shipment telemetry are not connected; the UI must
@@ -150,8 +164,10 @@ Patterns suitable for the current product are applied to existing flows:
   source of truth for the screens that already use them.
 
 Do not add a prescription-upload flow, pharmacist verification trail,
-substitute comparison, medicine batch/expiry claims, or live delivery map/ETA
-until the relevant product workflow and trusted data source exist. In
+unverified substitute comparison, or live delivery map/ETA until the relevant
+product workflow and trusted data source exist. Show batch and expiry only when
+the existing API supplies those values; do not infer them from a catalogue
+record. In
 particular, customer order timelines must not imply live tracking. Keep
 illustrative or demo-only content visibly identified as such.
 
