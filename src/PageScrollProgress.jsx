@@ -23,11 +23,11 @@ function getHeaderOffset(scroller) {
   const position = getComputedStyle(header).position
   if (position !== 'sticky' && position !== 'fixed') {
     return scroller.scrollTop === 0
-      ? Math.max(0, Math.round(header.getBoundingClientRect().bottom))
+      ? Math.max(0, Math.round(header.getBoundingClientRect().bottom) + 8)
       : 0
   }
 
-  return Math.max(0, Math.round(header.getBoundingClientRect().bottom))
+  return Math.max(0, Math.round(header.getBoundingClientRect().bottom) + 8)
 }
 
 export default function PageScrollProgress() {

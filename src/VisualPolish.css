@@ -4881,3 +4881,472 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
     transform: none;
   }
 }
+
+#root .storefront-page.storefront-customer-marketplace {
+  width: 100%;
+  max-width: none;
+  padding-right: max(clamp(12px, 1.5vw, 24px), var(--safe-area-right));
+  padding-left: max(clamp(12px, 1.5vw, 24px), var(--safe-area-left));
+}
+
+#root .storefront-page.storefront-customer-marketplace > :is(header, nav, section, aside, main, footer) {
+  width: 100%;
+  max-width: none;
+}
+
+#root .storefront-page.storefront-customer-marketplace > .storefront-care-drawers {
+  width: 100%;
+  max-width: none;
+}
+
+#root .storefront-page.storefront-customer-marketplace .storefront-site-footer-main,
+#root .storefront-page.storefront-customer-marketplace .storefront-footer-trust {
+  max-width: none;
+}
+
+#root .storefront-page.storefront-customer-marketplace :is(
+  .storefront-account-hub,
+  .storefront-account-preferences,
+  .storefront-account-recent-order,
+  .storefront-account-empty,
+  .storefront-cabinet-intro,
+  .storefront-care-drawer,
+  .storefront-care-panel-hero,
+  .storefront-category-tile,
+  .storefront-empty,
+  .storefront-orders,
+  .checkout-payment-panel,
+  .storefront-pharmacy-detail-heading,
+  .storefront-pharmacy-detail-listings,
+  .storefront-quick-actions-grid > button,
+  .storefront-nearby-pharmacy-card,
+  .storefront-footer-trust
+) {
+  border: 1px solid var(--storefront-accent-border, #e2e8f0);
+  border-left: 4px solid var(--storefront-accent, #0f766e);
+}
+
+#root .storefront-page.storefront-customer-marketplace :is(.advanced-ai-card, .market-parity-card) {
+  min-width: 0;
+  border: 1px solid var(--storefront-accent-border, #e2e8f0);
+  border-top: 3px solid var(--storefront-accent, #0f766e);
+  border-radius: 14px;
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--storefront-accent, #0f766e) 7%, transparent);
+}
+
+#root .storefront-page.storefront-customer-marketplace .advanced-ai-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  align-items: stretch;
+  gap: 14px;
+  margin-block: 14px;
+}
+
+#root .storefront-page.storefront-customer-marketplace .advanced-ai-card-grid > .advanced-ai-card {
+  align-content: start;
+  margin: 0;
+}
+
+#root .storefront-page.storefront-customer-marketplace .storefront-directory-category-browser .storefront-category-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+}
+
+#root .storefront-page.storefront-customer-marketplace .storefront-directory-category-browser .storefront-category-tile {
+  display: grid;
+  min-height: 100px;
+  grid-template-columns: 52px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 14px 16px;
+}
+
+#root .storefront-page.storefront-customer-marketplace .storefront-directory-category-browser .storefront-category-icon {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  align-self: center;
+}
+
+#root .storefront-page.storefront-customer-marketplace .storefront-directory-category-browser .storefront-category-tile strong {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+}
+
+#root .storefront-page.storefront-customer-marketplace .storefront-directory-category-browser .storefront-category-tile small {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+  margin-top: 0;
+}
+
+#root .storefront-page:not(.storefront-theme-dark) :is(
+  .storefront-care-drawer,
+  .storefront-care-panel-hero,
+  .storefront-cabinet-intro,
+  .storefront-account-preferences,
+  .storefront-account-identity > div,
+  .storefront-footer-trust,
+  .storefront-footer-trust-grid article,
+  .storefront-footer-help,
+  .checkout-payment-panel,
+  .checkout-itemized-summary,
+  .checkout-safety-summary,
+  .checkout-tracking-status,
+  .advanced-ai-card,
+  .market-parity-card,
+  .caregiver-family-panel,
+  .caregiver-family-card,
+  .caregiver-link-actions form
+) {
+  border-color: var(--storefront-accent-border, #dce8e3);
+  background-color: #fff;
+  color: var(--ink, #1f2937);
+}
+
+#root .storefront-page:not(.storefront-theme-dark) :is(
+  .storefront-care-panel-hero,
+  .storefront-cabinet-intro
+) {
+  background: linear-gradient(135deg, var(--storefront-accent-soft, #e8f6f4), #fff 75%);
+}
+
+#root .storefront-page:not(.storefront-theme-dark) :is(
+  .advanced-ai-eyebrow,
+  .advanced-ai-disclaimer,
+  .market-parity-notice,
+  .market-parity-muted,
+  .storefront-care-panel-hero p,
+  .storefront-account-preferences p,
+  .storefront-footer-trust-grid p,
+  .checkout-payment-disclaimer,
+  .checkout-tracking-status p
+) {
+  color: var(--muted, #52616f);
+}
+
+#root .storefront-page:not(.storefront-theme-dark) .storefront-footer-trust-grid :is(strong, a) {
+  color: var(--ink, #1f2937);
+}
+
+#root .storefront-page:not(.storefront-theme-dark) .storefront-footer-trust-grid a {
+  color: var(--storefront-accent-hover, #086a63);
+}
+
+#root .storefront-page:not(.storefront-theme-dark) .storefront-footer-trust-grid article:last-child > div a {
+  border: 1px solid #efb4ae;
+  border-radius: 999px;
+  background: #fff1f0;
+  color: #a12622;
+  padding: 6px 12px;
+  text-decoration: none;
+}
+
+#root .storefront-page:not(.storefront-theme-dark) .storefront-health-safety .storefront-button.danger {
+  border-color: #b42318;
+  background: #b42318;
+  color: #fff;
+}
+
+#root .storefront-page:not(.storefront-theme-dark) :is(
+  .specialized-workbench-tabs button,
+  .specialized-workbench .advanced-ai-secondary-button,
+  .market-parity-card button.secondary
+) {
+  border-color: var(--storefront-accent-border, #b7dfda);
+  background: #fff;
+  color: var(--storefront-accent-hover, #086a63);
+}
+
+#root .storefront-page:not(.storefront-theme-dark) :is(
+  .specialized-workbench-tabs button:hover,
+  .specialized-workbench .advanced-ai-secondary-button:hover:not(:disabled),
+  .market-parity-card button:hover:not(:disabled)
+) {
+  border-color: var(--storefront-accent, #0b8278);
+  background: var(--storefront-accent-soft, #e8f6f4);
+  color: var(--storefront-accent-hover, #086a63);
+}
+
+#root .storefront-page:not(.storefront-theme-dark) .specialized-workbench-tabs button.is-active {
+  border-color: var(--storefront-accent, #0b8278);
+  background: var(--storefront-accent-soft, #e8f6f4);
+  color: var(--storefront-accent-hover, #086a63);
+  box-shadow: inset 0 0 0 1px var(--storefront-accent-border, #b7dfda);
+}
+
+#root .storefront-page.storefront-theme-dark :is(
+  .storefront-care-drawer,
+  .storefront-care-panel-hero,
+  .storefront-care-tablist,
+  .storefront-cabinet-intro,
+  .storefront-account-preferences,
+  .storefront-account-identity > div,
+  .storefront-footer-trust,
+  .storefront-footer-trust-grid article,
+  .storefront-footer-help,
+  .checkout-payment-panel,
+  .checkout-itemized-summary,
+  .checkout-safety-summary,
+  .checkout-tracking-status,
+  .advanced-ai-card,
+  .market-parity-card,
+  .specialized-workbench-panel,
+  .specialized-feature-form,
+  .specialized-audit-section,
+  .specialized-feature-summary,
+  .specialized-workbench-output,
+  .dose-timeline-windows article,
+  .caregiver-family-panel,
+  .caregiver-link-actions form,
+  .caregiver-family-card,
+  .caregiver-weekly-digest
+) {
+  border-color: var(--theme-dark-border, #3b3852);
+  background-color: var(--theme-dark-surface, #1b1a2a);
+  color: var(--theme-dark-text, #f0eef8);
+}
+
+#root .storefront-page.storefront-theme-dark :is(
+  .storefront-care-panel-hero,
+  .storefront-cabinet-intro,
+  .checkout-itemized-summary,
+  .checkout-safety-summary,
+  .checkout-tracking-status,
+  .specialized-feature-summary,
+  .specialized-workbench-output,
+  .dose-timeline-windows article,
+  .caregiver-family-card
+) {
+  background: var(--theme-dark-raised, #25233a);
+}
+
+#root .storefront-page.storefront-theme-dark :is(
+  .advanced-ai-eyebrow,
+  .advanced-ai-disclaimer,
+  .market-parity-notice,
+  .market-parity-muted,
+  .storefront-care-panel-hero p,
+  .storefront-cabinet-intro p,
+  .storefront-account-preferences p,
+  .storefront-footer-trust-grid p,
+  .storefront-footer-help p,
+  .storefront-footer-trust-grid a,
+  .checkout-payment-disclaimer,
+  .checkout-tracking-status p,
+  .payment-brand-copy small
+) {
+  color: var(--theme-dark-muted, #b8b4cb);
+}
+
+#root .storefront-page.storefront-theme-dark :is(
+  .storefront-footer-trust-grid strong,
+  .checkout-payment-panel h2,
+  .checkout-payment-panel h3,
+  .checkout-payment-panel strong,
+  .specialized-workbench-heading,
+  .specialized-workbench-panel label,
+  .market-parity-card h2
+) {
+  color: var(--theme-dark-text, #f0eef8);
+}
+
+#root .storefront-page.storefront-theme-dark :is(
+  .storefront-page-heading .storefront-eyebrow,
+  .storefront-account-preferences .storefront-eyebrow,
+  .storefront-cabinet-intro .storefront-eyebrow,
+  .storefront-care-panel-hero .storefront-eyebrow,
+  .storefront-footer-trust .storefront-eyebrow,
+  .storefront-footer-help h2,
+  .storefront-care-drawer > summary,
+  .storefront-footer-trust > div > h2
+) {
+  color: var(--storefront-accent-hover);
+}
+
+#root .storefront-page.storefront-theme-dark .checkout-payment-panel :is(dt, .checkout-payment-disclaimer) {
+  color: var(--theme-dark-muted, #b8b4cb);
+}
+
+#root .storefront-page.storefront-theme-dark :is(
+  .checkout-safety-summary p,
+  .checkout-tracking-status p,
+  .checkout-payment-disclaimer,
+  .storefront-cabinet-intro > p:not(.storefront-eyebrow)
+) {
+  color: var(--theme-dark-muted, #b8b4cb);
+}
+
+#root .storefront-page.storefront-theme-dark .storefront-cabinet-intro h2 {
+  color: var(--theme-dark-text, #f0eef8);
+}
+
+#root .storefront-page.storefront-theme-dark .storefront-account-preferences h2 {
+  color: var(--theme-dark-text, #f0eef8);
+}
+
+#root .storefront-page.storefront-theme-dark .storefront-health-safety .storefront-button.danger {
+  border-color: #b42318;
+  background: #b42318;
+  color: #fff;
+}
+
+#root .storefront-page.storefront-theme-dark .storefront-footer-trust-grid article:last-child > div a {
+  border: 1px solid #b75a54;
+  border-radius: 999px;
+  background: #542f34;
+  color: #ffc0b8;
+  padding: 6px 12px;
+  text-decoration: none;
+}
+
+#root .storefront-page.storefront-theme-dark .checkout-payment-panel dd {
+  color: var(--theme-dark-text, #f0eef8);
+}
+
+#root .storefront-page.storefront-theme-dark .storefront-footer-trust-grid :is(strong, a) {
+  color: var(--theme-dark-text, #f0eef8);
+}
+
+#root .storefront-page.storefront-theme-dark .storefront-footer-trust-grid a:not(.storefront-button.danger) {
+  color: var(--storefront-accent-hover);
+}
+
+#root .storefront-page.storefront-theme-dark .storefront-footer-trust-grid .storefront-button.danger {
+  border-color: #b42318;
+  background: #b42318;
+  color: #fff;
+}
+
+#root .storefront-page.storefront-theme-dark .storefront-footer-help button {
+  border-color: var(--storefront-accent);
+  background: var(--storefront-accent);
+  color: #111827;
+}
+
+#root .storefront-page.storefront-theme-dark :is(.storefront-chat-widget-note, .provider-mock-tabs-hint) {
+  color: var(--theme-dark-muted, #b8b4cb);
+}
+
+#root .storefront-page.storefront-theme-dark :is(
+  .specialized-workbench-tabs button,
+  .specialized-workbench .advanced-ai-secondary-button,
+  .market-parity-card button.secondary,
+  .caregiver-link-actions button,
+  .caregiver-family-card button,
+  .caregiver-weekly-digest button
+) {
+  border: 1px solid var(--theme-dark-border, #3b3852);
+  background: var(--theme-dark-raised, #25233a);
+  color: var(--theme-dark-text, #f0eef8);
+}
+
+#root .storefront-page.storefront-theme-dark :is(
+  .specialized-workbench-tabs button:hover,
+  .specialized-workbench .advanced-ai-secondary-button:hover:not(:disabled),
+  .market-parity-card button:hover:not(:disabled),
+  .caregiver-link-actions button:hover:not(:disabled),
+  .caregiver-family-card button:hover:not(:disabled),
+  .caregiver-weekly-digest button:hover:not(:disabled)
+) {
+  border-color: var(--storefront-accent);
+  background: var(--theme-dark-surface, #1b1a2a);
+  color: var(--storefront-accent-hover);
+}
+
+#root .storefront-page.storefront-theme-dark .specialized-workbench-tabs button.is-active {
+  border-color: var(--storefront-accent);
+  background: var(--storefront-accent-soft);
+  color: var(--storefront-accent-hover);
+  box-shadow: inset 0 0 0 1px var(--storefront-accent-border);
+}
+
+#root .storefront-page.storefront-theme-dark :is(
+  .advanced-ai-card,
+  .market-parity-card,
+  .specialized-workbench-panel,
+  .specialized-feature-form,
+  .specialized-audit-section,
+  .caregiver-family-panel,
+  .caregiver-link-actions form
+) {
+  border-radius: 14px;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 16%);
+}
+
+#root .storefront-page.storefront-theme-dark :is(
+  .caregiver-sos-card,
+  .caregiver-sos-card *,
+  .caregiver-sos-offline,
+  .caregiver-sos-offline *,
+  .caregiver-weekly-digest,
+  .caregiver-weekly-digest *
+) {
+  color: #382224;
+}
+
+#root .storefront-page.storefront-theme-dark .caregiver-sos-card {
+  border-color: #d66b68;
+  background: #fff0ee;
+}
+
+#root .storefront-page.storefront-theme-dark .caregiver-sos-card-heading {
+  border-color: #e6aaa6;
+}
+
+#root .storefront-page.storefront-theme-dark .caregiver-sos-card :is(.caregiver-sos-badge, .caregiver-sos-blood strong) {
+  color: #fff;
+}
+
+#root .storefront-page.storefront-theme-dark .caregiver-sos-card .caregiver-sos-blood strong {
+  color: #a72f2f;
+}
+
+#root .storefront-page.storefront-theme-dark .caregiver-sos-offline {
+  border-color: #d8a844;
+  background: #fff4d2;
+}
+
+#root .storefront-page.storefront-theme-dark .caregiver-weekly-digest {
+  border-color: #d8a844;
+  background: #fff5dc;
+}
+
+#root .storefront-page.storefront-theme-dark .caregiver-weekly-digest button {
+  border-color: #805c16;
+  background: #805c16;
+  color: #fff;
+}
+
+#root .storefront-page.storefront-theme-dark .caregiver-family-card-heading .good {
+  background: #214532;
+  color: #b6edc5;
+}
+
+#root .storefront-page.storefront-theme-dark .caregiver-family-card-heading .review {
+  background: #542f34;
+  color: #ffc0b8;
+}
+
+#root .storefront-page.storefront-theme-dark .payment-brand-option {
+  border-color: var(--theme-dark-border, #3b3852);
+  background: linear-gradient(145deg, var(--theme-dark-surface, #1b1a2a), var(--theme-dark-raised, #25233a));
+  color: var(--theme-dark-text, #f0eef8);
+}
+
+#root .storefront-page.storefront-theme-dark .payment-brand-icon {
+  border-color: #fff;
+  background: #fff;
+}
+
+#root .storefront-page.storefront-theme-dark .storefront-footer-trust-grid article > strong {
+  color: var(--theme-dark-text, #f0eef8);
+}
+
+#root .storefront-page.storefront-customer-marketplace > .storefront-chat-widget {
+  right: max(12px, var(--safe-area-right));
+  left: auto;
+  width: min(390px, calc(100vw - 24px - var(--safe-area-left) - var(--safe-area-right)));
+  max-width: calc(100vw - 24px - var(--safe-area-left) - var(--safe-area-right));
+}

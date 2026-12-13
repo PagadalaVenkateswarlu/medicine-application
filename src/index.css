@@ -144,6 +144,56 @@
 html {
   min-width: 320px;
   min-height: 100%;
+  scrollbar-color: #94a3b8 #e2e8f0;
+  scrollbar-width: thin;
+}
+
+html::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+html::-webkit-scrollbar-track {
+  background: #e2e8f0;
+}
+
+html::-webkit-scrollbar-thumb {
+  border: 3px solid #e2e8f0;
+  border-radius: 999px;
+  background: #94a3b8;
+}
+
+html::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+html:has(.storefront-theme-dark),
+html:has(.dark-theme) {
+  scrollbar-color: #849b8c #263a30;
+}
+
+html:has(.storefront-theme-dark)::-webkit-scrollbar-track,
+html:has(.dark-theme)::-webkit-scrollbar-track {
+  background: #263a30;
+}
+
+html:has(.storefront-theme-dark)::-webkit-scrollbar-thumb,
+html:has(.dark-theme)::-webkit-scrollbar-thumb {
+  border-color: #263a30;
+  background: #849b8c;
+}
+
+html[data-theme="high-contrast"] {
+  scrollbar-color: #000 #fff;
+}
+
+html[data-theme="high-contrast"]::-webkit-scrollbar-track {
+  background: #fff;
+}
+
+html[data-theme="high-contrast"]::-webkit-scrollbar-thumb {
+  border-color: #fff;
+  background: #000;
 }
 
 body {
@@ -156,6 +206,13 @@ body {
   letter-spacing: -0.01em;
   color: var(--color-ink);
   background: var(--color-page);
+}
+
+@media (max-width: 319px) {
+  html,
+  body {
+    min-width: 0;
+  }
 }
 
 button,
