@@ -3,6 +3,7 @@ import { apiRequest } from '../lib/api'
 import ClinicQrPad from './ClinicQrPad'
 import PushNotificationsOptIn from './PushNotificationsOptIn'
 import VisionPillScanner from './VisionPillScanner'
+import BrandMark from './ui/BrandMark'
 import './CaregiverAndSosPanel.css'
 
 const SOS_STORAGE_KEY = 'med_app_offline_sos_v1'
@@ -204,9 +205,12 @@ export default function CaregiverAndSosPanel({
       {showSosCard && sosData && (
         <section className="caregiver-sos-card" aria-labelledby="caregiver-sos-title">
           <div className="caregiver-sos-card-heading">
-            <div>
-              <span className="caregiver-sos-badge">Emergency SOS Medical Card</span>
-              <h2 id="caregiver-sos-title">{sosData.fullName}</h2>
+            <div className="caregiver-sos-identity">
+              <BrandMark className="caregiver-sos-brand-mark" decorative />
+              <div>
+                <span className="caregiver-sos-badge">Emergency SOS Medical Card</span>
+                <h2 id="caregiver-sos-title">{sosData.fullName}</h2>
+              </div>
             </div>
             <div className="caregiver-sos-blood">
               <span>Blood Group</span>

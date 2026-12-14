@@ -5350,3 +5350,141 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
   width: min(390px, calc(100vw - 24px - var(--safe-area-left) - var(--safe-area-right)));
   max-width: calc(100vw - 24px - var(--safe-area-left) - var(--safe-area-right));
 }
+
+@media (max-width: 680px) {
+  html:is(
+    [data-text-scale="120"],
+    [data-text-scale="130"],
+    [data-text-scale="140"],
+    [data-text-scale="150"],
+    [data-text-scale="160"],
+    [data-text-scale="170"],
+    [data-text-scale="180"],
+    [data-text-scale="190"],
+    [data-text-scale="200"]
+  ) #root .storefront-page.storefront-customer-marketplace .storefront-header-preferences {
+    flex-wrap: wrap;
+  }
+
+  html:is(
+    [data-text-scale="120"],
+    [data-text-scale="130"],
+    [data-text-scale="140"],
+    [data-text-scale="150"],
+    [data-text-scale="160"],
+    [data-text-scale="170"],
+    [data-text-scale="180"],
+    [data-text-scale="190"],
+    [data-text-scale="200"]
+  ) #root .storefront-page.storefront-customer-marketplace .storefront-header-actions .app-language-selector {
+    width: min(160px, 48vw);
+    min-width: min(128px, 44vw);
+    height: auto;
+    min-height: 48px;
+    flex: 0 1 auto;
+  }
+
+  html:is(
+    [data-text-scale="120"],
+    [data-text-scale="130"],
+    [data-text-scale="140"],
+    [data-text-scale="150"],
+    [data-text-scale="160"],
+    [data-text-scale="170"],
+    [data-text-scale="180"],
+    [data-text-scale="190"],
+    [data-text-scale="200"]
+  ) #root .storefront-page.storefront-customer-marketplace .storefront-language-toggle {
+    width: 100%;
+    height: auto;
+    min-height: 48px;
+  }
+
+  html:is(
+    [data-text-scale="120"],
+    [data-text-scale="130"],
+    [data-text-scale="140"],
+    [data-text-scale="150"],
+    [data-text-scale="160"],
+    [data-text-scale="170"],
+    [data-text-scale="180"],
+    [data-text-scale="190"],
+    [data-text-scale="200"]
+  ) #root .storefront-page.storefront-customer-marketplace .storefront-language-value {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  html:is(
+    [data-text-scale="120"],
+    [data-text-scale="130"],
+    [data-text-scale="140"],
+    [data-text-scale="150"],
+    [data-text-scale="160"],
+    [data-text-scale="170"],
+    [data-text-scale="180"],
+    [data-text-scale="190"],
+    [data-text-scale="200"]
+  ) #root .storefront-page.storefront-customer-marketplace .storefront-header-customer-actions .storefront-customer-signin {
+    width: max-content;
+    min-width: max-content;
+    flex: 0 0 auto;
+    padding-inline: 12px;
+    white-space: nowrap;
+  }
+
+  html:is(
+    [data-text-scale="120"],
+    [data-text-scale="130"],
+    [data-text-scale="140"],
+    [data-text-scale="150"],
+    [data-text-scale="160"],
+    [data-text-scale="170"],
+    [data-text-scale="180"],
+    [data-text-scale="190"],
+    [data-text-scale="200"]
+  ) #root .storefront-page.storefront-customer-marketplace .storefront-destination-nav {
+    display: flex;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    touch-action: pan-x;
+  }
+
+  html:is(
+    [data-text-scale="120"],
+    [data-text-scale="130"],
+    [data-text-scale="140"],
+    [data-text-scale="150"],
+    [data-text-scale="160"],
+    [data-text-scale="170"],
+    [data-text-scale="180"],
+    [data-text-scale="190"],
+    [data-text-scale="200"]
+  ) #root .storefront-page.storefront-customer-marketplace .storefront-destination-nav button {
+    width: max-content;
+    min-width: max-content;
+    flex: 0 0 auto;
+    flex-direction: row;
+    gap: 8px;
+    padding-inline: 12px;
+    white-space: nowrap;
+  }
+
+  html:is(
+    [data-text-scale="120"],
+    [data-text-scale="130"],
+    [data-text-scale="140"],
+    [data-text-scale="150"],
+    [data-text-scale="160"],
+    [data-text-scale="170"],
+    [data-text-scale="180"],
+    [data-text-scale="190"],
+    [data-text-scale="200"]
+  ) #root .storefront-page.storefront-customer-marketplace .storefront-destination-label-mobile {
+    white-space: nowrap;
+  }
+}

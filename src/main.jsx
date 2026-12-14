@@ -7,15 +7,21 @@ import { CustomerStorefront } from './Storefront.jsx'
 import PageScrollProgress from './PageScrollProgress.jsx'
 import './VisualPolish.css'
 import { AccessibilityProvider } from './context/AccessibilityContext'
+import { AppShell, ToastProvider } from './components/ui'
+import './components/ui/ui.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <AccessibilityProvider>
       <LocaleProvider>
-        <PageScrollProgress />
-        {['/shop', '/orders', '/cabinet', '/health-hub', '/account'].includes(window.location.pathname)
-          ? <CustomerStorefront />
-          : <App />}
+        <AppShell>
+          <ToastProvider>
+            <PageScrollProgress />
+            {['/shop', '/orders', '/cabinet', '/health-hub', '/account'].includes(window.location.pathname)
+              ? <CustomerStorefront />
+              : <App />}
+          </ToastProvider>
+        </AppShell>
       </LocaleProvider>
     </AccessibilityProvider>
   </StrictMode>,

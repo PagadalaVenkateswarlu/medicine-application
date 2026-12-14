@@ -14,22 +14,41 @@ and assets remain original.
 |---|---|---|
 | Brand primary | `#0F766E` | Primary actions, active navigation, links |
 | Brand dark | `#115E59` | Hover/pressed states and high-emphasis text |
+| Brand highlight | `#10B981` | Mark details and mint accents |
 | Soft surface | `#F0FDFA` | Highlighted clinical surfaces |
+| AI accent | `#4F46E5` / `#EEF2FF` | Consented AI surfaces only |
 | Page background | `#F8FAFC` | Main canvas |
 | Surface | `#FFFFFF` | Cards, fields, dialogs |
 | Primary text | `#0F172A` | Headings and body copy |
 | Secondary text | `#475569` | Supporting copy |
 | Border | `#E2E8F0` | Card and form boundaries |
-| Success | `#15803D` | Verified/completed states with text/icon |
+| Success | `#047857` | Verified/completed states with text/icon |
 | Warning | `#B45309` | Review/expiring states with text/icon |
 | Error | `#B91C1C` | Blocked/failed states with text/icon |
 | Information | `#1D4ED8` | Neutral informational state |
+| Demo | `#475569` / `#F1F5F9` | Synthetic or demo-only information |
 | Spacing | 4, 8, 12, 16, 24, 32, 40, 48 px | 4-point spacing scale |
-| Radius | `12px` cards/panels; `10px` buttons | Cards, fields, buttons, and panels |
+| Radius | `12px` cards/panels; `10px` controls | Cards, fields, buttons, and panels |
 | Type scale | 12, 14, 16, 20, 24, 32 px | Caption through page title |
 | Display font | `Plus Jakarta Sans` | Headings, bundled locally |
 | Body/numeric font | `Atkinson Hyperlegible` | Body text, medicines, and numbers |
 | Indic fallbacks | Noto Sans Telugu, Devanagari, Tamil, Kannada | Script-specific local fonts |
+
+The shared tokens live in `src/styles/tokens.css` and are imported by
+`src/index.css`. Tailwind CSS 4 is configured through `@tailwindcss/vite` and
+the CSS-first `@import "tailwindcss"` entry; this project intentionally does
+not add a v3 `tailwind.config.js`, PostCSS, or Autoprefixer pipeline. Tailwind 4's
+Vite integration handles the build pipeline. The UI foundation uses `clsx` and
+`tailwind-merge` for safe class composition, Lucide for icons, Framer Motion for
+reduced-motion-aware drawer/sheet transitions, Radix UI for accessible
+headless controls, and Recharts for data supplied by real application records.
+Charts must not invent clinical, inventory, or demand values.
+
+The geometric teal-and-emerald shield/cross/pulse mark is implemented in
+`src/components/ui/BrandMark.jsx`, used by the existing `MedVBrand`
+header/shell component and offline SOS card, and mirrored in `public/medv.svg`
+for the web favicon. The wordmark remains MedVaidya; the store name is
+available to assistive technology as Venkateswara Medical Store.
 
 Text and control contrast must be checked against WCAG 2.2 AAA where applicable;
 this is not a claim of full-app accessibility certification. Never rely on
@@ -54,6 +73,18 @@ color alone for medicine status, Rx/OTC state, or safety outcomes.
 
 ## Component contract
 
+- Shared UI primitives are exported from `src/components/ui/index.js`:
+  `AppShell`, `BrandMark`, `Card`, `StatCard`, `StatusBadge`, `SafetyBanner`,
+  `SlideOverDrawer`, `BottomSheet`, `EmptyState`, `SkeletonCard`, and
+  `ToastProvider`. Radix wrappers provide tabs, switches, tooltips, and
+  dropdown menus. The shell and toast region are mounted at the application
+  root; the remaining components are available for incremental migration of
+  existing screens, not a claim that every legacy screen has been rewritten.
+- `StatCard` renders an optional sparkline only when a caller supplies at least
+  two numeric data points; it has no generated/demo default values.
+- Drawer and bottom-sheet overlays use Radix Dialog for focus management and
+  Framer Motion for transitions, with reduced-motion preferences respected and
+  safe-area spacing for mobile WebViews.
 - **Buttons and icon buttons:** minimum 44px desktop and 48px mobile; clear focus,
   disabled, loading, and destructive states; accessible name for icon-only
   actions.
@@ -179,6 +210,9 @@ illustrative or demo-only content visibly identified as such.
   screen-reader labels, zoom/reflow, and non-color state cues.
 - Respect `prefers-reduced-motion` and `prefers-color-scheme`; keep dark-mode
   colors independently contrast-tested.
+- At mobile widths and 120–200% text-size settings, header preferences reflow
+  and the labelled customer destination bar becomes horizontally scrollable so
+  controls and labels do not get compressed or clipped.
 - Keep core flows usable at 320 CSS px, with large touch targets and no
   horizontal scrolling except labelled tab/navigation strips.
 - Keep the floating pharmacy-support panel separate from page content: align it

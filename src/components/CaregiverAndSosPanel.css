@@ -2,6 +2,8 @@
 .caregiver-sos-offline { border-left: 4px solid #b7791f; border-radius: 8px; background: #fff7d6; color: #704a0b; padding: 12px 14px; font-size: 14px; font-weight: 700; }
 .caregiver-sos-card { border: 2px solid #b93f3f; border-radius: 14px; background: #fff4f3; padding: 18px; box-shadow: 0 8px 24px rgb(120 45 45 / 10%); }
 .caregiver-sos-card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 1px solid #ecc6c3; padding-bottom: 12px; }
+.caregiver-sos-identity { display: flex; min-width: 0; align-items: center; gap: 12px; }
+.caregiver-sos-brand-mark { width: 40px; height: 40px; }
 .caregiver-sos-badge { display: inline-block; border-radius: 999px; background: #b93f3f; color: #fff; padding: 5px 9px; font-size: 11px; font-weight: 800; text-transform: uppercase; }
 .caregiver-sos-card-heading h2 { margin-top: 6px; font-size: 22px; }
 .caregiver-sos-blood { text-align: right; }
