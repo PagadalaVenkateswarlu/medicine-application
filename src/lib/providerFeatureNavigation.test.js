@@ -4,6 +4,7 @@ import {
   customerTabs,
   featureCategories,
   getFeatureCategories,
+  storeWorkspaceGroups,
   storeTabs,
 } from './providerFeatureNavigation.js'
 
@@ -21,4 +22,24 @@ test('each feature category and feature identifier is unique', () => {
   assert.equal(new Set(featureCategories.map(({ id }) => id)).size, featureCategories.length)
   const allCategoryTabIds = featureCategories.flatMap(({ tabs }) => tabs)
   assert.equal(new Set(allCategoryTabIds).size, allCategoryTabIds.length)
+})
+
+test('store workspace groups cover dashboard sections once', () => {
+  const ids = storeWorkspaceGroups.map(({ id }) => id)
+  const groupedLabels = storeWorkspaceGroups.flatMap(({ items }) => items.map(([label]) => label))
+
+  assert.equal(new Set(ids).size, ids.length)
+  assert.equal(new Set(groupedLabels).size, groupedLabels.length)
+  assert.equal(storeWorkspaceGroups.length, 5)
+  assert.ok(storeWorkspaceGroups.every(({ description, icon }) => description && icon))
+  assert.deepEqual(storeWorkspaceGroups.map(({ label }) => label), [
+    'Counter & Orders',
+    'Inventory & FEFO',
+    'H1 & Safety Logs',
+    'Forecast & AI',
+    'Store Profile',
+  ])
+  const primaryLabels = storeWorkspaceGroups.flatMap(({ items }) => items.map(([label]) => label))
+  assert.ok(!primaryLabels.includes('Pharmacy OS'))
+  assert.ok(primaryLabels.includes('Feature status'))
 })

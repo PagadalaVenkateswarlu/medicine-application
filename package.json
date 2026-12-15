@@ -10,7 +10,7 @@
     "build:demo": "node scripts/run-demo.mjs build",
     "mobile:build": "node scripts/build-mobile.mjs",
     "mobile:demo": "node scripts/build-mobile-demo.mjs",
-    "test:demo": "node --test src/lib/localDemoApi.test.js src/lib/medicineShareRules.test.js src/lib/medicineShareApi.test.js src/lib/mockMarketplaceSafety.test.js src/lib/mockAiOrchestrator.test.js src/lib/featurePhotoCatalog.test.js src/lib/supportContact.test.js src/lib/providerFeatureNavigation.test.js src/lib/customerFeatureNavigation.test.js scripts/production-build-policy.test.js scripts/localization-coverage.test.js src/lib/themePreference.test.js src/lib/accessibilityPreferences.test.js",
+    "test:demo": "node --test src/lib/localDemoApi.test.js src/lib/medicineShareRules.test.js src/lib/medicineShareApi.test.js src/lib/mockMarketplaceSafety.test.js src/lib/mockAiOrchestrator.test.js src/lib/featurePhotoCatalog.test.js src/lib/supportContact.test.js src/lib/providerFeatureNavigation.test.js src/lib/customerFeatureNavigation.test.js src/lib/clinicalTokens.test.js src/lib/dashboardPrimitives.test.js src/lib/consumerHealthUpgrade.test.js src/lib/pharmacyCommandCenter.test.js src/lib/featureModules.test.js src/lib/feedbackSystem.test.js src/lib/feedbackTriage.test.js src/lib/responsiveAccessibility.test.js src/lib/threeVariantShell.test.js src/lib/unifiedRouting.test.js src/lib/upgradeReadyFeatures.test.js scripts/production-build-policy.test.js scripts/localization-coverage.test.js src/lib/themePreference.test.js src/lib/accessibilityPreferences.test.js",
     "check:i18n": "node scripts/check_i18n_keys.mjs",
     "test:backend": "bash scripts/run-backend-tests.sh",
     "lint": "oxlint",
@@ -31,6 +31,7 @@
     "@radix-ui/react-tabs": "^1.2.4",
     "@radix-ui/react-tooltip": "^1.4.4",
     "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/react-query": "^5.108.7",
     "clsx": "^2.1.1",
     "framer-motion": "^15.0.2",
     "lucide-react": "^0.468.0",
@@ -39,7 +40,10 @@
     "react-dom": "^19.3.1",
     "recharts": "^3.11.3",
     "tailwind-merge": "^3.7.3",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "^4.3.5",
+    "vite-plugin-pwa": "^2.0.0",
+    "workbox-window": "^7.4.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.1.0",

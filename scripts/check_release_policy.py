@@ -56,6 +56,45 @@ _UNRESOLVED_PLACEHOLDER = re.compile(
     r"__REQUIRED_[A-Z0-9_]+__|\bYOUR_[A-Z0-9_]+\b"
 )
 _ENABLED_VALUES = frozenset({"1", "true", "yes", "on"})
+FORBIDDEN_PAYMENT_BRAND_NAMES = re.compile(
+    r"\b(?:PhonePe|GPay|Google Pay|Paytm|Razorpay|Mastercard|Visa|RuPay|BHIM)\b",
+    re.I,
+)
+
+
+def _frontend_payment_brand_errors(root: Path) -> list[str]:
+    errors: list[str] = []
+    src = root / "src"
+    if not src.is_dir():
+        return []
+    for path in sorted(src.rglob("*")):
+        if path.is_file() and path.suffix.lower() == ".jsx":
+            for match in FORBIDDEN_PAYMENT_BRAND_NAMES.findall(path.read_text(encoding="utf-8")):
+                errors.append(
+                    f"{path}: forbidden third-party payment brand/name {match!r}."
+                )
+    return errors
+
+
+def _community_feedback_migration_errors(root: Path) -> list[str]:
+    errors: list[str] = []
+    migrations_dir = root / "backend/migrations/versions"
+    if not migrations_dir.is_dir():
+        return []
+    migration_files = [
+        path for path in migrations_dir.glob("*.py")
+        if "community_feedback" in path.name
+    ]
+    if not migration_files:
+        return ["Community feedback migration is missing."]
+    exact = migrations_dir / "20261227_0037_community_feedback.py"
+    if not exact.is_file():
+        errors.append("Expected migration filename is missing: 20261227_0037_community_feedback.py.")
+    for path in migration_files:
+        text = path.read_text(encoding="utf-8")
+        if "FORCE ROW LEVEL SECURITY" not in text:
+            errors.append(f"{path}: community_feedback must enable FORCE ROW LEVEL SECURITY.")
+    return errors
 
 
 def _section_values(text: str, section: str) -> dict[str, list[str]]:
@@ -143,6 +182,8 @@ def check_release_policy(
     """Return policy violations found in deployment configuration and CI env."""
     root = Path(root)
     errors: list[str] = []
+    errors.extend(_frontend_payment_brand_errors(root))
+    errors.extend(_community_feedback_migration_errors(root))
     config_path = root / "deploy/k8s/10-config.yaml"
     if not config_path.is_file():
         return [f"Required deployment config is missing: {config_path}."]

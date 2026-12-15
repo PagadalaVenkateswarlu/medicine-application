@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import ModernSubTabs from './ui/ModernSubTabs'
 import { apiRequest, publicApiRequest } from '../lib/api'
 import './AdvancedAiCards.css'
 
@@ -548,9 +549,12 @@ export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = f
         {demoMode && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
       </div>
       <p className="advanced-ai-disclaimer">Demo actions never contact providers or write customer records. Live actions require customer authentication, applicable consent, and enabled server features.</p>
-      <nav className="specialized-workbench-tabs" aria-label="Customer feature tools">
-        {visibleTabs.map(([id, label]) => <button key={id} type="button" className={activeTab === id ? 'is-active' : ''} aria-current={activeTab === id ? 'page' : undefined} onClick={() => selectTab(id)}>{label}</button>)}
-      </nav>
+      <ModernSubTabs
+        label="Customer feature tools"
+        value={activeTab}
+        onChange={selectTab}
+        tabs={visibleTabs.map(([id, label]) => ({ id, label }))}
+      />
 
       {['care', 'guidance', 'mcp'].includes(activeTab) && <div className="specialized-workbench-panel">
         <h3 className="specialized-workbench-heading">Optional AI care-data consent</h3>

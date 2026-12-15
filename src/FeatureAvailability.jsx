@@ -170,7 +170,7 @@ const featureCatalog = [
     audiences: ['customer', 'store'],
     title: 'Payments',
     readiness: 'Scaffold',
-    details: 'The local Razorpay-named test flow simulates checkout and refund states only. It never collects funds or connects to Razorpay.',
+    details: 'The local payment-gateway-named test flow simulates checkout and refund states only. It never collects funds or connects to a payment gateway.',
     customerTarget: 'provider-tab-customer-payment_request',
   },
   {

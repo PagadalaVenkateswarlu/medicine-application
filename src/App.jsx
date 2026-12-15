@@ -24,6 +24,10 @@ import ReadAloudButton from './ReadAloudButton'
 import { StorefrontAdmin, StorefrontChatInbox, StorefrontProfile } from './Storefront'
 import VoiceInputButton from './VoiceInputButton'
 import { getUrlTab, setUrlTab } from './utils/platformNavigation'
+import { storeWorkspaceGroups } from './lib/providerFeatureNavigation'
+import ModernSubTabs from './components/ui/ModernSubTabs'
+import { EmptyStatePanel, KpiStatCard } from './components/ui/DashboardPrimitives'
+import PharmacyCommandCenter from './pages/PharmacyCommandCenter'
 import {
   applyActionCode,
   confirmPasswordReset,
@@ -56,12 +60,7 @@ function supplierSearchUrl(supplier, medicine) {
   return `https://www.google.com/search?q=${encodeURIComponent(search)}`
 }
 
-const navGroups = [
-  { id: 'orders', label: 'Orders & Pharmacist Queue', items: [['Overview', 'grid'], ['Online orders', 'globe'], ['Sales', 'trend'], ['Bills', 'receipt'], ['Purchases', 'cart'], ['Customer chat', 'chat'], ['Customer history', 'users']] },
-  { id: 'inventory', label: 'Inventory & Smart Importer', items: [['Inventory', 'box'], ['Out of stock', 'alert'], ['New medicines', 'bookmark'], ['Connections', 'link'], ['Smart import', 'grid'], ['Pharmacy OS', 'grid']] },
-  { id: 'compliance', label: 'Compliance & Analytics', items: [['Analytics', 'chart'], ['Reports', 'chart'], ['Calendar', 'calendar'], ['Notifications', 'inbox'], ['AI insights', 'spark'], ['Feature status', 'spark']] },
-  { id: 'profile', label: 'Store Profile & Team', items: [['Profile', 'store'], ['Team access', 'users'], ['Privacy & data', 'users']] },
-]
+const navGroups = storeWorkspaceGroups
 
 function workspaceForPage(page) {
   return navGroups.find(({ items }) => items.some(([label]) => label === page))?.id || 'orders'
@@ -513,6 +512,8 @@ function App() {
     ? workspaceSelection.id
     : workspaceForPage(active)
   const activeWorkspace = navGroups.find(({ id }) => id === activeWorkspaceId) || navGroups[0]
+  const visibleWorkspaceGroups = navGroups.filter((group) =>
+    authRole === 'owner' || group.items.some(([label]) => staffCanAccessPage(label, staffPermissions)))
   useEffect(() => {
     setUrlTab(active)
   }, [active])
@@ -1721,18 +1722,29 @@ function App() {
           </button>
         </div> : <>
           <div className="owner-workspace-tabs" role="tablist" aria-label={t('Store workspaces')}>
-            {navGroups
-              .filter((group) => authRole === 'owner' || group.items.some(([label]) => staffCanAccessPage(label, staffPermissions)))
-              .map((group) => <button
+            {visibleWorkspaceGroups
+              .map((group, index) => <button
                 key={group.id}
                 id={`workspace-tab-${group.id}`}
                 type="button"
                 role="tab"
                 aria-selected={activeWorkspaceId === group.id}
                 aria-controls="owner-workspace-panel"
+                title={t(group.description)}
                 className={activeWorkspaceId === group.id ? 'is-active' : ''}
                 onClick={() => navigateToWorkspace(group.id)}
-              >{t(group.label)}</button>)}
+                onKeyDown={(event) => {
+                  if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
+                  event.preventDefault()
+                  const nextIndex = event.key === 'Home'
+                    ? 0
+                    : event.key === 'End'
+                      ? visibleWorkspaceGroups.length - 1
+                      : (index + (event.key === 'ArrowRight' ? 1 : -1) + visibleWorkspaceGroups.length) % visibleWorkspaceGroups.length
+                  navigateToWorkspace(visibleWorkspaceGroups[nextIndex].id)
+                  document.getElementById(`workspace-tab-${visibleWorkspaceGroups[nextIndex].id}`)?.focus()
+                }}
+              ><Icon name={group.icon} size={16} /><span><strong>{t(group.label)}</strong><small>{t(group.description)}</small></span></button>)}
           </div>
           <div
             className="nav-group"
@@ -1743,7 +1755,7 @@ function App() {
             <div className="nav-group-label">{t(activeWorkspace.label)}</div>
             {activeWorkspace.items
               .filter(([label]) => authRole === 'owner' || staffCanAccessPage(label, staffPermissions))
-              .map(([label, icon]) => <button key={label} className={`nav-item ${active === label ? 'active' : ''}`} onClick={() => navigateToSection(label)}>
+              .map(([label, icon]) => <button key={label} className={`nav-item ${active === label ? 'active' : ''}`} aria-current={active === label ? 'page' : undefined} onClick={() => navigateToSection(label)}>
                 <Icon name={icon} size={17} /><span>{t(label)}</span>
                 {label === 'Out of stock' && outOfStock.length > 0 && <span className="nav-count">{outOfStock.length}</span>}
                 {label === 'Online orders' && <span className="nav-count nav-count-green">{onlineOrders.length}</span>}
@@ -1760,7 +1772,7 @@ function App() {
 
     <main className="main-panel">
       <header className="topbar">
-        <div className="breadcrumb"><span>{t('Workspace')}</span><span className="crumb-slash">/</span><strong>{t(active)}</strong></div>
+        <div className="breadcrumb"><span>{t(activeWorkspace.label)}</span><span className="crumb-slash">/</span><strong>{t(active)}</strong></div>
         <div className="topbar-actions">
           <span className="today-label">{formatLocalizedDate(new Date(), language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
           {authRole !== 'platform_admin' && <button className="tour-button" onClick={startTour} aria-label={`${t('Tour section')}: ${t(active)}`} aria-expanded={tourOpen}><span className="tour-button-icon"><Icon name="compass" size={16} /><i><Icon name="spark" size={9} /></i></span><span className="tour-button-copy"><strong>{t('Tour section')}</strong></span><Icon name="arrow" size={14} /></button>}
@@ -1782,7 +1794,15 @@ function App() {
       </header>
 
       <div className="page-content">
-        {active === 'Overview' && <Overview medicines={medicines} sales={sales} stockCount={stockCount} lowStock={lowStock} outOfStock={outOfStock} orderCount={onlineOrders.length} setActive={navigateToSection} onNewSale={() => openTransaction('sale')} canRecordSale={authRole === 'owner' || staffPermissions.includes('sales')} isStaff={authRole === 'staff'} />}
+        {active === 'Overview' && authRole === 'owner' && <PharmacyCommandCenter
+          medicines={medicines}
+          orders={onlineOrders}
+          canManagePharmacistActions
+          isDemoMode={isDevAuthUser(authUser)}
+          onCounterSale={() => openTransaction('sale')}
+          onNavigate={navigateToSection}
+        />}
+        {active === 'Overview' && authRole === 'staff' && <Overview medicines={medicines} sales={sales} stockCount={stockCount} lowStock={lowStock} outOfStock={outOfStock} orderCount={onlineOrders.length} setActive={navigateToSection} onNewSale={() => openTransaction('sale')} canRecordSale={staffPermissions.includes('sales')} isStaff />}
         {(active === 'Inventory' || active === 'Out of stock') && <Inventory medicines={filteredMedicines} allMedicines={medicines} query={query} setQuery={setQuery} onSearch={(value = query) => setInventorySearchQuery(value)} category={category} setCategory={setCategory} sort={sort} setSort={setSort} isOut={active === 'Out of stock'} isDemoMode={isDevAuthUser(authUser)} onAdd={() => setModal(true)} onDelete={deleteMedicine} onTogglePublic={toggleMedicineListing} onUploadImage={uploadMedicinePhoto} onRemoveImage={removeMedicinePhoto} onEditLabelInformation={setLabelInfoMedicine} canManageInventory={authRole === 'owner'} canManagePublic={authRole === 'owner'} />}
         {active === 'Sales' && authRole === 'owner' && <Transactions kind="Sales" records={sales} onRecord={() => openTransaction('sale')} />}
         {active === 'Sales' && authRole === 'staff' && <StaffSales medicines={medicines} canViewInventory={staffPermissions.includes('inventory')} onRecord={() => openTransaction('sale')} onSearchInventory={() => navigateToSection('Inventory')} onViewOutOfStock={() => navigateToSection('Out of stock')} />}
@@ -2193,22 +2213,32 @@ function Bills({ sales, purchases, onPrintBill, onRecordSale, onRecordPurchase }
   return <>
     <PageHeading eyebrow="YOUR STORE’S FINANCIAL RECORDS" title="Bills & transaction history." description="Print a customer-ready receipt or review sales and received purchases saved to your store account." action={<button className="primary-button" onClick={recordAction}><Icon name="plus" size={16} /> {t(isSales ? 'Record a sale' : 'Record a purchase')}</button>} />
     <div className="stats-grid bills-stats">
-      <StatCard label="Sales bills" value={sales.length.toLocaleString(language)} change="Saved customer sales" caption={translateTemplate(t, '{amount} · select to view', { amount: money(salesTotal) })} icon="receipt" tone="mint" onClick={() => setView('sales')} />
-      <StatCard label="Purchase records" value={purchases.length.toLocaleString(language)} change="Received stock entries" caption={translateTemplate(t, '{amount} · select to view', { amount: money(purchasesTotal) })} icon="cart" tone="blue" onClick={() => setView('purchases')} />
-      <StatCard label="Sales total" value={money(salesTotal)} change="Across saved bills" caption={translateTemplate(t, '{count} units sold · select to view', { count: sales.reduce((sum, record) => sum + Number(record.quantity || 0), 0).toLocaleString(language) })} icon="trend" tone="lavender" onClick={() => setView('sales')} />
-      <StatCard label="Purchases total" value={money(purchasesTotal)} change="Across saved purchases" caption={translateTemplate(t, '{count} units received · select to view', { count: purchases.reduce((sum, record) => sum + Number(record.quantity || 0), 0).toLocaleString(language) })} icon="box" tone="peach" onClick={() => setView('purchases')} />
+      <KpiStatCard label="Sales bills" value={sales.length.toLocaleString(language)} delta="Saved" deltaTone="safe" caption={translateTemplate(t, '{amount} · select to view', { amount: money(salesTotal) })} onClick={() => setView('sales')} />
+      <KpiStatCard label="Purchase records" value={purchases.length.toLocaleString(language)} delta="Received" deltaTone="safe" caption={translateTemplate(t, '{amount} · select to view', { amount: money(purchasesTotal) })} onClick={() => setView('purchases')} />
+      <KpiStatCard label="Sales total" value={money(salesTotal)} delta="Saved" deltaTone="safe" caption={translateTemplate(t, '{count} units sold · select to view', { count: sales.reduce((sum, record) => sum + Number(record.quantity || 0), 0).toLocaleString(language) })} onClick={() => setView('sales')} />
+      <KpiStatCard label="Purchases total" value={money(purchasesTotal)} delta="Received" deltaTone="safe" caption={translateTemplate(t, '{count} units received · select to view', { count: purchases.reduce((sum, record) => sum + Number(record.quantity || 0), 0).toLocaleString(language) })} onClick={() => setView('purchases')} />
     </div>
     <section className="panel transaction-panel bills-panel">
       <div className="panel-heading bills-heading" data-tour-target="Bills">
         <div><span className="panel-kicker">{t('SAVED ON THIS DEVICE')}</span><h2>{t(isSales ? 'Customer sales bills' : 'Purchase history')}</h2></div>
-        <div className="bill-tabs items-stretch" role="tablist" aria-label={t('Bill history type')}>
-          <button type="button" role="tab" aria-selected={isSales} className={isSales ? 'active' : ''} onClick={() => setView('sales')}>{t('Sales bills')} <span>{sales.length}</span></button>
-          <button type="button" role="tab" aria-selected={!isSales} className={!isSales ? 'active' : ''} onClick={() => setView('purchases')}>{t('Purchases')} <span>{purchases.length}</span></button>
-        </div>
+        <ModernSubTabs
+          label={t('Bill history type')}
+          value={isSales ? 'sales' : 'purchases'}
+          onChange={(nextView) => setView(nextView)}
+          tabs={[
+            { id: 'sales', label: t('Sales bills'), count: sales.length },
+            { id: 'purchases', label: t('Purchases'), count: purchases.length },
+          ]}
+        />
       </div>
       {records.length ? <div className="bill-table-wrap"><table className="data-table bill-table"><thead><tr><th>{t(isSales ? 'BILL / CUSTOMER' : 'PURCHASE / SUPPLIER')}</th><th>{t('MEDICINE')}</th><th>{t('QTY')}</th><th>{t(isSales ? 'UNIT PRICE' : 'UNIT COST')}</th><th>{t('DATE & TIME')}</th><th>{t('AMOUNT')}</th>{isSales && <th></th>}</tr></thead><tbody>
         {records.map((record) => <tr key={record.id}><td><div className="company-cell"><strong>{record.reference}</strong><span>{isSales ? (record.customer || t('Walk-in customer')) : record.company}</span></div></td><td>{record.medicine}</td><td>{record.quantity}</td><td>{money(record.unitPrice)}</td><td className="expiry-cell">{record.date}</td><td className="price-cell">{money(record.amount)}</td>{isSales && <td><button type="button" className="text-button print-button" onClick={() => onPrintBill(record)}><Icon name="print" size={14} /> {t('Print')}</button></td>}</tr>)}
-      </tbody></table></div> : <div className="empty-state bills-empty"><span className="empty-state-icon"><Icon name={isSales ? 'receipt' : 'cart'} size={21} /></span><strong>{t(isSales ? 'No sales bills yet' : 'No purchase records yet')}</strong><p>{t(isSales ? 'Record a sale to create a customer bill you can print or save as PDF.' : 'Record a received purchase to start building your purchase history.')}</p><button className="secondary-button" onClick={recordAction}><Icon name="plus" size={14} /> {t(isSales ? 'Record a sale' : 'Record a purchase')}</button></div>}
+      </tbody></table></div> : <EmptyStatePanel
+        title={t(isSales ? 'No sales bills yet' : 'No purchase records yet')}
+        description={t(isSales ? 'Record a sale to create a customer bill you can print or save as PDF.' : 'Record a received purchase to start building your purchase history.')}
+        actionLabel={t(isSales ? 'Record a sale' : 'Record a purchase')}
+        onAction={recordAction}
+      />}
     </section>
     <div className="footnote-card"><span className="footnote-icon"><Icon name="receipt" size={17} /></span><p><strong>{t('Clear records, ready when you need them.')}</strong><br />{t("Sales bills and purchase history are saved to your account. Use Print on a sales bill to print it or choose Save as PDF in your browser's print dialog.")}</p></div>
   </>

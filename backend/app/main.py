@@ -139,6 +139,8 @@ from app.api import privacy_and_push, vision_scanner
 from app.api import store_compliance_audit
 from app.api import fde_onboarding
 from app.api import clinical_care
+from app.api import feedback
+from app.api import admin_feedback
 from app.agents.orchestrator import router as agents_router
 from app.agents.clinical_graph_rag import router as clinical_graph_rag_router
 from app.mcp.server import router as mcp_router
@@ -267,6 +269,8 @@ app.include_router(agents_router)
 app.include_router(clinical_graph_rag_router)
 app.include_router(fde_onboarding.router)
 app.include_router(clinical_care.router)
+app.include_router(feedback.router)
+app.include_router(admin_feedback.router)
 
 
 @app.middleware("http")

@@ -98,9 +98,11 @@ export function AccessibilityProvider({ children }) {
     if (themeMode === 'high-contrast') {
       document.documentElement.setAttribute('data-theme', 'high-contrast')
       document.documentElement.dataset.accessibilityContrast = 'high'
+      document.documentElement.dataset.contrast = 'high'
     } else {
       document.documentElement.removeAttribute('data-theme')
       document.documentElement.dataset.accessibilityContrast = 'normal'
+      document.documentElement.dataset.contrast = 'normal'
     }
   }, [themeMode])
 
@@ -117,7 +119,7 @@ export function AccessibilityProvider({ children }) {
       )
     } catch {}
     document.documentElement.dataset.textScale = String(clamped)
-    document.documentElement.style.fontSize = `${clamped}%`
+    document.documentElement.style.setProperty('--user-font-scale', String(clamped / 100))
   }, [textScale, themeMode])
 
   function toggleHighContrast() {

@@ -603,13 +603,10 @@ We do not diagnose, recommend treatment, or suggest medicine substitutes.
 Transparent payments
 No online payment is collected. Confirm payment arrangements directly with the pharmacy.
 Payment options preview
-Google Pay
-Mastercard
-PhonePe
-Paytm
-Visa
-RuPay
-BHIM UPI
+UPI Instant
+Cards & NetBanking
+Pay at Pharmacy Counter
+Insurance / TPA Pre-Check
 preview only
 Choose a method to preview it. No payment link is connected; no payment can be made.
 Preview only. No payment link is connected; no payment was started or collected.

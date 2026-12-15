@@ -1,4 +1,4 @@
-import PaymentBrandBar from './PaymentBrandBar'
+import PaymentMethodTiles from './PaymentMethodTiles'
 import HealthcareIllustration from './HealthcareIllustrations'
 
 function PaymentStatus({ children, tone = 'unavailable' }) {
@@ -70,8 +70,8 @@ export default function CheckoutPaymentPanel({ items = [], subtotal = 0, order =
         <div className="checkout-payment-right">
           <HealthcareIllustration kind="payment" className="checkout-payment-art" />
           <h3>Choose a payment preference</h3>
-          <PaymentBrandBar />
-          <p className="checkout-payment-disclaimer">Razorpay Route split-pay is not enabled for customer requests. This preference is not sent to the pharmacy or a payment provider.</p>
+          <PaymentMethodTiles />
+          <p className="checkout-payment-disclaimer">Live split-pay is not enabled for customer requests. This preference is not sent to the pharmacy or a payment provider.</p>
           {hasCart && <a className="storefront-button checkout-request-cta" href="#customer-cart">Continue to pharmacy request</a>}
         </div>
       </div>

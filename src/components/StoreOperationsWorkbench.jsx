@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import ModernSubTabs from './ui/ModernSubTabs'
 import { apiRequest } from '../lib/api'
 import './AdvancedAiCards.css'
 
@@ -180,9 +181,12 @@ export default function StoreOperationsWorkbench({ medicines = [], demoMode = fa
         {demoMode && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
       </div>
       <p className="advanced-ai-disclaimer">Live operations are owner-authenticated and store-scoped by the API. Demo mode never changes stock, orders, or dispatch records.</p>
-      <nav className="specialized-workbench-tabs" aria-label="Store operations tools">
-        {tabs.map(([id, label]) => <button key={id} type="button" className={activeTab === id ? 'is-active' : ''} aria-current={activeTab === id ? 'page' : undefined} onClick={() => selectTab(id)}>{label}</button>)}
-      </nav>
+      <ModernSubTabs
+        label="Store operations tools"
+        value={activeTab}
+        onChange={selectTab}
+        tabs={tabs.map(([id, label]) => ({ id, label }))}
+      />
 
       {activeTab === 'erp' && <form className="specialized-feature-form" onSubmit={(event) => void submitInventorySync(event)}>
         <h3 className="specialized-workbench-heading">POS / ERP inventory synchronization</h3>

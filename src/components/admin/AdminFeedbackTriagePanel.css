@@ -1,0 +1,83 @@
+.admin-feedback-triage {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-paper);
+}
+
+.admin-feedback-triage header,
+.admin-feedback-meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-feedback-triage header span {
+  color: var(--color-primary);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.admin-feedback-triage header h2 {
+  margin: 4px 0 0;
+}
+
+.admin-feedback-list {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-feedback-list article {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-page);
+}
+
+.admin-feedback-list article p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.admin-feedback-list article small {
+  color: var(--color-muted);
+}
+
+.admin-feedback-list label {
+  display: grid;
+  max-width: 220px;
+  gap: 5px;
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.admin-feedback-list select {
+  min-height: 40px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.admin-feedback-empty,
+.admin-feedback-error {
+  padding: 12px;
+  border: 1px dashed var(--color-line);
+  border-radius: 9px;
+  text-align: center;
+}
+
+.admin-feedback-error {
+  border-style: solid;
+  color: #dc2626;
+  background: #fef2f2;
+  text-align: left;
+}

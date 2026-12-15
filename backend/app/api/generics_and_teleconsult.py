@@ -93,19 +93,30 @@ def _jan_aushadhi_prices(generic: str, strength: str | None, dosage_form: str | 
 
 @router.get("/api/catalog/generic-alternatives")
 def generic_alternatives(
-    medicine_id: int = Query(gt=0),
+    medicine_id: int | None = Query(default=None, gt=0),
+    q: str | None = Query(default=None, min_length=1, max_length=160),
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
     require_feature("alternatives")
-    source = db.scalar(
+    source_query = (
         select(Medicine)
         .join(Store, Store.id == Medicine.owner_id)
         .where(
-            Medicine.id == medicine_id,
             Medicine.public_listed.is_(True),
             Store.public_storefront_enabled.is_(True),
         )
     )
+    if medicine_id is not None:
+        source_query = source_query.where(Medicine.id == medicine_id)
+    elif q is not None:
+        normalized_q = q.strip().casefold()
+        source_query = source_query.where(
+            func.lower(func.trim(Medicine.name)).contains(normalized_q)
+            | func.lower(func.trim(Medicine.generic)).contains(normalized_q)
+        ).order_by(Medicine.name.asc(), Medicine.id.asc()).limit(1)
+    else:
+        raise HTTPException(status_code=422, detail="Provide medicine_id or q.")
+    source = db.scalar(source_query)
     if source is None:
         raise HTTPException(status_code=404, detail="Public catalog item not found.")
     generic = source.generic.strip()

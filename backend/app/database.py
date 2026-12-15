@@ -120,5 +120,10 @@ def get_platform_admin_db(
     require_staging_synthetic_identity(user)
     if user.role != "platform_admin":
         raise RuntimeError("Platform administrator database access requires an authenticated admin.")
-    session.execute(text("select set_config('app.platform_admin', 'true', true)"))
+    session.execute(text(
+        "SELECT set_config('app.platform_admin', 'true', true), "
+        "set_config('app.user_role', 'platform_admin', true), "
+        "set_config('app.user_id', :user_id, true), "
+        "set_config('app.mfa_verified', :mfa, true)"
+    ), {"user_id": user.uid, "mfa": "true" if user.mfa_verified else "false"})
     return session

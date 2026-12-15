@@ -15,6 +15,44 @@ export const customerTabs = [
   ['ai_workbench', 'AI module lab'],
 ]
 
+export const storeWorkspaceGroups = [
+  {
+    id: 'orders',
+    label: 'Counter & Orders',
+    description: 'Orders, sales, bills, and customer conversations',
+    icon: 'receipt',
+    items: [['Overview', 'grid'], ['Online orders', 'globe'], ['Sales', 'trend'], ['Bills', 'receipt'], ['Purchases', 'cart'], ['Customer chat', 'chat'], ['Customer history', 'users']],
+  },
+  {
+    id: 'inventory',
+    label: 'Inventory & FEFO',
+    description: 'Stock, suppliers, imports, and pharmacy tools',
+    icon: 'box',
+    items: [['Inventory', 'box'], ['Out of stock', 'alert'], ['New medicines', 'bookmark'], ['Connections', 'link'], ['Smart import', 'grid']],
+  },
+  {
+    id: 'safety',
+    label: 'H1 & Safety Logs',
+    description: 'Safety alerts, recalls, calendars, and compliance',
+    icon: 'chart',
+    items: [['Analytics', 'chart'], ['Reports', 'chart'], ['Calendar', 'calendar'], ['Notifications', 'inbox'], ['Feature status', 'spark']],
+  },
+  {
+    id: 'forecast',
+    label: 'Forecast & AI',
+    description: 'Demand forecasts and inventory insights',
+    icon: 'spark',
+    items: [['AI insights', 'spark']],
+  },
+  {
+    id: 'profile',
+    label: 'Store Profile',
+    description: 'Store identity, permissions, and privacy controls',
+    icon: 'store',
+    items: [['Profile', 'store'], ['Team access', 'users'], ['Privacy & data', 'users']],
+  },
+]
+
 export const storeTabs = [
   ['roadmap_coverage', 'Full feature roadmap'],
   ['p1_rule_lab', 'P1 safety lab'],

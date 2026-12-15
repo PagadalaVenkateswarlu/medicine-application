@@ -3,6 +3,7 @@ import { apiRequest } from './lib/api'
 import ClinicVerificationAdmin from './ClinicVerificationAdmin'
 import PharmacovigilanceSignals from './components/PharmacovigilanceSignals'
 import { isLocalDemoBuild } from './lib/localDemoMode'
+import AdminFeedbackTriagePanel from './components/admin/AdminFeedbackTriagePanel'
 import { formatLocalizedDateTime, useLocalization } from './lib/localization'
 import './PlatformAdmin.css'
 
@@ -61,7 +62,6 @@ export default function PlatformAdmin() {
   const [busyRecallId, setBusyRecallId] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-
   const load = useCallback(async () => {
     try {
       const data = await fetchRecallAdminData(countryFilter, t)
@@ -256,6 +256,7 @@ export default function PlatformAdmin() {
         </div>}
       </section>
     </>}
+    <AdminFeedbackTriagePanel />
     <PharmacovigilanceSignals
       demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
     />

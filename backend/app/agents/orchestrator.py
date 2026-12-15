@@ -13,7 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.orm import Session
 
-from app.ai_safety import detect_emergency, is_unsafe_instruction, schedule_x_blocks_online_order
+from app.ai_safety import is_unsafe_instruction, schedule_x_blocks_online_order
+from app.AI.guards import apply_pre_llm_guard, redact_pii
 from app.auth import AuthenticatedUser, require_customer
 from app.core.kms_crypto import field_encryptor
 from app.database import get_customer_db
@@ -257,6 +258,10 @@ def coordinate_care(
     user: AuthenticatedUser,
     db: Session,
 ) -> dict[str, object]:
+    emergency_guard = apply_pre_llm_guard(body.message)
+    if emergency_guard is not None:
+        return emergency_guard
+    safe_message = redact_pii(body.message)
     mode = os.environ.get("MULTI_AGENT_MODE", "deterministic_router").strip().casefold()
     if mode != "deterministic_router":
         raise HTTPException(
@@ -265,9 +270,7 @@ def coordinate_care(
         )
 
     # Safety decisions happen before consent reads or any other care-data query.
-    if any(detect_emergency(body.message, locale) for locale in ("en", "te", "hi", "ta", "bn", "mr")):
-        return _emergency_response()
-    if is_unsafe_instruction(body.message):
+    if is_unsafe_instruction(safe_message):
         return {
             "status": "human_handoff",
             "pipeline_stopped": True,

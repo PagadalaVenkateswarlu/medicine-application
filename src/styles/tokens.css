@@ -1,13 +1,29 @@
 :root {
-  --font-ui: "Atkinson Hyperlegible", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans", "Segoe UI", Arial, sans-serif;
+  --user-font-scale: 1;
+  --font-size-base: calc(16px * var(--user-font-scale));
+  --font-ui: "Inter", "Noto Sans", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Bengali", "Segoe UI", Arial, sans-serif;
+  --font-sans: "Inter", "Noto Sans", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Bengali", "Segoe UI", Arial, sans-serif;
   --font-display: "Plus Jakarta Sans", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans", "Segoe UI", Arial, sans-serif;
+  --font-clinical: "JetBrains Mono", "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --brand-primary: #0d9488;
+  --border-hairline: #e2e8f0;
+  --safe-bg: #ecfdf5;
+  --safe-fg: #059669;
+  --caution-bg: #fffbeb;
+  --caution-fg: #b45309;
+  --emergency-bg: #fef2f2;
+  --emergency-fg: #dc2626;
   --color-ink: #0f172a;
   --color-muted: #475569;
   --color-line: #e2e8f0;
   --color-paper: #ffffff;
   --color-page: #f8fafc;
-  --color-primary: #0f766e;
-  --color-primary-dark: #115e59;
+  --color-primary: #0d9488;
+  --color-primary-dark: #0f766e;
   --color-primary-soft: #f0fdfa;
   --color-primary-highlight: #10b981;
   --color-ai: #4f46e5;
@@ -29,4 +45,119 @@
   --safe-area-right: env(safe-area-inset-right, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --safe-area-left: env(safe-area-inset-left, 0px);
+}
+
+:root.dark-theme,
+.dark-theme,
+[data-theme="dark"] {
+  --bg-canvas: #090d16;
+  --bg-surface: #111827;
+  --text-primary: #f8fafc;
+  --brand-primary: #2dd4bf;
+  --border-hairline: #1e293b;
+  --color-ink: #f8fafc;
+  --color-muted: #94a3b8;
+  --color-line: #1e293b;
+  --color-paper: #111827;
+  --color-page: #090d16;
+  --color-primary: #2dd4bf;
+  --color-primary-dark: #5eead4;
+  --color-primary-soft: #102e2c;
+  --color-primary-highlight: #14b8a6;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 24%), 0 12px 28px rgb(0 0 0 / 18%);
+  --shadow-panel: 0 14px 34px rgb(0 0 0 / 28%);
+}
+
+html {
+  font-size: calc(16px * var(--user-font-scale, 1));
+  background: var(--color-page);
+}
+
+body {
+  font-family: var(--font-ui);
+  color: var(--color-ink);
+  background: var(--color-page);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.tabular-clinical,
+.expiry-cell,
+.price-cell,
+.stat-value,
+.checkout-payment-total dd,
+.checkout-itemized-summary strong,
+.storefront-payment-amount {
+  font-family: var(--font-clinical);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+svg {
+  stroke-width: 1.75;
+}
+
+[data-contrast="high"],
+[data-accessibility-contrast="high"] {
+  --bg-canvas: #ffffff;
+  --bg-surface: #ffffff;
+  --text-primary: #000000;
+  --text-secondary: #262626;
+  --brand-primary: #005a52;
+  --border-hairline: #4d4d4d;
+  --color-ink: #000000;
+  --color-muted: #262626;
+  --color-line: #4d4d4d;
+  --color-page: #ffffff;
+  --color-paper: #ffffff;
+  --color-primary: #005a52;
+  --color-primary-dark: #003f39;
+  --color-primary-soft: #e6fffb;
+}
+
+[data-contrast="high"].dark-theme,
+.dark-theme[data-contrast="high"],
+.dark-theme[data-accessibility-contrast="high"] {
+  --color-ink: #ffffff;
+  --color-muted: #d1d5db;
+  --color-line: #64748b;
+  --color-page: #000000;
+  --color-paper: #000000;
+  --color-primary: #5eead4;
+  --color-primary-dark: #99f6e4;
+  --color-primary-soft: #102e2c;
+}
+
+[data-contrast="high"] :is(p, span, label, small, dt, dd, li, strong, button, a),
+[data-accessibility-contrast="high"] :is(p, span, label, small, dt, dd, li, strong, button, a) {
+  text-shadow: 0 0 0 currentColor;
+}
+
+.clinical-status-safe,
+.status-in-stock,
+.status-safe {
+  color: #059669;
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+.clinical-status-caution,
+.status-caution,
+.status-review {
+  color: #b45309;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.clinical-status-emergency,
+.clinical-status-recall,
+.clinical-status-schedule-x,
+.status-emergency {
+  color: #dc2626;
+  background: #fef2f2;
+  border-color: #fecaca;
 }
