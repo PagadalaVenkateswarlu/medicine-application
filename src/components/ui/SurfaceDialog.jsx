@@ -24,11 +24,14 @@ export default function SurfaceDialog({
   }
   const reduceMotion = useReducedMotion()
   const vertical = placement === 'bottom'
+  const centered = placement === 'center'
   const panelInitial = reduceMotion
     ? { opacity: 0 }
-    : vertical
-      ? { opacity: 0, y: 28 }
-      : { opacity: 0, x: 24 }
+    : centered
+      ? { opacity: 0, scale: .96 }
+      : vertical
+        ? { opacity: 0, y: 28 }
+        : { opacity: 0, x: 24 }
 
   return (
     <Dialog.Root open={isOpen} onOpenChange={handleOpenChange}>
@@ -48,9 +51,13 @@ export default function SurfaceDialog({
               </Dialog.Overlay>
               <Dialog.Content asChild forceMount>
                 <motion.div
-                  className={cn('ui-dialog-content', vertical ? 'ui-dialog-bottom' : 'ui-dialog-drawer', className)}
+                  className={cn(
+                    'ui-dialog-content',
+                    centered ? 'ui-dialog-modal' : vertical ? 'ui-dialog-bottom' : 'ui-dialog-drawer',
+                    className,
+                  )}
                   initial={panelInitial}
-                  animate={{ opacity: 1, x: 0, y: 0 }}
+                  animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
                   exit={panelInitial}
                   transition={{ duration: reduceMotion ? 0 : 0.2, ease: 'easeOut' }}
                 >

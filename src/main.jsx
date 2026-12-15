@@ -50,6 +50,10 @@ createRoot(document.getElementById('root')).render(
             <PageScrollProgress />
             <UnifiedAppShell
               variant={resolveAppShellVariant(shellRole)}
+              hideConsumerHeader={
+                ['/shop', '/orders', '/account'].includes(window.location.pathname)
+                || window.location.pathname.startsWith('/store')
+              }
               showDevSandbox={import.meta.env.VITE_APP_ENV !== 'production'}
               sandboxContent={<ProviderMockWorkspace audience="store" />}
             >

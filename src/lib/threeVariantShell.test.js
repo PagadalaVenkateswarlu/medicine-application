@@ -2,15 +2,26 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 
-test('consumer shell rule-of-four and mobile safe-area layout are explicit', async () => {
-  const [shell, css] = await Promise.all([
+test('customer dashboard uses one compact tab set and keeps mobile safe-area layout', async () => {
+  const [shell, shellCss, navigation, navigationCss, storefront] = await Promise.all([
     readFile(new URL('../components/layout/AppShell.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../components/layout/AppShell.css', import.meta.url), 'utf8'),
+    readFile(new URL('../components/BottomNav.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../Storefront.css', import.meta.url), 'utf8'),
+    readFile(new URL('../Storefront.jsx', import.meta.url), 'utf8'),
   ])
-  assert.equal((shell.match(/href: '\/(?:shop|awareness|health-hub|orders)'/g) || []).length, 4)
+  assert.equal((navigation.match(/href: '\/awareness'/g) || []).length, 2)
+  assert.equal((navigation.match(/<a key=\{id\} href=\{href\}/g) || []).length, 1)
+  assert.match(storefront, /<ConsumerRouteTabs \/>/)
   assert.match(shell, /window\.Capacitor\?\.isNativePlatform/)
-  assert.match(css, /env\(safe-area-inset-bottom\)/)
-  assert.match(css, /overflow: hidden/)
+  assert.match(shell, /aria-pressed=\{theme === 'dark'\}/)
+  assert.match(storefront, /storefront-header-back/)
+  assert.match(storefront, /storefront-scroll-ribbon/)
+  assert.match(shellCss, /app-language-selector/)
+  assert.match(shellCss, /env\(safe-area-inset-bottom\)/)
+  assert.match(shellCss, /overflow: hidden/)
+  assert.match(navigationCss, /storefront-destination-nav :is\(button, a\)/)
+  assert.match(navigationCss, /storefront-route-nav/)
 })
 
 test('POS shell hides staging in production and defaults to dark mode', async () => {

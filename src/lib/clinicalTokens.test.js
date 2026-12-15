@@ -25,8 +25,10 @@ test('payment UI uses neutral tiles and no third-party payment brands', async ()
     readFile(new URL('./storefrontUiTranslations.js', import.meta.url), 'utf8'),
   ])
 
-  assert.match(component, /UPI Instant/)
-  assert.match(component, /Cards & NetBanking/)
+  assert.match(component, /UPI \/ QR/)
+  assert.match(component, /Cards/)
+  assert.match(component, /Wallets/)
+  assert.match(component, /Net Banking/)
   assert.match(component, /Pay at Pharmacy Counter/)
   assert.match(component, /Insurance \/ TPA Pre-Check/)
   assert.match(component, /liveGatewayEnabled/)

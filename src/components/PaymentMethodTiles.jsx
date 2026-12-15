@@ -1,10 +1,12 @@
 import { useId, useState } from 'react'
-import { Building2, CreditCard, Landmark, Store } from 'lucide-react'
+import { Building2, CreditCard, Landmark, QrCode, Store, WalletCards } from 'lucide-react'
 import './PaymentMethodTiles.css'
 
 const paymentMethods = [
-  { id: 'upi', label: 'UPI Instant', Icon: Landmark, note: 'Discuss with the pharmacy' },
-  { id: 'cards', label: 'Cards & NetBanking', Icon: CreditCard, note: 'No credentials collected' },
+  { id: 'upi', label: 'UPI / QR', Icon: QrCode, note: 'Scan only after the pharmacy confirms the bill' },
+  { id: 'cards', label: 'Cards', Icon: CreditCard, note: 'Visa, Mastercard, RuPay and other cards' },
+  { id: 'wallet', label: 'Wallets', Icon: WalletCards, note: 'Confirm available wallet options with the pharmacy' },
+  { id: 'netbanking', label: 'Net Banking', Icon: Landmark, note: 'Bank transfer options shown by the provider' },
   { id: 'counter', label: 'Pay at Pharmacy Counter', Icon: Store, note: 'Confirm directly at the store' },
   { id: 'insurance', label: 'Insurance / TPA Pre-Check', Icon: Building2, note: 'Pre-check only; no claim is approved' },
 ]

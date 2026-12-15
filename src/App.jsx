@@ -507,6 +507,7 @@ function App() {
     return [1, 2, 5, 10].includes(saved) ? saved : 5
   })
   const [active, setActive] = useState(() => getUrlTab('Overview'))
+  const previousPageRef = useRef('Overview')
   const [workspaceSelection, setWorkspaceSelection] = useState(() => workspaceSelectionFromUrl(getUrlTab('Overview')))
   const activeWorkspaceId = workspaceSelection?.activePage === active
     ? workspaceSelection.id
@@ -999,6 +1000,7 @@ function App() {
     if (authRole === 'platform_admin' && page !== 'Recall registry') return
     if (authRole !== 'platform_admin' && page === 'Recall registry') return
     if (authRole === 'staff' && !staffCanAccessPage(page, staffPermissions)) return
+    previousPageRef.current = active
     setActive(page)
     const url = new URL(window.location.href)
     url.searchParams.set('tab', page)
@@ -1010,6 +1012,12 @@ function App() {
       const step = availableTourSteps.findIndex((item) => item.page === page)
       if (step !== -1) setTourStep(step)
     }
+
+  }
+
+  function goBackInWorkspace() {
+    const previousPage = previousPageRef.current
+    navigateToSection(previousPage === active ? 'Overview' : previousPage)
   }
 
   function navigateToWorkspace(id) {
@@ -1660,6 +1668,7 @@ function App() {
     <section className="auth-panel">
       <div className="auth-form-wrap">
         <div className="mobile-brand"><Brand /></div>
+        <a className="auth-back-link" href="/shop">← {t('Customer marketplace')}</a>
         {authMode === 'sign-in' && <>
           <span className="form-kicker">{t('PHARMACY WORKSPACE')}</span>
           <div className="auth-heading-row"><h2>{t('Welcome back')}</h2></div>
@@ -1772,7 +1781,10 @@ function App() {
 
     <main className="main-panel">
       <header className="topbar">
-        <div className="breadcrumb"><span>{t(activeWorkspace.label)}</span><span className="crumb-slash">/</span><strong>{t(active)}</strong></div>
+        <div className="breadcrumb">
+          {active !== 'Overview' && <button type="button" className="topbar-back" onClick={goBackInWorkspace} aria-label={t('Back')}>←</button>}
+          <span>{t(activeWorkspace.label)}</span><span className="crumb-slash">/</span><strong>{t(active)}</strong>
+        </div>
         <div className="topbar-actions">
           <span className="today-label">{formatLocalizedDate(new Date(), language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
           {authRole !== 'platform_admin' && <button className="tour-button" onClick={startTour} aria-label={`${t('Tour section')}: ${t(active)}`} aria-expanded={tourOpen}><span className="tour-button-icon"><Icon name="compass" size={16} /><i><Icon name="spark" size={9} /></i></span><span className="tour-button-copy"><strong>{t('Tour section')}</strong></span><Icon name="arrow" size={14} /></button>}

@@ -535,6 +535,29 @@ These are public listings from pharmacies in {area}. Confirm the exact product, 
 Track your requests and follow updates from participating pharmacies.
 Try another product category or contact a participating pharmacy to confirm its catalog.
 Vitamins & Supplements
+Heart & Cardiac Care
+Diabetes Care
+Respiratory Care
+Neurology & Brain Care
+Orthopaedics & Bone Care
+Dermatology & Skin Care
+Infectious Disease Care
+Cancer Care
+Endocrine & Metabolic Care
+Genito-Urinary Care
+Ear, Nose & Throat Care
+Sexual Wellness
+Women’s Health
+Men’s Health
+Elder Care
+Pregnancy & Maternal Care
+Dental Care
+Ayurvedic Care
+Homeopathic Care
+Sports Nutrition
+Vaccines
+Hospital & Clinic Supplies
+Lab & Diagnostic Products
 Your Health Hub
 Your Medicine Finder
 Your pharmacy requests
@@ -618,6 +641,23 @@ Payment link not configured
 Preview buttons only. No payment method is connected.
 Explore pharmacy listings, search medicines, and browse categories in this app preview. All on-screen listings are synthetic demo data. Mobile app downloads are not available yet.
 Illustrative preview only. All displayed pharmacy data is synthetic; app store links and QR code are not configured.
+Customer marketplace
+Pincode
+Pharmacy
+Participating pharmacy
+Location details available
+listed products
+Open in map
+Directions
+Back to pharmacy details
+View medicine details
+MEDICINE DETAILS
+Medicine subcategories
+All subcategories
+Confirm exact product details with the pharmacy.
+Pharmacist review is required
+Add another
+listings
 Opt-in AI-assisted catalog matching
 Enable this and search to find possible matches in public pharmacy listings. It does not recommend treatment or substitute medicines.
 AI CATALOG MATCHING

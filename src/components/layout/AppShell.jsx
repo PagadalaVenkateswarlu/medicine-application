@@ -1,17 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import LanguageSelector from '../../LanguageSelector'
-import { getInitialTheme, saveThemePreference } from '../../lib/themePreference'
+import { getInitialTheme, saveThemePreference, themeChangeEvent } from '../../lib/themePreference'
 import FeedbackModal from '../feedback/FeedbackModal'
 import GlobalCommandBar from '../ui/GlobalCommandBar'
 import './AppShell.css'
-
-export const consumerDestinations = [
-  { id: 'discover', label: 'Discover Medicines', href: '/shop' },
-  { id: 'awareness', label: 'Medicine Literacy', href: '/awareness' },
-  { id: 'care', label: 'Health Hub & SOS', href: '/health-hub' },
-  { id: 'requests', label: 'Requests & Cabinet', href: '/orders' },
-]
 
 export function resolveAppShellVariant(role = '') {
   if (['store_owner', 'store_staff', 'platform_admin'].includes(role)) {
@@ -31,6 +24,7 @@ export function isStagingAvailable() {
 export default function AppShell({
   variant,
   children,
+  hideConsumerHeader = false,
   onOpenFeedback,
   onOpenSos,
   showDevSandbox,
@@ -80,6 +74,17 @@ export default function AppShell({
     }
   }, [resolvedVariant])
 
+  useEffect(() => {
+    function syncTheme(event) {
+      if (event.detail !== 'light' && event.detail !== 'dark') return
+      setTheme(event.detail)
+      document.documentElement.classList.toggle('dark-theme', event.detail === 'dark')
+    }
+
+    window.addEventListener(themeChangeEvent, syncTheme)
+    return () => window.removeEventListener(themeChangeEvent, syncTheme)
+  }, [])
+
   function toggleTheme() {
     const nextTheme = theme === 'dark' ? 'light' : 'dark'
     saveThemePreference(nextTheme)
@@ -102,31 +107,38 @@ export default function AppShell({
 
   return (
     <div
-      className={`unified-app-shell unified-app-shell-${resolvedVariant} ${railCollapsed ? 'is-collapsed' : ''}`}
+      className={`unified-app-shell unified-app-shell-${resolvedVariant} ${hideConsumerHeader ? 'hide-consumer-header' : ''} ${railCollapsed ? 'is-collapsed' : ''}`}
       data-shell-variant={resolvedVariant}
     >
-      {resolvedVariant === 'consumer_web' && (
+      {resolvedVariant === 'consumer_web' && !hideConsumerHeader && (
         <>
         <header className="unified-consumer-header" aria-label="Consumer navigation">
+          {window.location.pathname !== '/shop' && (
+            <button
+              type="button"
+              className="unified-consumer-back"
+              onClick={() => {
+                if (window.history.length > 1) window.history.back()
+                else window.location.assign('/shop')
+              }}
+              aria-label="Back"
+            >
+              ← <span>Back</span>
+            </button>
+          )}
           <a className="unified-brand" href="/shop" aria-label="MedVaidya home">
             <span className="unified-brand-mark">M</span>
             <strong>MedVaidya</strong>
           </a>
-          <nav className="unified-consumer-nav" aria-label="Primary destinations">
-            {consumerDestinations.map((destination) => (
-              <a
-                key={destination.id}
-                href={destination.href}
-                className={window.location.pathname === destination.href ? 'is-active' : ''}
-                aria-current={window.location.pathname === destination.href ? 'page' : undefined}
-              >
-                {destination.label}
-              </a>
-            ))}
-          </nav>
           <div className="unified-consumer-actions">
             <LanguageSelector compact />
-            <button type="button" className="unified-icon-button" onClick={toggleTheme} aria-label="Toggle theme">
+            <button
+              type="button"
+              className="unified-icon-button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-pressed={theme === 'dark'}
+            >
               {theme === 'dark' ? 'Light' : 'Dark'}
             </button>
             <button type="button" className="unified-feedback-button" onClick={openFeedback}>

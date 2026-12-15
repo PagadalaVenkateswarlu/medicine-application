@@ -58,6 +58,19 @@ strong, b { font-weight: 700; }
 .main-panel { min-width: 0; flex: 1; }
 .topbar { height: 69px; padding: 0 42px; display: flex; justify-content: space-between; align-items: center; background: #fff; border-bottom: 1px solid var(--line); }
 .breadcrumb { display: flex; align-items: center; gap: 10px; font-size: 11px; color: #9aa39d; }
+.topbar-back {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  color: #475569;
+  background: #fff;
+  font-size: 18px;
+  line-height: 1;
+}
+.topbar-back:hover { border-color: #80a98d; color: #33765e; background: #f7faf8; }
 .breadcrumb strong { color: #46534c; font-weight: 600; }
 .crumb-slash { color: #cad0cb; }
 .topbar-actions { display: flex; align-items: center; gap: 16px; }
@@ -465,6 +478,25 @@ strong, b { font-weight: 700; }
 .auth-bottom { margin-top: auto; display: flex; justify-content: space-between; position: relative; z-index: 2; color: #a1afa1; font-size: 8px; letter-spacing: 1.1px; }
 .auth-panel { position: relative; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 55px 9%; background: radial-gradient(ellipse at 88% 18%, #dce8f830, transparent 50%), radial-gradient(ellipse at 18% 84%, #f6e5d522, transparent 48%), #fff; background-size: 200% 200%; animation: ambient-color-drift 36s ease-in-out infinite; }
 .auth-form-wrap { width: min(100%, 360px); }
+.auth-back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  margin: 10px 0 18px;
+  padding: 7px 10px;
+  border: 1px solid #dce7df;
+  border-radius: 10px;
+  color: #33765e;
+  background: #f7faf8;
+  font-size: 12px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.auth-back-link:hover {
+  border-color: #80a98d;
+  background: #eef7f1;
+}
 .auth-quick-language { margin: 0 0 18px; }
 .quick-language-strip { display: grid; gap: 8px; color: #48584d; }
 .quick-language-strip-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

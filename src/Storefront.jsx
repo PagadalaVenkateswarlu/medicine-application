@@ -12,7 +12,7 @@ import { identityPlatformAuth, isIdentityPlatformConfigured } from './lib/identi
 import { loadFeatureSettings } from './lib/featureFlags'
 import { useLocalization } from './lib/localization'
 import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
-import { followSystemTheme, getInitialTheme, saveThemePreference } from './lib/themePreference'
+import { followSystemTheme, getInitialTheme, saveThemePreference, themeChangeEvent } from './lib/themePreference'
 import AccessibilityControls from './AccessibilityControls'
 import MedicineCabinet from './MedicineCabinet'
 import CaregiverAndSosPanel from './components/CaregiverAndSosPanel'
@@ -31,7 +31,7 @@ import PreCheckoutClinicalShield from './components/PreCheckoutClinicalShield'
 import ModernSubTabs from './components/ui/ModernSubTabs'
 import SlideOverDrawer from './components/ui/SlideOverDrawer'
 import CustomerFeatureWorkbench from './components/CustomerFeatureWorkbench'
-import BottomNav from './components/BottomNav'
+import BottomNav, { ConsumerRouteTabs } from './components/BottomNav'
 import MedicineShareLab from './MedicineShareLab'
 import MedicineProductImage from './MedicineProductImage'
 import ProviderMockWorkspace from './ProviderMockWorkspace'
@@ -78,13 +78,136 @@ const categoryDisplayNames = new Map([
   ['skin care', 'Skin Care Essentials'],
   ['vitamins', 'Vitamins & Supplements'],
   ['vitamin', 'Vitamins & Supplements'],
+  ['cardiac care', 'Heart & Cardiac Care'],
+  ['diabetes care', 'Diabetes Care'],
+  ['respiratory care', 'Respiratory Care'],
+  ['neurology', 'Neurology & Brain Care'],
+  ['orthopaedics', 'Orthopaedics & Bone Care'],
+  ['dermatology', 'Dermatology & Skin Care'],
+  ['infectious disease', 'Infectious Disease Care'],
+  ['oncology', 'Cancer Care'],
+  ['endocrine and metabolic', 'Endocrine & Metabolic Care'],
+  ['genito urinary', 'Genito-Urinary Care'],
+  ['ear nose throat', 'Ear, Nose & Throat Care'],
+  ['sexual wellness', 'Sexual Wellness'],
+  ['women health', 'Women’s Health'],
+  ['men health', 'Men’s Health'],
+  ['elder care', 'Elder Care'],
+  ['pregnancy and maternal care', 'Pregnancy & Maternal Care'],
+  ['dental care', 'Dental Care'],
+  ['ayurvedic care', 'Ayurvedic Care'],
+  ['homeopathic care', 'Homeopathic Care'],
+  ['sports nutrition', 'Sports Nutrition'],
+  ['vaccines', 'Vaccines'],
+  ['hospital supplies', 'Hospital & Clinic Supplies'],
+  ['lab and diagnostics', 'Lab & Diagnostic Products'],
 ])
+
+const medicineIndustryCategories = [
+  'allergy',
+  'baby care',
+  'cold and cough',
+  'digestive care',
+  'eye care',
+  'first aid and wound care',
+  'health devices',
+  'nutrition',
+  'pain relief',
+  'personal care',
+  'skin care',
+  'vitamins',
+  'cardiac care',
+  'diabetes care',
+  'respiratory care',
+  'neurology',
+  'orthopaedics',
+  'dermatology',
+  'infectious disease',
+  'oncology',
+  'endocrine and metabolic',
+  'genito urinary',
+  'ear nose throat',
+  'sexual wellness',
+  'women health',
+  'men health',
+  'elder care',
+  'pregnancy and maternal care',
+  'dental care',
+  'ayurvedic care',
+  'homeopathic care',
+  'sports nutrition',
+  'vaccines',
+  'hospital supplies',
+  'lab and diagnostics',
+]
 const careHubTabs = [
   { id: 'cabinet', label: 'Cabinet & Reminders' },
   { id: 'caregiver', label: 'Caregiver & Offline SOS' },
   { id: 'labs', label: 'Labs & Vitals' },
   { id: 'ai', label: 'AI Care & Consents' },
 ]
+
+const categoryIllustrationKinds = [
+  ['allergy', 'allergy'],
+  ['anaemia', 'anaemia'],
+  ['baby', 'baby'],
+  ['bone', 'bone'],
+  ['cancer', 'cancer'],
+  ['diabetes', 'diabetes'],
+  ['device', 'device'],
+  ['digestive', 'digestive'],
+  ['eye', 'eye'],
+  ['fever', 'fever'],
+  ['fertility', 'fertility'],
+  ['heart', 'heart'],
+  ['cardiac', 'heart'],
+  ['hormone', 'hormones'],
+  ['immunity', 'immunity'],
+  ['kidney', 'kidney'],
+  ['liver', 'liver'],
+  ['lung', 'lungs'],
+  ['pain', 'pain-relief'],
+  ['neurology', 'brain'],
+  ['brain', 'brain'],
+  ['orthopaedic', 'bone'],
+  ['dermatology', 'skin-care'],
+  ['infectious', 'immunity'],
+  ['oncology', 'cancer'],
+  ['endocrine', 'hormones'],
+  ['metabolic', 'hormones'],
+  ['genito', 'prostate'],
+  ['ear', 'health-package'],
+  ['sexual', 'fertility'],
+  ['women', 'pregnancy'],
+  ['men', 'health-package'],
+  ['elder', 'health-package'],
+  ['pregnancy', 'pregnancy'],
+  ['prostate', 'prostate'],
+  ['skin', 'skin-care'],
+  ['thyroid', 'thyroid'],
+  ['vitamin', 'vitamins'],
+  ['sports', 'vitamins'],
+  ['vaccine', 'immunity'],
+  ['hospital', 'health-package'],
+  ['clinic', 'health-package'],
+  ['lab', 'device'],
+  ['diagnostic', 'device'],
+  ['dental', 'health-package'],
+  ['ayurvedic', 'health-package'],
+  ['homeopathic', 'health-package'],
+]
+
+function getCategoryIllustrationKind(category = '') {
+  const normalized = category.toLocaleLowerCase()
+  return categoryIllustrationKinds.find(([match]) => normalized.includes(match))?.[1] || 'health-package'
+}
+
+function getMedicineSubcategory(medicine) {
+  return medicine.generic?.trim()
+    || medicine.brand?.trim()
+    || medicine.category?.trim()
+    || 'Other listed products'
+}
 
 function getCareHubTabFromUrl() {
   const requestedTab = new URLSearchParams(window.location.search).get('tab')
@@ -149,6 +272,7 @@ function getStorefrontRouteFromLocation() {
     page: resolvedPage,
     category: null,
     pharmacyId: resolvedPage === 'pharmacies' ? searchParams.get('pharmacy') || '' : '',
+    medicineId: resolvedPage === 'pharmacies' ? searchParams.get('medicine') || '' : '',
   }
 }
 
@@ -334,11 +458,11 @@ function getDirectionsUrl(store) {
     : ''
 }
 
-function CustomerThemeControls({ theme, palette, paletteOpen, paletteRef, onToggleTheme, onTogglePalette, onChoosePalette }) {
+function CustomerThemeControls({ theme, palette, paletteOpen, paletteRef, onToggleTheme, onTogglePalette, onChoosePalette, showTheme = true }) {
   const { t } = useLocalization()
   const themeAction = t(theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode')
   return <>
-    <button
+    {showTheme && <button
       type="button"
       className="storefront-button secondary storefront-theme-toggle"
       aria-label={themeAction}
@@ -351,7 +475,7 @@ function CustomerThemeControls({ theme, palette, paletteOpen, paletteRef, onTogg
           ? <path d="M20.2 15.8A8.5 8.5 0 0 1 8.2 3.8 8.5 8.5 0 1 0 20.2 15.8Z" />
           : <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></>}
       </svg>
-    </button>
+    </button>}
     <div className="storefront-palette-wrap" ref={paletteRef}>
       <button
         type="button"
@@ -401,21 +525,105 @@ function StorefrontActionIcon({ name }) {
 }
 
 function StorefrontCategoryIcon({ category }) {
-  const normalized = category.toLocaleLowerCase().replaceAll(/[_-]+/g, ' ')
-  const kind = normalized.includes('baby') || normalized.includes('child') ? 'baby'
-    : normalized.includes('allerg') ? 'allergy'
-      : normalized.includes('cold') || normalized.includes('cough') || normalized.includes('fever') ? 'fever'
-        : normalized.includes('digest') ? 'digestive'
-          : normalized.includes('eye') ? 'eye'
-            : normalized.includes('device') || normalized.includes('diagnostic') ? 'device'
-              : normalized.includes('vitamin') || normalized.includes('nutrition') ? 'vitamins'
-                : normalized.includes('pain') ? 'pain-relief'
-                  : normalized.includes('skin') || normalized.includes('personal') || normalized.includes('beauty') ? 'skin-care'
-                    : 'health-package'
+  const kind = getCategoryIllustrationKind(category)
   return <span className="storefront-category-icon"><HealthCategoryIllustration kind={kind} /></span>
 }
 
+function StorefrontWelcomeIllustrationCreative() {
+  return <svg className="storefront-welcome-illustration" viewBox="0 0 620 520" role="img" aria-label="Creative illustration of a connected neighborhood pharmacy experience">
+    <defs>
+      <linearGradient id="creative-welcome-bg" x1="0" y1="0" x2="1" y2="1">
+        <stop stopColor="#e7f8f2" />
+        <stop offset=".55" stopColor="#f8f2ee" />
+        <stop offset="1" stopColor="#dde9fb" />
+      </linearGradient>
+      <linearGradient id="creative-welcome-green" x1="0" y1="0" x2="1" y2="1">
+        <stop stopColor="#2f9b78" />
+        <stop offset="1" stopColor="#0f5e52" />
+      </linearGradient>
+      <linearGradient id="creative-welcome-orange" x1="0" y1="0" x2="1" y2="1">
+        <stop stopColor="#ffc583" />
+        <stop offset="1" stopColor="#df7d55" />
+      </linearGradient>
+      <filter id="creative-welcome-shadow" x="-40%" y="-40%" width="180%" height="180%">
+        <feDropShadow dx="0" dy="18" stdDeviation="16" floodColor="#315846" floodOpacity=".18" />
+      </filter>
+    </defs>
+    <rect x="12" y="12" width="596" height="496" rx="48" fill="url(#creative-welcome-bg)" />
+    <circle cx="492" cy="110" r="74" fill="#fff" opacity=".48" />
+    <circle cx="116" cy="414" r="92" fill="#fff" opacity=".38" />
+    <path d="M54 368C126 302 199 284 279 309c76 24 124 18 242-42" fill="none" stroke="#93bfa9" strokeDasharray="8 12" strokeLinecap="round" strokeWidth="3" opacity=".7" />
+    <g filter="url(#creative-welcome-shadow)">
+      <path d="m138 356 160-92 158 92-158 92Z" fill="#f8fcfa" stroke="#c6dad0" strokeWidth="3" />
+      <path d="m298 264 158 92v32l-158 90Z" fill="#d6e6de" />
+      <path d="m138 356 160 92v30l-160-90Z" fill="#eaf3ee" />
+      <path d="M172 352h250v118H172Z" fill="#fff" stroke="#bed7cb" strokeWidth="3" />
+      <path d="M172 352h250l-34-48H206Z" fill="#1d7562" />
+      <path d="M206 304h182l-24-34H230Z" fill="#2f9b78" />
+      <rect x="227" y="330" width="140" height="70" rx="12" fill="#edf7f2" />
+      <path d="M297 344v42m-21-21h42" stroke="#1d7562" strokeLinecap="round" strokeWidth="8" />
+      <rect x="213" y="405" width="58" height="45" rx="9" fill="#dfece6" />
+      <rect x="323" y="405" width="58" height="45" rx="9" fill="#dfece6" />
+      <path d="M213 424h58m52 0h58" stroke="#87a697" strokeLinecap="round" strokeWidth="4" />
+    </g>
+    <g filter="url(#creative-welcome-shadow)">
+      <circle cx="304" cy="182" r="48" fill="url(#creative-welcome-orange)" />
+      <path d="M267 177c8-46 31-65 67-50 23 10 32 31 24 54-24-14-54-15-91-4Z" fill="#253d35" />
+      <path d="M279 196c13 32 53 40 76 17 10-10 15-24 13-39-28 10-57 17-89 22Z" fill="#efc5a7" />
+      <path d="M242 268c19-43 104-43 123 0l14 116H228Z" fill="url(#creative-welcome-green)" />
+      <path d="M272 262h64l13 122h-90Z" fill="#f8fcfa" />
+      <path d="M304 262v122" stroke="#bcd5c8" strokeWidth="4" />
+      <circle cx="304" cy="292" r="10" fill="#b88871" />
+      <path d="M304 302v37" stroke="#2f9b78" strokeLinecap="round" strokeWidth="6" />
+      <circle cx="304" cy="343" r="7" fill="#2f9b78" />
+      <g transform="translate(250 286) rotate(-8 42 58)">
+        <rect width="84" height="118" rx="16" fill="#fff" stroke="#a8c6ba" strokeWidth="4" />
+        <rect x="14" y="17" width="56" height="57" rx="10" fill="#e5f4ed" />
+        <path d="M42 27v37m-18-18h36" stroke="#2f9b78" strokeLinecap="round" strokeWidth="7" />
+        <rect x="19" y="88" width="46" height="7" rx="3.5" fill="#bed4c8" />
+      </g>
+    </g>
+    <g filter="url(#creative-welcome-shadow)">
+      <g transform="translate(86 136)">
+        <rect width="118" height="92" rx="24" fill="#fff" />
+        <circle cx="30" cy="30" r="20" fill="#eef7f3" />
+        <path d="M30 18v24m-12-12h24" stroke="#e77869" strokeLinecap="round" strokeWidth="6" />
+        <rect x="64" y="21" width="36" height="9" rx="4.5" fill="#7ea394" />
+        <rect x="64" y="39" width="27" height="7" rx="3.5" fill="#d1ded8" />
+        <path d="M18 68c25-14 53-14 82 0" fill="none" stroke="#b9d3c7" strokeLinecap="round" strokeWidth="6" />
+      </g>
+      <g transform="translate(438 120)">
+        <rect width="118" height="94" rx="24" fill="#fff" />
+        <rect x="16" y="16" width="86" height="62" rx="14" fill="#eaf3fb" />
+        <path d="M29 62V42m16 20V32m16 30V46m16 16V36" stroke="#4d719e" strokeLinecap="round" strokeWidth="8" />
+      </g>
+      <g transform="translate(90 282)">
+        <rect width="126" height="88" rx="24" fill="#fff" />
+        <circle cx="32" cy="44" r="22" fill="#f7e9df" />
+        <path d="M32 30c-10 9-13 18-6 28m6-28c10 9 13 18 6 28" fill="none" stroke="#d78758" strokeLinecap="round" strokeWidth="5" />
+        <rect x="68" y="28" width="40" height="9" rx="4.5" fill="#7ea394" />
+        <rect x="68" y="47" width="30" height="7" rx="3.5" fill="#d1ded8" />
+      </g>
+      <g transform="translate(424 278)">
+        <rect width="126" height="90" rx="24" fill="#fff" />
+        <circle cx="32" cy="45" r="22" fill="#edf7f2" />
+        <path d="M32 32v26m-13-13h26" stroke="#2f9b78" strokeLinecap="round" strokeWidth="6" />
+        <rect x="68" y="29" width="40" height="9" rx="4.5" fill="#7ea394" />
+        <rect x="68" y="48" width="32" height="7" rx="3.5" fill="#d1ded8" />
+      </g>
+    </g>
+    <g fill="#fff" stroke="#70a58e" strokeWidth="3">
+      <circle cx="92" cy="96" r="16" /><path d="M92 86v20m-10-10h20" />
+      <circle cx="532" cy="92" r="16" /><path d="M532 82v20m-10-10h20" />
+    </g>
+  </svg>
+}
+
 function StorefrontWelcomeIllustration() {
+  return <StorefrontWelcomeIllustrationCreative />
+}
+
+export function StorefrontWelcomeIllustrationLegacy() {
   return <svg className="storefront-welcome-illustration" viewBox="0 0 620 520" role="img" aria-label="Illustration of a pharmacist helping a family find care and medicines">
     <defs>
       <linearGradient id="welcome-bg" x1="0" y1="0" x2="1" y2="1">
@@ -628,6 +836,81 @@ function CustomerAccountPanel({
   />
 }
 
+function MedicineDetailPage({
+  store,
+  medicine,
+  account,
+  cart,
+  cartStore,
+  busy,
+  demoOnlyStore,
+  onBack,
+  onAddToCart,
+  onOpenSourcingRequest,
+  onSignIn,
+}) {
+  const { t } = useLocalization()
+  const item = {
+    name: medicine.name,
+    quantity: 1,
+    amount: Number(medicine.price || 0),
+  }
+  return <section className="storefront-medicine-detail-page" aria-labelledby="storefront-medicine-detail-title">
+    <nav className="storefront-pharmacy-detail-breadcrumbs" aria-label={t('Breadcrumb')}>
+      <button type="button" onClick={onBack}>{t('Back to pharmacy details')}</button>
+      <span aria-hidden="true">/</span>
+      <span>{medicine.name}</span>
+    </nav>
+    <header className="storefront-medicine-detail-heading">
+      <div>
+        <p className="storefront-eyebrow">{t('MEDICINE DETAILS')} · {store.name}</p>
+        <h1 id="storefront-medicine-detail-title">{medicine.name}</h1>
+        <p>{medicine.generic ? `${t('Generic name')}: ${medicine.generic}` : t('Confirm exact product details with the pharmacy.')}</p>
+      </div>
+      <span className="storefront-medicine-detail-price">₹{Number(medicine.price || 0).toFixed(2)}</span>
+    </header>
+    <div className="storefront-medicine-detail-layout">
+      <section className="storefront-medicine-detail-main">
+        <MedicineProductImage
+          medicineId={medicine.id}
+          name={medicine.name}
+          imageUrl={medicine.image_url}
+          imageAvailable={medicine.image_available}
+          category={medicine.category}
+          demoIllustration={demoOnlyStore}
+          showCaption
+        />
+        <dl className="storefront-medicine-detail-facts">
+          {medicine.brand && <div><dt>{t('Brand')}</dt><dd>{medicine.brand}</dd></div>}
+          {medicine.generic && <div><dt>{t('Generic name')}</dt><dd>{medicine.generic}</dd></div>}
+          {medicine.company && <div><dt>{t('Manufacturer')}</dt><dd>{medicine.company}</dd></div>}
+          {medicine.category && <div><dt>{t('Category')}</dt><dd>{medicine.category}</dd></div>}
+          <div><dt>{t('Availability')}</dt><dd>{medicine.available ? t('Availability reported') : t('Currently out of stock')}</dd></div>
+          {medicine.prescription_required && <div><dt>{t('Prescription')}</dt><dd>{t('Pharmacist review is required')}</dd></div>}
+        </dl>
+        <MedicineLabelInformation information={medicine.label_information} medicineName={medicine.name} />
+        <p className="storefront-medicine-detail-disclaimer">{t('Confirm the exact product name, strength, form, availability, price, and prescription requirements with the pharmacy before requesting.')}</p>
+        <div className="storefront-medicine-detail-actions">
+          {demoOnlyStore
+            ? <span className="storefront-demo-unavailable">{t('Demo sample · not orderable')}</span>
+            : medicine.available
+              ? account
+                ? <button type="button" className="storefront-button" disabled={busy || cartStore !== store.id} onClick={() => onAddToCart(store.id, medicine.id)}>{cart[medicine.id] ? t('Add another') : t('Add to request')}</button>
+                : <button type="button" className="storefront-button" onClick={onSignIn}>{t('Sign in to request')}</button>
+              : account
+                ? <button type="button" className="storefront-button secondary" disabled={busy} onClick={() => onOpenSourcingRequest(store.id, medicine.name)}>{t('Ask this pharmacy to source')}</button>
+                : <button type="button" className="storefront-button secondary" onClick={onSignIn}>{t('Sign in to request')}</button>}
+        </div>
+      </section>
+      <CheckoutPaymentPanel
+        items={[item]}
+        subtotal={Number(medicine.price || 0)}
+        hasCart={Boolean(account && cart[medicine.id])}
+      />
+    </div>
+  </section>
+}
+
 function PharmacyDetailsPage({
   store,
   account,
@@ -640,6 +923,9 @@ function PharmacyDetailsPage({
   error,
   webSearchUrl,
   onBack,
+  selectedMedicineId,
+  onSelectMedicine,
+  onBackToStore,
   onChooseStore,
   onOpenChat,
   onSignIn,
@@ -649,13 +935,20 @@ function PharmacyDetailsPage({
   const { t } = useLocalization()
   const [activeDetailTab, setActiveDetailTab] = useState('products')
   const [selectedCategory, setSelectedCategory] = useState('')
+  const [selectedSubcategory, setSelectedSubcategory] = useState('')
   const titleId = `pharmacy-details-${store.id}`
   const demoOnlyStore = store.demo_only === true
   const availableMedicines = store.medicines.filter((medicine) => medicine.available)
   const categories = [...new Set(store.medicines.map((medicine) => medicine.category?.trim()).filter(Boolean))]
     .sort((left, right) => left.localeCompare(right, undefined, { sensitivity: 'base' }))
-  const visibleMedicines = activeDetailTab === 'categories' && selectedCategory
+  const selectedCategoryMedicines = selectedCategory
     ? store.medicines.filter((medicine) => medicine.category === selectedCategory)
+    : store.medicines
+  const subcategories = [...new Set(selectedCategoryMedicines.map(getMedicineSubcategory))]
+    .sort((left, right) => left.localeCompare(right, undefined, { sensitivity: 'base' }))
+  const visibleMedicines = activeDetailTab === 'categories' && selectedCategory
+    ? selectedCategoryMedicines.filter((medicine) =>
+      !selectedSubcategory || getMedicineSubcategory(medicine) === selectedSubcategory)
     : store.medicines
   const categoryCounts = categories.map((category) => ({
     name: category,
@@ -673,6 +966,23 @@ function PharmacyDetailsPage({
     const nextTab = detailTabOrder[(currentIndex + offset + detailTabOrder.length) % detailTabOrder.length]
     setActiveDetailTab(nextTab)
     document.getElementById(`${titleId}-${nextTab}-tab`)?.focus()
+  }
+
+  const selectedMedicine = store.medicines.find((medicine) => medicine.id === selectedMedicineId)
+  if (selectedMedicine) {
+    return <MedicineDetailPage
+      store={store}
+      medicine={selectedMedicine}
+      account={account}
+      cart={cart}
+      cartStore={cartStore}
+      busy={busy}
+      demoOnlyStore={demoOnlyStore}
+      onBack={onBackToStore}
+      onAddToCart={onAddToCart}
+      onOpenSourcingRequest={onOpenSourcingRequest}
+      onSignIn={onSignIn}
+    />
   }
 
   return <section className="storefront-pharmacy-detail-page" aria-labelledby={titleId}>
@@ -708,8 +1018,20 @@ function PharmacyDetailsPage({
         </nav>
         <div id={`${titleId}-products-panel`} role="tabpanel" tabIndex={0} aria-labelledby={`${titleId}-${activeDetailTab === 'categories' ? 'categories' : 'products'}-tab`}>
           {activeDetailTab === 'categories' && <div className="storefront-store-category-tabs items-stretch" aria-label={t('Medicine categories')}>
-            <button type="button" className={!selectedCategory ? 'active' : ''} aria-pressed={!selectedCategory} onClick={() => setSelectedCategory('')}>{t('All categories')}</button>
-            {categories.map((category) => <button type="button" className={selectedCategory === category ? 'active' : ''} aria-pressed={selectedCategory === category} key={category} onClick={() => setSelectedCategory(category)}>{t(category)} <span>{categoryCounts.find((item) => item.name === category)?.count}</span></button>)}
+            <button type="button" className={!selectedCategory ? 'active' : ''} aria-pressed={!selectedCategory} onClick={() => { setSelectedCategory(''); setSelectedSubcategory('') }}>{t('All categories')}</button>
+            {categories.map((category) => <button type="button" className={selectedCategory === category ? 'active' : ''} aria-pressed={selectedCategory === category} key={category} onClick={() => { setSelectedCategory(category); setSelectedSubcategory('') }}>{t(category)} <span>{categoryCounts.find((item) => item.name === category)?.count}</span></button>)}
+          </div>}
+          {activeDetailTab === 'categories' && selectedCategory && subcategories.length > 0 && <div className="storefront-subcategory-grid" aria-label={t('Medicine subcategories')}>
+            <button type="button" className={!selectedSubcategory ? 'is-selected' : ''} aria-pressed={!selectedSubcategory} onClick={() => setSelectedSubcategory('')}>
+              <HealthCategoryIllustration kind={getCategoryIllustrationKind(selectedCategory)} />
+              <strong>{t('All subcategories')}</strong>
+              <small>{selectedCategoryMedicines.length} {t('listings')}</small>
+            </button>
+            {subcategories.map((subcategory) => <button type="button" className={selectedSubcategory === subcategory ? 'is-selected' : ''} aria-pressed={selectedSubcategory === subcategory} key={subcategory} onClick={() => setSelectedSubcategory(subcategory)}>
+              <HealthCategoryIllustration kind={getCategoryIllustrationKind(selectedCategory)} />
+              <strong>{subcategory}</strong>
+              <small>{selectedCategoryMedicines.filter((medicine) => getMedicineSubcategory(medicine) === subcategory).length} {t('listings')}</small>
+            </button>)}
           </div>}
           <div className="storefront-pharmacy-detail-listings-heading">
             <div>
@@ -740,7 +1062,11 @@ function PharmacyDetailsPage({
               {medicine.prescription_required && <small className="prescription-note">{syntheticTestMode ? t('Prescription test · review simulation only') : t('Prescription required · pharmacist review')}</small>}
               <MedicineLabelInformation information={medicine.label_information} medicineName={medicine.name} />
             </div>
-            <div className="storefront-medicine-actions"><strong>₹{medicine.price}</strong>{demoOnlyStore ? <span className="storefront-demo-unavailable">{t('Demo sample · not orderable')}</span> : medicine.available ? account ? <button type="button" disabled={busy || cartStore !== store.id} onClick={() => onAddToCart(store.id, medicine.id)}>{cart[medicine.id] ? `Add another (${cart[medicine.id]})` : t('Add to request')}</button> : <button type="button" className="storefront-button secondary" onClick={onSignIn}>{t('Sign in to request')}</button> : account ? <button type="button" className="storefront-button secondary" disabled={busy} onClick={() => onOpenSourcingRequest(store.id, medicine.name)}>{t('Ask this pharmacy to source')}</button> : <button type="button" className="storefront-button secondary" onClick={onSignIn}>{t('Sign in to request')}</button>}</div>
+            <div className="storefront-medicine-actions">
+              <strong>₹{medicine.price}</strong>
+              <button type="button" className="storefront-button secondary" onClick={() => onSelectMedicine(medicine.id)}>{t('View medicine details')}</button>
+              {demoOnlyStore ? <span className="storefront-demo-unavailable">{t('Demo sample · not orderable')}</span> : medicine.available ? account ? <button type="button" disabled={busy || cartStore !== store.id} onClick={() => onAddToCart(store.id, medicine.id)}>{cart[medicine.id] ? `Add another (${cart[medicine.id]})` : t('Add to request')}</button> : <button type="button" className="storefront-button secondary" onClick={onSignIn}>{t('Sign in to request')}</button> : account ? <button type="button" className="storefront-button secondary" disabled={busy} onClick={() => onOpenSourcingRequest(store.id, medicine.name)}>{t('Ask this pharmacy to source')}</button> : <button type="button" className="storefront-button secondary" onClick={onSignIn}>{t('Sign in to request')}</button>}
+            </div>
           </div>)}</div> : catalogQuery && activeDetailTab !== 'categories' && !error ? <div className="storefront-no-match">{t('No matching listing here. You can ask this pharmacy to source the medicine.')}
             {account && <div className="storefront-store-order-actions"><a className="storefront-button secondary" href={webSearchUrl} target="_blank" rel="noopener noreferrer">{t('Search the web')}</a><button type="button" className="storefront-button" onClick={() => onOpenSourcingRequest(store.id)}>{t('Request from {storeName}').replace('{storeName}', store.name)}</button></div>}
           </div> : <p className="storefront-no-match">{activeDetailTab === 'categories' ? t('No medicines match this category.') : t('This pharmacy has no listed medicines yet.')}</p>}
@@ -949,8 +1275,11 @@ export function CustomerStorefront() {
   const [pharmacyFilter, setPharmacyFilter] = useState('')
   const [catalogSort, setCatalogSort] = useState('default')
   const [pharmacyDetailsId, setPharmacyDetailsId] = useState(() => getStorefrontRouteFromLocation().pharmacyId || '')
+  const [pharmacyMedicineId, setPharmacyMedicineId] = useState(() => getStorefrontRouteFromLocation().medicineId || '')
+  const [popupStoreId, setPopupStoreId] = useState('')
   const [visiblePharmacyCount, setVisiblePharmacyCount] = useState(6)
   const [region, setRegion] = useState('')
+  const [postalCode, setPostalCode] = useState('')
   const [catalogRegion, setCatalogRegion] = useState('')
   const [locationSelected, setLocationSelected] = useState(false)
   const [locationName, setLocationName] = useState('')
@@ -1050,6 +1379,7 @@ export function CustomerStorefront() {
       setActiveCareHubTab(careTab)
       setSelectedDiagnosticCategory(route.category)
       setPharmacyDetailsId(route.pharmacyId || '')
+      setPharmacyMedicineId(route.medicineId || '')
       if (route.page === 'care') {
         window.requestAnimationFrame(() => {
           document.querySelector(`[role="tab"][aria-selected="true"]`)?.scrollIntoView({
@@ -1120,6 +1450,7 @@ export function CustomerStorefront() {
     if (page === 'care') setActiveCareHubTab(tab ? getCareHubTabFromUrlValue(tab) : 'ai')
     setSelectedDiagnosticCategory(null)
     setPharmacyDetailsId('')
+    setPharmacyMedicineId('')
     const url = new URL(window.location.href)
     if (page === 'home' || page === 'cabinet' || page === 'care' || page === 'account' || page === 'requests') {
       url.pathname = page === 'cabinet'
@@ -1141,6 +1472,7 @@ export function CustomerStorefront() {
     else url.searchParams.delete('tab')
     url.searchParams.delete('category')
     url.searchParams.delete('pharmacy')
+    url.searchParams.delete('medicine')
     window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -1198,20 +1530,70 @@ export function CustomerStorefront() {
 
   function navigateToPharmacyDetails(pharmacyId) {
     if (!catalog.some((store) => store.id === pharmacyId)) return
-    setPharmacyDetailsId(pharmacyId)
+    setPopupStoreId(pharmacyId)
+  }
+
+  function openMedicineFromPopup(medicineId) {
+    if (!popupStoreId) return
+    const storeId = popupStoreId
+    openPaymentForMedicine(storeId, medicineId)
+  }
+
+  function navigateToMedicineDetails(medicineId) {
+    if (!pharmacyDetailsId) return
+    openPaymentForMedicine(pharmacyDetailsId, medicineId)
+  }
+
+  function openPaymentForMedicine(storeId, medicineId) {
+    const store = catalog.find((item) => item.id === storeId)
+    const medicine = store?.medicines.find((item) => item.id === medicineId)
+    if (!store || !medicine) return
+    setPopupStoreId('')
+    setPharmacyDetailsId('')
+    setPharmacyMedicineId('')
+    setCartStore(storeId)
+    setCart({ [medicineId]: 1 })
+    navigateStorefrontPage('requests')
+    window.setTimeout(() => document.getElementById('checkout-payment-title')?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    }), 0)
+  }
+
+  function returnToPharmacyDetails() {
+    setPharmacyMedicineId('')
     const url = new URL(window.location.href)
     url.searchParams.set('page', 'pharmacies')
-    url.searchParams.set('pharmacy', pharmacyId)
-    url.searchParams.delete('category')
-    window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`)
+    url.searchParams.set('pharmacy', pharmacyDetailsId)
+    url.searchParams.delete('medicine')
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
+
+  function goBackFromCurrentPage() {
+    if (pharmacyMedicineId) {
+      returnToPharmacyDetails()
+      return
+    }
+    if (pharmacyDetailsId) {
+      returnToPharmacyDirectory()
+      return
+    }
+    if (activeStorefrontPage === 'diagnostic-category') {
+      navigateStorefrontPage('care')
+      return
+    }
+    navigateStorefrontPage('home')
+  }
+
   function returnToPharmacyDirectory() {
     setActiveStorefrontPage('pharmacies')
     setPharmacyDetailsId('')
+    setPharmacyMedicineId('')
     const url = new URL(window.location.href)
     url.searchParams.set('page', 'pharmacies')
     url.searchParams.delete('pharmacy')
+    url.searchParams.delete('medicine')
     url.searchParams.delete('category')
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -1335,6 +1717,15 @@ export function CustomerStorefront() {
 
   useEffect(() => {
     return followSystemTheme(setTheme)
+  }, [])
+
+  useEffect(() => {
+    function syncTheme(event) {
+      if (event.detail === 'light' || event.detail === 'dark') setTheme(event.detail)
+    }
+
+    window.addEventListener(themeChangeEvent, syncTheme)
+    return () => window.removeEventListener(themeChangeEvent, syncTheme)
   }, [])
 
   useEffect(() => {
@@ -1537,11 +1928,12 @@ export function CustomerStorefront() {
     setCart({})
     setCartStore('')
     resetPharmacyDirectoryControls()
+    setCatalogSort('nearest')
   }
 
   function resetPharmacyDirectoryControls() {
     setPharmacyFilter('')
-    setCatalogSort('default')
+    setCatalogSort('nearest')
     setVisiblePharmacyCount(6)
   }
 
@@ -1717,9 +2109,14 @@ export function CustomerStorefront() {
       setError('Enter a city or locality name.')
       return
     }
+    const selectedPostalCode = postalCode.trim()
+    if (selectedPostalCode && !/^\d{6}$/.test(selectedPostalCode)) {
+      setError('Enter a 6-digit Indian pincode or leave it blank.')
+      return
+    }
     setLocationSelected(true)
     setLocationName(selectedRegion)
-    setLocationLabel(selectedRegion)
+    setLocationLabel(selectedPostalCode ? `${selectedRegion}, ${selectedPostalCode}` : selectedRegion)
     setLocationDetailsOpen(false)
     setNearbyMode(false)
     setNearbyLocation(null)
@@ -1749,6 +2146,7 @@ export function CustomerStorefront() {
     setSelectedDiagnosticCategory(null)
     setLocationName('')
     setLocationLabel('')
+    setPostalCode('')
     setLocationDetailsOpen(false)
     setNearbyMode(false)
     setNearbyLocation(null)
@@ -2408,7 +2806,7 @@ export function CustomerStorefront() {
     )
   }
   const visibleCatalog = sortedCatalog.slice(0, visiblePharmacyCount)
-  const uniqueCatalogCategories = [...new Map(catalogCategories.map((category) => [
+  const uniqueCatalogCategories = [...new Map([...medicineIndustryCategories, ...catalogCategories].map((category) => [
     getCategoryDisplayName(category).toLocaleLowerCase(),
     category,
   ])).values()]
@@ -2431,6 +2829,7 @@ export function CustomerStorefront() {
     || orders.find((order) => order.customer_name?.trim())?.customer_name?.trim()
     || (isDevAuthUser(account) ? 'Venkat' : 'Customer')
   const activeCustomerCategory = getCustomerCategoryForPage(activeStorefrontPage)
+  const popupStore = catalog.find((store) => store.id === popupStoreId)
   const reminderConsentActive = Boolean(account && reminderConsent && reminderConsentSubject === account.uid)
   const reminderEnabled = Boolean(featureFlags?.medication_reminders)
   const reportConsentActive = Boolean(account && reportConsent && reportConsentSubject === account.uid)
@@ -2616,6 +3015,7 @@ export function CustomerStorefront() {
             onToggleTheme={switchTheme}
             onTogglePalette={() => setPaletteOpen((open) => !open)}
             onChoosePalette={choosePalette}
+            showTheme
           />
         </div>
         <div className="storefront-header-customer-actions">
@@ -2629,7 +3029,6 @@ export function CustomerStorefront() {
         </div>
       </div>
     </header>
-    <BottomNav activeId={activeCustomerCategory.id} onNavigate={navigateDestination} />
     <section className="storefront-hero storefront-location-landing">
       <div className="storefront-location-intro">
         <p className="storefront-location-welcome">{t('WELCOME TO MEDVAIDYA')}</p>
@@ -2654,7 +3053,11 @@ export function CustomerStorefront() {
         </div>
         <form className="storefront-area-search" onSubmit={chooseArea}>
           <label htmlFor="storefront-region">{t('Or enter a city or locality')}</label>
-          <div><div className="storefront-inline-voice-field"><input id="storefront-region" aria-label={t('City or locality')} value={region} onChange={(event) => setRegion(event.target.value)} placeholder={t('City, town, or locality')} minLength="2" maxLength="120" required /></div><button className="storefront-button secondary storefront-area-submit" disabled={busy}><span>{t('Use this area')}</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></button></div>
+          <div className="storefront-area-search-fields">
+            <div className="storefront-inline-voice-field"><input id="storefront-region" aria-label={t('City or locality')} value={region} onChange={(event) => setRegion(event.target.value)} placeholder={t('City, town, or locality')} minLength="2" maxLength="120" required /></div>
+            <input aria-label={t('Pincode')} value={postalCode} onChange={(event) => setPostalCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder={t('Pincode')} inputMode="numeric" pattern="[0-9]{6}" maxLength="6" />
+            <button className="storefront-button secondary storefront-area-submit" disabled={busy}><span>{t('Use this area')}</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></button>
+          </div>
         </form>
         <p className="storefront-location-privacy">{t('Location access is optional. Coordinates selected from your device or map are used only for this search and are not saved to your account. Google Maps may process place searches.')}</p>
         {showMap && <GoogleLocationPicker selectedLocation={nearbyMode ? nearbyLocation : null} stores={catalog} onLocationSelect={chooseMapLocation} />}
@@ -2673,6 +3076,19 @@ export function CustomerStorefront() {
 
   return <main className={`${storefrontClassName} storefront-customer-marketplace`}>
     <header className={`storefront-header ${!account && activeCustomerCategory.id === 'discover' ? 'storefront-header-location-only' : ''}${['pharmacies', 'quick-order'].includes(activeStorefrontPage) ? ' storefront-header-has-global-search' : ''}`}>
+      {activeStorefrontPage !== 'home' && <button
+        type="button"
+        className="storefront-header-back"
+        onClick={goBackFromCurrentPage}
+        aria-label={pharmacyMedicineId
+          ? t('Back to pharmacy details')
+          : pharmacyDetailsId
+            ? t('Back to pharmacy directory')
+            : t('Back to home')}
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></svg>
+        <span>{pharmacyMedicineId ? t('Pharmacy') : pharmacyDetailsId ? t('Back') : t('Home')}</span>
+      </button>}
       <a className="storefront-brand" href="/shop"><MedVBrand /></a>
       {activeCustomerCategory.id === 'discover' && <div className="storefront-header-location-wrap" ref={locationControlRef}>
         <button
@@ -2711,6 +3127,7 @@ export function CustomerStorefront() {
             onToggleTheme={switchTheme}
             onTogglePalette={() => setPaletteOpen((open) => !open)}
             onChoosePalette={choosePalette}
+            showTheme
           />
         </div>
         {account && <div className="storefront-header-customer-actions">
@@ -2800,7 +3217,9 @@ export function CustomerStorefront() {
       </div>
     </form>}
     </header>
+    <div className="storefront-scroll-ribbon" aria-hidden="true" />
     <BottomNav activeId={activeCustomerCategory.id} onNavigate={navigateDestination} />
+    <ConsumerRouteTabs />
     {activeStorefrontPage === 'diagnostic-category' && selectedDiagnosticCategory && <DiagnosticCategoryPage
       key={selectedDiagnosticCategory.id}
       category={selectedDiagnosticCategory}
@@ -2983,7 +3402,7 @@ export function CustomerStorefront() {
         })}
       </div>
     </section>}
-    {catalogCategories.length > 0 && <section className="storefront-category-browser storefront-home-category-browser" aria-labelledby="storefront-category-title">
+    {catalog.length > 0 && <section className="storefront-category-browser storefront-home-category-browser" aria-labelledby="storefront-category-title">
       <div className="storefront-category-heading">
         <div>
           <p className="storefront-eyebrow">{t('EXPLORE PHARMACY CATEGORIES')}</p>
@@ -3042,6 +3461,9 @@ export function CustomerStorefront() {
           error={error}
           webSearchUrl={webSearchUrl}
           onBack={returnToPharmacyDirectory}
+          selectedMedicineId={pharmacyMedicineId}
+          onSelectMedicine={navigateToMedicineDetails}
+          onBackToStore={returnToPharmacyDetails}
           onChooseStore={chooseStore}
           onOpenChat={(storeId) => { setChatStore(storeId); setChatOpen(true) }}
           onSignIn={openCustomerAccount}
@@ -3157,8 +3579,8 @@ export function CustomerStorefront() {
             }}
           >
             <option value="default">{t('Default order')}</option>
-            {catalogNearby && <option value="nearest">{t('Nearest first')}</option>}
-            {catalogNearby && <option value="farthest">{t('Farthest first')}</option>}
+            <option value="nearest">{t('Nearest first')}</option>
+            <option value="farthest">{t('Farthest first')}</option>
             <option value="availability">{t('Reported availability')}</option>
             {catalogQuery && <option value="price">{t('Lowest listed price')}</option>}
             <option value="name">{t('Name A–Z')}</option>
@@ -3178,8 +3600,34 @@ export function CustomerStorefront() {
         const availableCount = store.medicines.filter((medicine) => medicine.available).length
         const listedPrices = store.medicines.map((medicine) => Number(medicine.price)).filter((price) => Number.isFinite(price) && price >= 0)
         const lowestPrice = listedPrices.length ? Math.min(...listedPrices) : null
+        const directionsUrl = getDirectionsUrl(store)
+        const fullAddress = [store.address, store.region, store.postal_code].filter(Boolean).join(', ')
         return <article className="storefront-store storefront-store-compact" key={store.id}>
-          <div className="storefront-store-heading"><div><p className="storefront-eyebrow">{t('PHARMACY')} · {store.region}{store.distance_km != null && <> · {store.distance_km} {t('km away')}</>}</p><h2>{store.name}</h2><p className="storefront-store-summary">{store.medicines.length} {t(store.medicines.length === 1 ? 'medicine' : 'medicines')} · {availableCount} {t('available')}{lowestPrice !== null && ` · From ₹${lowestPrice.toFixed(2)}`}</p>{store.address && <p className="storefront-store-address">{[store.address, store.postal_code].filter(Boolean).join(', ')}</p>}</div><div className="storefront-store-actions"><button type="button" className="storefront-button secondary" onClick={() => navigateToPharmacyDetails(store.id)}>{t('View details')}</button>{account && availableCount > 0 && <button type="button" className={`storefront-button ${cartStore === store.id ? '' : 'secondary'}`} onClick={() => chooseStore(store.id)}>{cartStore === store.id ? t('Selected pharmacy') : t('Choose this pharmacy')}</button>}</div></div>
+          <div className="storefront-store-card-layout">
+            <div className="storefront-store-card-visual">
+              <HealthcareIllustration kind="pharmacy" />
+              <span>{t('Participating pharmacy')}</span>
+            </div>
+            <div className="storefront-store-card-copy">
+              <p className="storefront-eyebrow">{t('PHARMACY')} · {store.region}{store.distance_km != null && <> · {store.distance_km} {t('km away')}</>}</p>
+              <h2>{store.name}</h2>
+              <p className="storefront-store-summary">{store.medicines.length} {t(store.medicines.length === 1 ? 'medicine' : 'medicines')} · {availableCount} {t('available')}{lowestPrice !== null && ` · From ₹${lowestPrice.toFixed(2)}`}</p>
+              <p className="storefront-store-address"><MapPin size={16} aria-hidden="true" />{fullAddress || t('Full address not provided by pharmacy.')}</p>
+              <div className="storefront-store-card-meta">
+                <span>{store.distance_km != null ? `${store.distance_km} ${t('km away')}` : t('Location details available')}</span>
+                <span>{availableCount} {t('available')}</span>
+                <span>{store.medicines.length} {t('listed products')}</span>
+              </div>
+              <div className="storefront-store-card-links">
+                <a href={getPharmacyMapUrl(store)} target="_blank" rel="noopener noreferrer">{t('Open in map')}</a>
+                {directionsUrl && <a href={directionsUrl} target="_blank" rel="noopener noreferrer">{t('Directions')} <ArrowUpRight size={14} aria-hidden="true" /></a>}
+              </div>
+            </div>
+            <div className="storefront-store-actions">
+              <button type="button" className="storefront-button secondary" onClick={() => navigateToPharmacyDetails(store.id)}>{t('View details')}</button>
+              {account && availableCount > 0 && <button type="button" className={`storefront-button ${cartStore === store.id ? '' : 'secondary'}`} onClick={() => chooseStore(store.id)}>{cartStore === store.id ? t('Selected pharmacy') : t('Choose this pharmacy')}</button>}
+            </div>
+          </div>
         </article>
       })}
       {visibleCatalog.length < sortedCatalog.length && <div className="storefront-directory-more">
@@ -3187,7 +3635,7 @@ export function CustomerStorefront() {
           Show {Math.min(6, sortedCatalog.length - visibleCatalog.length)} more pharmacies
         </button>
       </div>}
-      {catalog.length > 0 && catalogCategories.length > 0 && <section className="storefront-category-browser storefront-directory-category-browser" aria-labelledby="storefront-directory-category-title">
+      {catalog.length > 0 && <section className="storefront-category-browser storefront-directory-category-browser" aria-labelledby="storefront-directory-category-title">
         <div className="storefront-category-heading">
           <div>
             <p className="storefront-eyebrow">{t('BROWSE PHARMACY LISTINGS')}</p>
@@ -3373,16 +3821,16 @@ export function CustomerStorefront() {
               })))}
             />
           </details>
-          {isLocalDemoBuild() && <details id="provider-mock-workspace" className="storefront-care-drawer">
-            <summary>Preview provider workflows</summary>
-            <ProviderMockWorkspace audience="customer" signedIn={Boolean(account)} />
-          </details>}
         </section>
       </div> : <section className="storefront-account-hub storefront-account-hub-signed-out">
         <h2>Sign in to access Care &amp; Records</h2>
         <p>Caregiver, lab, insurance, and clinic tools require a signed-in customer account.</p>
         <button type="button" className="storefront-button" onClick={openCustomerAccount}>Customer sign in</button>
       </section>}
+    <details id="provider-mock-workspace-details" className="storefront-care-drawer">
+      <summary>Preview provider workflows</summary>
+      <ProviderMockWorkspace audience="customer" signedIn={Boolean(account)} mockPreviewOnly />
+    </details>
     {account && <details className="storefront-care-drawer" hidden={activeCareHubTab !== 'labs'}>
       <summary>Recent orders and health records</summary>
       <section className="storefront-health-timeline" aria-labelledby="storefront-health-timeline-title">
@@ -3801,6 +4249,36 @@ export function CustomerStorefront() {
         : <p>No order requests yet.</p>}
     </section>}
     </>}
+    {popupStore && <SlideOverDrawer
+      placement="center"
+      open
+      onOpenChange={(open) => { if (!open) setPopupStoreId('') }}
+      title={popupStore.name}
+      description={`${popupStore.region || t('Selected area')} · ${popupStore.medicines.length} ${t('listed products')}`}
+      footer={<button type="button" className="storefront-button" onClick={() => setPopupStoreId('')}>{t('Close details')}</button>}
+    >
+      <PharmacyDetailsPage
+        store={popupStore}
+        account={account}
+        cart={cart}
+        cartStore={cartStore}
+        busy={busy}
+        catalogAiAssist={catalogAiAssist}
+        syntheticTestMode={syntheticTestMode}
+        catalogQuery={catalogQuery}
+        error={error}
+        webSearchUrl={webSearchUrl}
+        selectedMedicineId=""
+        onBack={() => setPopupStoreId('')}
+        onBackToStore={() => setPopupStoreId('')}
+        onSelectMedicine={openMedicineFromPopup}
+        onChooseStore={chooseStore}
+        onOpenChat={(storeId) => { setChatStore(storeId); setChatOpen(true) }}
+        onSignIn={openCustomerAccount}
+        onAddToCart={addToCart}
+        onOpenSourcingRequest={openSourcingRequest}
+      />
+    </SlideOverDrawer>}
     {selectedOrder && <SlideOverDrawer
       open={Boolean(selectedOrder)}
       onOpenChange={(open) => { if (!open) setSelectedOrder(null) }}
