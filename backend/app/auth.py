@@ -90,6 +90,13 @@ def _mfa_claim_present(claims: dict[str, Any]) -> bool:
     )
 
 
+def _totp_mfa_claim_present(claims: dict[str, Any]) -> bool:
+    firebase_claims = claims.get("firebase")
+    return isinstance(firebase_claims, dict) and firebase_claims.get(
+        "sign_in_second_factor"
+    ) == "totp"
+
+
 def _local_development_user(token: str) -> Optional[AuthenticatedUser]:
     if (
         os.environ.get("APP_ENV", "production").strip().casefold() != "development"
@@ -210,10 +217,10 @@ def _get_authenticated_user(
     else:
         raise HTTPException(status_code=403, detail="This account is not authorized for store access.")
 
-    if _advanced_security_mfa_required(role) and not _mfa_claim_present(claims):
+    if _advanced_security_mfa_required(role) and not _totp_mfa_claim_present(claims):
         raise HTTPException(
             status_code=403,
-            detail="Multi-factor authentication is required for this privileged account.",
+            detail="A verified TOTP authenticator is required for this privileged account.",
         )
     return AuthenticatedUser(
         uid=store_uid,

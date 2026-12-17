@@ -1,12 +1,5 @@
 import { BookOpen, Compass, HeartPulse, Pill, ReceiptText, UserRound } from 'lucide-react'
 
-const consumerRouteDestinations = [
-  { id: 'discover', label: 'Discover Medicines', href: '/shop' },
-  { id: 'awareness', label: 'Medicine Literacy', href: '/awareness' },
-  { id: 'care', label: 'Health Hub & SOS', href: '/health-hub' },
-  { id: 'requests', label: 'Requests & Cabinet', href: '/orders' },
-]
-
 const destinations = [
   { id: 'discover', label: 'Discover', mobileLabel: 'Discover', Icon: Compass },
   { id: 'awareness', label: 'Medicine Literacy', mobileLabel: 'Literacy', Icon: BookOpen, href: '/awareness' },
@@ -40,16 +33,4 @@ export default function BottomNav({ activeId, onNavigate }) {
       })}
     </nav>
   )
-}
-
-export function ConsumerRouteTabs() {
-  const activePath = window.location.pathname
-  return <nav className="storefront-route-nav" aria-label="Customer sub-tabs">
-    {consumerRouteDestinations.map(({ id, label, href }) => <a
-      key={id}
-      href={href}
-      className={activePath === href ? 'is-active' : ''}
-      aria-current={activePath === href ? 'page' : undefined}
-    >{label}</a>)}
-  </nav>
 }

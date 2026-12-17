@@ -3,6 +3,16 @@
   min-height: 100dvh;
 }
 
+.app-route-loading {
+  display: grid;
+  min-height: 40vh;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  color: var(--color-muted);
+  text-align: center;
+}
+
 .unified-app-shell-consumer_web {
   padding-top: 64px;
 }
@@ -17,7 +27,7 @@
   z-index: 50;
   height: 64px;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 8px clamp(12px, 3vw, 32px);
@@ -57,6 +67,28 @@
   border-color: #99f6e4;
   color: #0f766e;
   background: #f0fdfa;
+}
+
+.unified-consumer-back-row {
+  position: relative;
+  z-index: 40;
+  display: flex;
+  width: min(100%, var(--content-max-width));
+  min-height: 52px;
+  align-items: center;
+  margin: 0 auto;
+  padding: 4px clamp(20px, 3vw, 36px);
+  box-sizing: border-box;
+}
+
+.unified-consumer-back-row .unified-consumer-back {
+  min-width: 76px;
+  min-height: 40px;
+  padding: 7px 12px;
+}
+
+.unified-consumer-header .storefront-language-menu {
+  top: calc(100% + 66px);
 }
 
 .unified-brand {
@@ -270,10 +302,10 @@
   right: 18px;
   bottom: 18px;
   min-height: 44px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--color-line);
   border-radius: 10px;
-  color: #334155;
-  background: rgb(255 255 255 / 96%);
+  color: var(--color-primary-dark);
+  background: color-mix(in srgb, var(--color-paper) 96%, transparent);
   box-shadow: 0 10px 24px rgb(15 23 42 / 14%);
   padding: 8px 12px;
   font-size: 12px;
@@ -326,7 +358,7 @@
   }
   .unified-consumer-header {
     height: 56px;
-    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
     padding-inline: 8px;
   }
@@ -335,14 +367,14 @@
   .unified-sos-button.secondary {
     display: none;
   }
-  .unified-consumer-back {
-    min-width: 38px;
-    min-height: 38px;
-    justify-content: center;
-    padding: 6px;
+  .unified-consumer-back-row {
+    min-height: 44px;
+    padding: 4px 12px;
   }
-  .unified-consumer-back span {
-    display: none;
+  .unified-consumer-back-row .unified-consumer-back {
+    min-width: 72px;
+    min-height: 36px;
+    padding: 6px 10px;
   }
   .unified-consumer-actions {
     justify-self: end;
@@ -363,6 +395,10 @@
   .unified-consumer-actions .unified-sos-button {
     min-width: 38px;
     min-height: 38px;
+  }
+
+  .unified-consumer-header .storefront-language-menu {
+    top: calc(100% + 61px);
     padding: 6px;
     font-size: 10px;
   }

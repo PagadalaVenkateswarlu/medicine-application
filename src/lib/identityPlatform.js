@@ -19,7 +19,7 @@ export const identityPlatformAuth = identityPlatformApp ? getAuth(identityPlatfo
 export function getIdentityPlatformErrorMessage(error, t = (key) => key) {
   const code = typeof error?.code === 'string' ? error.code : ''
   if (code === 'auth/multi-factor-auth-required') {
-    return t('This account or Identity Platform project still requires a second factor. To use email and password only, a project administrator must disable MFA enforcement and remove any enrolled second factors for this account.')
+    return t('This account requires a second factor. Complete the authenticator challenge to continue, or contact the platform administrator if you cannot access your enrolled factor.')
   }
   if (code === 'auth/email-already-in-use') {
     return t('This email already has an account. Sign in with it, or reset its password if you cannot remember it.')

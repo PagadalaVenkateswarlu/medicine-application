@@ -1,10 +1,10 @@
 # FastAPI service
 
-The API is designed for Google Cloud Identity Platform ID tokens and PostgreSQL. It uses the compatible Firebase Admin SDK for token verification and account administration; no separate Firebase project or service is required. It does not expose a SQLite fallback. Store-owner, staff, and platform-admin endpoints require verified email/password sign-in; platform administrators also require an MFA second-factor claim. Customer endpoints require a verified phone OTP token and the server-assigned customer role, and customer identities may have no email address. Unassigned phone identities cannot inherit the default store-owner role. Staff section grants are stored on the owner-scoped invitation and checked by the API on workspace reads and sales writes; owner-only customer, financial-history, privacy, and team endpoints remain unavailable to staff.
+The API is designed for Google Cloud Identity Platform ID tokens and PostgreSQL. It uses the compatible Firebase Admin SDK for token verification and account administration; no separate Firebase project or service is required. It does not expose a SQLite fallback. Store-owner and staff endpoints require verified email/password sign-in and, in the production security configuration, a verified TOTP second-factor claim. Platform-admin endpoints require verified email/password sign-in and an MFA second-factor claim. Customer endpoints require a verified phone OTP token and the server-assigned customer role, and customer identities may have no email address. Unassigned phone identities cannot inherit the default store-owner role. Staff section grants are stored on the owner-scoped invitation and checked by the API on workspace reads and sales writes; owner-only customer, financial-history, privacy, and team endpoints remain unavailable to staff.
 
 ## Local development
 
-1. Enable Identity Platform in a non-production Google Cloud project. Enable email/password and email verification for store/admin accounts, then enable the phone provider for customer OTP. Configure authorized domains, SMS region policy, reCAPTCHA, and provider abuse protections. Store sign-in uses email/password; customer sign-in uses verified phone OTP. Platform-admin sessions are rejected by the API unless the verified ID token carries an MFA second-factor claim.
+1. Enable Identity Platform in a non-production Google Cloud project. Enable email/password and email verification for store/admin accounts, enable TOTP MFA, and enable the phone provider for customer OTP. Configure authorized domains, SMS region policy, reCAPTCHA, and provider abuse protections. Store sign-in uses email/password plus TOTP; customer sign-in uses verified phone OTP. Owner/staff sessions are rejected by the production API unless the verified ID token carries a TOTP claim; platform-admin sessions require an MFA claim.
 2. Create a local PostgreSQL database. Connect to it as a database administrator and create the grant-target roles before applying migrations:
 
    ```sql
@@ -175,20 +175,20 @@ the API to enable the flow. Do not expose this setting as a `VITE_*` variable.
 
 ### Advanced security baseline
 
-`FEATURE_ADVANCED_SECURITY=false` disables all new baseline controls. When
-enabled, mutation requests are limited per bearer subject or client IP, and
-the API adds stricter cache and browser security headers. Privileged roles can
-optionally require an MFA second-factor claim with
-`ADVANCED_SECURITY_REQUIRE_MFA=true`; choose roles with
+`FEATURE_ADVANCED_SECURITY=false` disables the additive baseline controls.
+When enabled, mutation requests are limited per bearer subject or client IP,
+and the API adds stricter cache and browser security headers. The production
+configuration enables this baseline and requires a TOTP claim for owner/staff
+with `ADVANCED_SECURITY_REQUIRE_MFA=true` and
 `ADVANCED_SECURITY_MFA_ROLES=owner,staff`. Platform administrators always
-require an MFA second-factor claim independently of this optional setting.
-The app cannot enroll Identity Platform authenticators; configure and test MFA
-in Identity Platform before provisioning platform-admin claims. These controls are additive and do not replace
-Cloud Armor, distributed rate limiting, key management, restore testing or a
-professional security assessment. The mutation limiter is process-local, allows
-60 mutations per minute per bearer-token fingerprint or client IP by default,
-and must not be treated as a shared production quota. It is enabled in the
-synthetic staging overlay only; the base production config leaves it disabled.
+require an MFA second-factor claim independently of this setting. The web
+client supports TOTP enrollment and sign-in challenges, but Identity Platform
+must also be configured to enforce TOTP before launch; the API validates claims
+and does not provision project policy. These controls do not replace Cloud
+Armor, shared/distributed rate limiting, key management, restore testing or a
+professional security assessment. The mutation limiter is process-local,
+allows 60 mutations per minute per bearer-token fingerprint or client IP by
+default, and must not be treated as a shared production quota.
 
 The feature-flagged customer catalog assistant calls the Claude gateway through
 `POST /api/ai/chat`. It requires both `FEATURE_AI_CHAT=true` and

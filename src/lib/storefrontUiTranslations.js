@@ -38,9 +38,11 @@ Prescription upload
 Prescription upload is not available. No file was selected or sent.
 Prescription ordering is not available in this demo. A pharmacist must review prescriptions before any request is confirmed.
 Preview only
+Preview checkout UI
 Quick Order
 QUICK ORDER PREVIEW
 Requests
+Review item & payment options
 SAMPLE LISTING · NOT AVAILABLE
 Your health, your way.
 Sample reference price
@@ -660,6 +662,7 @@ Add another
 listings
 Opt-in AI-assisted catalog matching
 Enable this and search to find possible matches in public pharmacy listings. It does not recommend treatment or substitute medicines.
+AI catalog matching requires a customer account. Search uses public pharmacy listings only; it is not medical advice.
 AI CATALOG MATCHING
 AI-assisted catalog matches
 SIMULATED DEMO

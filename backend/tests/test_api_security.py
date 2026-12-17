@@ -682,6 +682,48 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 403)
 
     @patch("app.auth.verify_id_token")
+    def test_privileged_store_roles_require_totp_not_sms(self, verify):
+        credentials = HTTPAuthorizationCredentials(
+            scheme="Bearer", credentials="test-token"
+        )
+        base_claims = {
+            "uid": "store-1",
+            "email": "owner@example.test",
+            "email_verified": True,
+            "firebase": {"sign_in_provider": "password"},
+        }
+        with patch.dict(
+            os.environ,
+            {
+                "FEATURE_ADVANCED_SECURITY": "true",
+                "ADVANCED_SECURITY_REQUIRE_MFA": "true",
+                "ADVANCED_SECURITY_MFA_ROLES": "owner,staff",
+            },
+        ):
+            verify.return_value = {
+                **base_claims,
+                "firebase": {
+                    "sign_in_provider": "password",
+                    "sign_in_second_factor": "phone",
+                },
+            }
+            with self.assertRaises(HTTPException) as raised:
+                get_current_user(credentials)
+            self.assertEqual(raised.exception.status_code, 403)
+
+            verify.return_value = {
+                **base_claims,
+                "firebase": {
+                    "sign_in_provider": "password",
+                    "sign_in_second_factor": "totp",
+                },
+            }
+            user = get_current_user(credentials)
+
+        self.assertEqual(user.role, "owner")
+        self.assertTrue(user.mfa_verified)
+
+    @patch("app.auth.verify_id_token")
     def test_staff_claim_maps_to_store_and_preserves_actor(self, verify):
         verify.return_value = {
             "uid": "staff-1",

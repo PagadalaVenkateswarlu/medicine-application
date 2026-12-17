@@ -539,12 +539,24 @@ export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = f
       value: JSON.stringify([store.id, medicine.id]),
       label: `${medicine.name} · ${store.name}`,
     })))
+  const sectionTitles = {
+    all: 'Health & marketplace tools',
+    labs: 'Diagnostic labs & reports',
+    abdm: 'ABDM vault & clinic tools',
+    insurance: 'Consultation services',
+    ai: 'AI & care coordination',
+    account: 'Orders & delivery services',
+    privacy: 'Privacy & account controls',
+  }
+  const sectionTitle = sectionTitles[tabGroup] || sectionTitles.all
+  const sectionId = `customer-workbench-title-${tabGroup}`
+
   return (
-    <section className="advanced-ai-card specialized-workbench" aria-labelledby="customer-workbench-title">
+    <section className="advanced-ai-card specialized-workbench" aria-labelledby={sectionId}>
       <div className="advanced-ai-card-heading">
         <div>
           <span className="advanced-ai-eyebrow">CUSTOMER SERVICES · AUTHENTICATED APIS</span>
-          <h2 id="customer-workbench-title">More health & marketplace tools</h2>
+          <h2 id={sectionId}>{sectionTitle}</h2>
         </div>
         {demoMode && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
       </div>

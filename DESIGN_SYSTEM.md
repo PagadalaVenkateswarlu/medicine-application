@@ -3,7 +3,7 @@
 Status: Approved by product owner, 2026-12-07.
 
 The customer experience uses a calm clinical-teal palette and five task-focused
-destinations. The owner workspace groups existing operations into four
+destinations. The owner workspace groups existing operations into five
 workspaces. These are navigation and presentation changes; established APIs,
 authorization, and consent gates remain the source of truth. Branding, copy,
 and assets remain original.
@@ -120,9 +120,9 @@ color alone for medicine status, Rx/OTC state, or safety outcomes.
   Cabinet, Care & AI Hub, and Account & Privacy. Care & AI Hub uses five
   URL-addressable sections: Family Caregiver, Diagnostic Labs & Biomarkers,
   ABDM Vault & Clinic QR, Insurance & Consults, and AI Care Copilot.
-- **Owner navigation:** four workspaces—Orders & Pharmacist Queue, Inventory &
-  Smart Importer, Compliance & Analytics, and Store Profile & Team. Existing
-  operations stay store-scoped and retain their existing API permissions.
+- **Owner navigation:** five workspaces—Counter & Orders, Inventory & FEFO,
+  H1 & Safety Logs, Forecast & AI, and Store Profile. Existing operations stay
+  store-scoped and retain their existing API permissions.
 - **Structured records:** inventory, customer order status, private cabinet
   summaries, home-device readings, and stored biomarker records use horizontally
   scrollable tables on narrow screens. Detailed cabinet safety checks and photo
@@ -143,8 +143,10 @@ color alone for medicine status, Rx/OTC state, or safety outcomes.
   state these limits rather than imply an enabled payment or live delivery.
 
 The customer storefront and owner workspace use the operating-system color
-preference until a user explicitly selects light or dark mode. Persisted user
-selection takes precedence over later operating-system changes. Functional
+preference until a user explicitly selects light or dark mode. The shared
+document theme and palette tokens synchronize storefront, care, and pharmacy
+workspace screens. Persisted user selection takes precedence over later
+operating-system changes. Functional
 controls use at least 48 by 48 CSS pixels where the layout permits; content
 text should remain readable at browser zoom and must not be reduced to fit.
 
@@ -155,7 +157,12 @@ ideas, not a pharmacy design system. The app keeps its existing original
 teal/green palette and product-specific tokens rather than adopting another
 brand's identity or the separate blue starter palette.
 
-Patterns suitable for the current product are applied to existing flows:
+Patterns suitable for the current product are applied to existing flows. The
+review referenced [Material Design 3 color roles](https://m3.material.io/styles/color/system/overview),
+[WCAG 2.2 contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html),
+and [Shopify Polaris' shared component approach across app surfaces](https://shopify.dev/docs/api/polaris).
+These inform token consistency and interaction hierarchy only; no external
+brand assets, code, or proprietary styling is copied.
 
 - Marketplace information hierarchy draws on Airbnb/Shopify; restrained
   semantic surfaces and segmented tabs on Notion; typographic hierarchy on
@@ -176,10 +183,11 @@ Patterns suitable for the current product are applied to existing flows:
   and a fixed mobile bottom bar. Care and record tools use URL-synchronized
   section tabs and progressive disclosure.
 - Dark mode keeps the selected Sage, Ocean, Berry, or Amber accent across
-  storefront, location, and workspace screens instead of replacing every
-  palette with lavender. Dark surfaces remain neutral; accent-on-page and
-  primary-button text contrast were checked at 6.3:1 or better for these
-  palettes.
+  storefront, location, care, and workspace screens. Dark surfaces use a
+  shared neutral navy/slate scale instead of screen-specific greens or purple.
+  Primary-button text contrast for the four selected light palettes measures
+  at least 5.4:1; the selected dark palette combinations measure at least
+  8.6:1. This is a token-level check, not full-app accessibility certification.
 - Customer screens use 44px desktop and 48px mobile actions, and
   the accessibility, theme, and palette controls retain separate 48px targets
   without overlapping at 320px. The search row gives those controls a 50px

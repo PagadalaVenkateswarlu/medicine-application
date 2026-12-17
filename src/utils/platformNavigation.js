@@ -1,7 +1,43 @@
+export function isAppHistoryEntry(state) {
+  return Boolean(state && typeof state === 'object' && state.appView === true)
+}
+
 export function setUrlTab(tab) {
   const url = new URL(window.location.href)
   url.searchParams.set('tab', tab)
-  window.history.replaceState({ tab }, '', `${url.pathname}${url.search}${url.hash}`)
+  const current = window.history.state
+  const state = current && typeof current === 'object' ? { ...current } : {}
+  state.tab = tab
+  window.history.replaceState(state, '', `${url.pathname}${url.search}${url.hash}`)
+}
+
+export function pushAppView({ tab, workspace, route, searchParams = {}, extra = {} }) {
+  const url = new URL(window.location.href)
+  if (route) url.pathname = route
+  if (tab) url.searchParams.set('tab', tab)
+  if (workspace) url.searchParams.set('workspace', workspace)
+  else url.searchParams.delete('workspace')
+  for (const [key, value] of Object.entries(searchParams)) {
+    if (value === null || value === undefined) url.searchParams.delete(key)
+    else url.searchParams.set(key, String(value))
+  }
+  window.history.pushState({ ...extra, appView: true, tab, workspace: workspace || null }, '', `${url.pathname}${url.search}${url.hash}`)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+}
+
+export function replaceAppView({ tab, workspace, extra = {} } = {}) {
+  const url = new URL(window.location.href)
+  if (tab) url.searchParams.set('tab', tab)
+  else if (tab === null) url.searchParams.delete('tab')
+  if (workspace) url.searchParams.set('workspace', workspace)
+  else if (workspace === null) url.searchParams.delete('workspace')
+  const current = window.history.state
+  const state = { ...(current && typeof current === 'object' ? current : {}), ...extra }
+  state.appView = true
+  if (tab) state.tab = tab
+  else if (tab === null) delete state.tab
+  if (workspace !== undefined) state.workspace = workspace
+  window.history.replaceState(state, '', `${url.pathname}${url.search}${url.hash}`)
 }
 
 export function getUrlTab(fallback = 'Overview') {
@@ -52,6 +88,94 @@ export function openClinicalDeepLink({ tab, profile, route = '/health-hub' }) {
   const url = new URL(route, window.location.origin)
   if (allowedTabs.has(tab)) url.searchParams.set('tab', tab)
   if (profile) url.searchParams.set('profile', String(profile))
-  window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`)
+  window.history.pushState({ appView: true, tab: String(tab || 'health-hub'), workspace: null }, '', `${url.pathname}${url.search}${url.hash}`)
   window.dispatchEvent(new PopStateEvent('popstate'))
+}
+
+export function navigateAppTab({ tab, route = null, workspace = null } = {}) {
+  const targetRoute = route || new URL(window.location.href).pathname
+  if (targetRoute !== new URL(window.location.href).pathname) {
+    window.history.pushState(
+      { appView: true, tab, workspace },
+      '',
+      `${targetRoute}${window.location.search}${window.location.hash}`,
+    )
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    return
+  }
+  pushAppView({ tab, workspace })
+}
+
+// Consumer routes whose in-app root is the storefront home. Deep links that
+// land the app straight on a non-root URL get a root entry inserted beneath
+// them (see ensureAppHistoryRoot) so Back always resolves inside the app.
+export const CONSUMER_ROUTES = new Set(['/shop', '/orders', '/cabinet', '/account', '/health-hub', '/awareness'])
+export const CONSUMER_ROOT = '/shop'
+
+export function isConsumerRoot(url = new URL(window.location.href)) {
+  const subpageParameters = ['tab', 'workspace', 'page', 'pharmacy', 'medicine', 'category']
+  return url.pathname === CONSUMER_ROOT
+    && subpageParameters.every((parameter) => !url.searchParams.has(parameter))
+}
+
+export function ensureAppHistoryRoot() {
+  // If a consumer deep link has no preceding app entry, insert the app root
+  // beneath it so Back returns to the marketplace instead of a different site.
+  if (!CONSUMER_ROUTES.has(window.location.pathname)) return false
+  if (isConsumerRoot()) return false
+  if (isAppHistoryEntry(window.history.state)) return false
+  const current = new URL(window.location.href)
+  const referrer = typeof document !== 'undefined' && document.referrer
+    ? new URL(document.referrer)
+    : null
+
+  if (referrer?.origin === window.location.origin && window.history.length > 1) {
+    const state = window.history.state && typeof window.history.state === 'object'
+      ? { ...window.history.state }
+      : {}
+    delete state.appRoot
+    window.history.replaceState({
+      ...state,
+      appView: true,
+      tab: current.searchParams.get('tab') || 'home',
+      workspace: current.searchParams.get('workspace') || null,
+    }, '', `${current.pathname}${current.search}${current.hash}`)
+    return false
+  }
+
+  window.history.replaceState({ appView: true, appRoot: true, tab: 'home', workspace: null }, '', CONSUMER_ROOT)
+  window.history.pushState(
+    { appView: true, tab: current.searchParams.get('tab') || 'home', workspace: current.searchParams.get('workspace') || null },
+    '',
+    `${current.pathname}${current.search}${current.hash}`,
+  )
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  return true
+}
+
+export function goBackInApp({ fallback = CONSUMER_ROOT } = {}) {
+  // Always stay inside the app. Only step back when the current history entry
+  // belongs to the app; otherwise replace it with the app root so a previous
+  // site or a deep cold start can never trap the user or eject them.
+  const url = new URL(window.location.href)
+  if (window.history.state?.appRoot === true || isConsumerRoot(url)) {
+    if (window.history.state?.appRoot !== true) {
+      window.history.replaceState(
+        { appView: true, appRoot: true, tab: 'home', workspace: null },
+        '',
+        `${url.pathname}${url.search}${url.hash}`,
+      )
+    }
+    return 'root'
+  }
+  if (isAppHistoryEntry(window.history.state)) {
+    window.history.back()
+    return 'back'
+  }
+  url.pathname = fallback
+  url.searchParams.delete('tab')
+  url.searchParams.delete('workspace')
+  window.history.replaceState({ appView: true, appRoot: true, tab: 'home', workspace: null }, '', `${url.pathname}${url.search}${url.hash}`)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  return 'deep'
 }

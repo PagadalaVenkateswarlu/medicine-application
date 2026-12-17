@@ -1,11 +1,13 @@
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { getIdentityPlatformErrorMessage, identityPlatformAuth, isIdentityPlatformConfigured } from './lib/identityPlatform'
+import { getRequiredMfaStatus } from './lib/identityPlatformMfaPolicy'
 import { apiRequest } from './lib/api'
 import { getAuthContinueUrl } from './lib/authContinueUrl'
 import { clearDevAuthSession, devAuthEnabled, getDevAuthUser, isDevAuthUser, startDevAuthSession } from './lib/devAuth'
 import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
-import { followSystemTheme, getInitialTheme, saveThemePreference } from './lib/themePreference'
+import { followSystemTheme, getInitialTheme, savePalettePreference, saveThemePreference } from './lib/themePreference'
 import AccessibilityControls from './AccessibilityControls'
+import IdentityPlatformMfa from './IdentityPlatformMfa'
 import { paletteOptions } from './lib/themePalettes'
 import MedicineLabelInformation from './MedicineLabelInformation'
 import MedicineProductImage from './MedicineProductImage'
@@ -23,7 +25,7 @@ import MedVBrand from './MedVBrand'
 import ReadAloudButton from './ReadAloudButton'
 import { StorefrontAdmin, StorefrontChatInbox, StorefrontProfile } from './Storefront'
 import VoiceInputButton from './VoiceInputButton'
-import { getUrlTab, setUrlTab } from './utils/platformNavigation'
+import { getUrlTab, pushAppView, replaceAppView, isAppHistoryEntry } from './utils/platformNavigation'
 import { storeWorkspaceGroups } from './lib/providerFeatureNavigation'
 import ModernSubTabs from './components/ui/ModernSubTabs'
 import { EmptyStatePanel, KpiStatCard } from './components/ui/DashboardPrimitives'
@@ -33,6 +35,8 @@ import {
   confirmPasswordReset,
   createUserWithEmailAndPassword,
   getIdTokenResult,
+  getMultiFactorResolver,
+  multiFactor,
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -488,6 +492,8 @@ function App() {
   const [authError, setAuthError] = useState('')
   const [accountAlreadyExists, setAccountAlreadyExists] = useState(false)
   const [authMessage, setAuthMessage] = useState('')
+  const [mfaEnrollmentUser, setMfaEnrollmentUser] = useState(null)
+  const [mfaResolver, setMfaResolver] = useState(null)
   const [authEmail, setAuthEmail] = useState('')
   const [staffInviteToken, setStaffInviteToken] = useState(() => {
     const urlToken = new URL(window.location.href).searchParams.get('staffInvite')
@@ -507,7 +513,14 @@ function App() {
     return [1, 2, 5, 10].includes(saved) ? saved : 5
   })
   const [active, setActive] = useState(() => getUrlTab('Overview'))
-  const previousPageRef = useRef('Overview')
+  // In-app back stack. The URL is the source of truth for the current page;
+  // this ref only tracks which history entries we pushed so Back can tell
+  // "go to the previous page in this app" apart from "leave the app".
+  const appHistoryRef = useRef(null)
+  if (appHistoryRef.current === null) {
+    const initialTab = getUrlTab('Overview')
+    appHistoryRef.current = { stack: [{ tab: initialTab, workspace: workspaceForPage(initialTab) }], index: 0 }
+  }
   const [workspaceSelection, setWorkspaceSelection] = useState(() => workspaceSelectionFromUrl(getUrlTab('Overview')))
   const activeWorkspaceId = workspaceSelection?.activePage === active
     ? workspaceSelection.id
@@ -516,13 +529,36 @@ function App() {
   const visibleWorkspaceGroups = navGroups.filter((group) =>
     authRole === 'owner' || group.items.some(([label]) => staffCanAccessPage(label, staffPermissions)))
   useEffect(() => {
-    setUrlTab(active)
+    // Keep the current history entry in sync without creating extra entries:
+    // page navigation pushes an app-view entry in navigateToSection itself.
+    const current = window.history.state
+    const workspace = workspaceForPage(active)
+    const inSync = isAppHistoryEntry(current) && current.tab === active && current.workspace === workspace
+    if (inSync) return
+    appHistoryRef.current = { stack: [{ tab: active, workspace }], index: 0 }
+    replaceAppView({ tab: active, workspace })
   }, [active])
   useEffect(() => {
     const syncFromUrl = () => {
       const nextActivePage = getUrlTab('Overview')
+      const nextWorkspace = workspaceForPage(nextActivePage)
       setActive(nextActivePage)
       setWorkspaceSelection(workspaceSelectionFromUrl(nextActivePage))
+      const stack = appHistoryRef.current
+      const restored = { tab: nextActivePage, workspace: nextWorkspace }
+      if (stack.index > 0 && stack.stack[stack.index - 1]?.tab === restored.tab && stack.stack[stack.index - 1]?.workspace === restored.workspace) {
+        stack.index -= 1
+      } else {
+        const match = stack.stack.findIndex((entry) => entry.tab === restored.tab && entry.workspace === restored.workspace)
+        if (match === -1) {
+          stack.stack.length = 0
+          stack.stack.push(restored)
+          stack.index = 0
+        } else {
+          stack.stack.length = match + 1
+          stack.index = match
+        }
+      }
     }
     window.addEventListener('popstate', syncFromUrl)
     return () => window.removeEventListener('popstate', syncFromUrl)
@@ -647,6 +683,8 @@ function App() {
       }
       if (!user) {
         setAuthUser(null)
+        setMfaEnrollmentUser(null)
+        setMfaResolver(null)
         setAuthRole('owner')
         setStaffPermissions([])
         setActive('Overview')
@@ -696,8 +734,46 @@ function App() {
 
       verificationPendingRef.current = false
       setVerificationPending(false)
+      if (tokenResult.claims.store_role === 'customer') {
+        window.location.replace('/shop')
+        return
+      }
+
+      const isPlatformAdmin = tokenResult.claims.platform_admin === true
+      const role = isPlatformAdmin
+        ? 'platform_admin'
+        : tokenResult.claims.store_role === 'staff'
+          ? 'staff'
+          : 'owner'
+      const mfaStatus = import.meta.env.DEV
+        ? 'verified'
+        : getRequiredMfaStatus(role, tokenResult.claims, multiFactor(user).enrolledFactors)
+      if (mfaStatus !== 'verified') {
+        setAuthUser(user)
+        setAuthRole(role)
+        setSignedIn(false)
+        setWorkspaceLoading(false)
+        setMfaResolver(null)
+        if (mfaStatus === 'enroll') {
+          setMfaEnrollmentUser(user)
+          setAuthError('')
+          setAuthMessage('')
+        } else {
+          setMfaEnrollmentUser(null)
+          setAuthMessage('')
+          setAuthError(tRef.current('Your account has an authenticator configured, but this sign-in did not verify TOTP. Confirm that Identity Platform requires the configured second factor, then sign in again.'))
+          void identityPlatformSignOut(identityPlatformAuth).catch((error) => {
+            setAuthError(getAuthErrorMessage(error, tRef.current))
+          })
+        }
+        if (!authActionPending) setAuthReady(true)
+        return
+      }
+
+      setMfaEnrollmentUser(null)
+      setMfaResolver(null)
       setAuthUser(user)
-      if (tokenResult.claims.platform_admin === true) {
+      if (isPlatformAdmin) {
         setAuthRole('platform_admin')
         setStaffPermissions([])
         setActive('Recall registry')
@@ -718,11 +794,6 @@ function App() {
         if (!authActionPending) setAuthReady(true)
         return
       }
-      if (tokenResult.claims.store_role === 'customer') {
-        window.location.replace('/shop')
-        return
-      }
-      const role = tokenResult.claims.store_role === 'staff' ? 'staff' : 'owner'
       setAuthRole(role)
       setStaffPermissions([])
       setActive('Overview')
@@ -986,10 +1057,7 @@ function App() {
   function selectTourStep(step) {
     const next = Math.min(availableTourSteps.length - 1, Math.max(0, step))
     setTourStep(next)
-    setActive(availableTourSteps[next].page)
-    setQuery('')
-    setInventorySearchQuery('')
-    setCategory('All categories')
+    navigateToSection(availableTourSteps[next].page)
   }
 
   function moveTour(direction) {
@@ -1000,12 +1068,19 @@ function App() {
     if (authRole === 'platform_admin' && page !== 'Recall registry') return
     if (authRole !== 'platform_admin' && page === 'Recall registry') return
     if (authRole === 'staff' && !staffCanAccessPage(page, staffPermissions)) return
-    previousPageRef.current = active
+    const workspace = workspaceForPage(page)
+    const stack = appHistoryRef.current
+    const current = window.history.state
+    if (isAppHistoryEntry(current) && current.tab === page && current.workspace === workspace) {
+      // Same view: update the entry instead of stacking a duplicate.
+      replaceAppView({ tab: page, workspace })
+    } else {
+      if (stack.index < stack.stack.length - 1) stack.stack.length = stack.index + 1
+      stack.stack.push({ tab: page, workspace })
+      stack.index = stack.stack.length - 1
+      pushAppView({ tab: page, workspace })
+    }
     setActive(page)
-    const url = new URL(window.location.href)
-    url.searchParams.set('tab', page)
-    url.searchParams.set('workspace', workspaceForPage(page))
-    window.history.replaceState({ tab: page, workspace: workspaceForPage(page) }, '', `${url.pathname}${url.search}${url.hash}`)
     setQuery('')
     setInventorySearchQuery('')
     if (tourOpen) {
@@ -1016,16 +1091,27 @@ function App() {
   }
 
   function goBackInWorkspace() {
-    const previousPage = previousPageRef.current
-    navigateToSection(previousPage === active ? 'Overview' : previousPage)
+    const stack = appHistoryRef.current
+    if (stack.index > 0) {
+      window.history.back()
+      return
+    }
+    // First app entry (e.g. opened straight on a sub-page): stay in the app.
+    const overview = { tab: 'Overview', workspace: workspaceForPage('Overview') }
+    stack.stack.length = 0
+    stack.stack.push(overview)
+    stack.index = 0
+    replaceAppView(overview)
+    setActive('Overview')
+    setQuery('')
+    setInventorySearchQuery('')
+    setWorkspaceSelection(workspaceSelectionFromUrl('Overview'))
   }
 
   function navigateToWorkspace(id) {
     if (!navGroups.some((group) => group.id === id)) return
     setWorkspaceSelection({ activePage: active, id })
-    const url = new URL(window.location.href)
-    url.searchParams.set('workspace', id)
-    window.history.pushState({ workspace: id }, '', `${url.pathname}${url.search}${url.hash}`)
+    pushAppView({ tab: active, workspace: id })
   }
 
   function beginAuthAction() {
@@ -1108,6 +1194,18 @@ function App() {
         allowUnverifiedSession.current = false
       }
     } catch (error) {
+      if (error?.code === 'auth/multi-factor-auth-required' && identityPlatformAuth) {
+        try {
+          setMfaResolver(getMultiFactorResolver(identityPlatformAuth, error))
+          setMfaEnrollmentUser(null)
+          setAuthError('')
+          setAuthMessage('')
+          return
+        } catch (resolverError) {
+          setAuthError(getAuthErrorMessage(resolverError, t))
+          return
+        }
+      }
       const emailAlreadyInUse = authMode === 'sign-up' && error?.code === 'auth/email-already-in-use'
       setAccountAlreadyExists(emailAlreadyInUse)
       setAuthError(getAuthErrorMessage(error, t))
@@ -1216,7 +1314,7 @@ function App() {
 
   function choosePalette(value) {
     setPalette(value)
-    localStorage.setItem('vm-palette', value)
+    savePalettePreference(value)
     setPaletteOpen(false)
   }
 
@@ -1669,6 +1767,32 @@ function App() {
       <div className="auth-form-wrap">
         <div className="mobile-brand"><Brand /></div>
         <a className="auth-back-link" href="/shop">← {t('Customer marketplace')}</a>
+        {mfaResolver || mfaEnrollmentUser
+          ? <IdentityPlatformMfa
+            user={mfaEnrollmentUser}
+            resolver={mfaResolver}
+            onChallengeComplete={() => {
+              setMfaResolver(null)
+              setAuthError('')
+            }}
+            onEnrollmentComplete={() => {
+              setMfaEnrollmentUser(null)
+              setAuthUser(null)
+              setAuthRole('owner')
+              setAuthMode('sign-in')
+              setAuthError('')
+              setAuthMessage(t('Authenticator setup is complete. Sign in again to verify TOTP.'))
+            }}
+            onCancel={() => {
+              setMfaEnrollmentUser(null)
+              setMfaResolver(null)
+              setAuthUser(null)
+              setAuthMode('sign-in')
+              setAuthError('')
+              setAuthMessage('')
+            }}
+          />
+          : <>
         {authMode === 'sign-in' && <>
           <span className="form-kicker">{t('PHARMACY WORKSPACE')}</span>
           <div className="auth-heading-row"><h2>{t('Welcome back')}</h2></div>
@@ -1714,6 +1838,7 @@ function App() {
         {!verificationPending && <div className="signup-prompt">{authMode === 'sign-in' ? <>{t('New to Venkateswara?')} <button type="button" onClick={() => { setAuthMode('sign-up'); setAuthError(''); setAuthMessage('') }}>{t('Create account')}</button></> : <button type="button" onClick={() => { setAuthMode('sign-in'); setAuthError(''); setAuthMessage('') }}>{t('Back to sign in')}</button>}</div>}
         {!verificationPending && <a className="customer-store-link" href="/shop">{t('Customer store: browse pharmacies and medicines')}</a>}
         <div className="auth-trust"><Icon name="check" size={15} /> {t('A calmer way to run your medical store.')}</div>
+          </>}
       </div>
       <footer className="auth-footer"><span>{t('© 2026 MedVaidya')}</span><a href="mailto:support@venkateswaramedical.com">{t('Need a hand?')}</a></footer>
     </section>
@@ -1796,7 +1921,7 @@ function App() {
           <AccessibilityControls />
           {authRole === 'owner' && <div className="notification-wrap" ref={notificationRef}>
             <button className="icon-button notification-button" aria-label={unreadNotifications ? translateTemplate(t, 'Notifications, {count} unread', { count: unreadNotifications }) : t('Notifications')} aria-expanded={notificationOpen} title={t('Notifications')} onClick={() => setNotificationOpen(!notificationOpen)}><Icon name="bell" size={18} />{unreadNotifications > 0 && <span className="notification-count">{unreadNotifications > 9 ? '9+' : unreadNotifications}</span>}</button>
-            {notificationOpen && <NotificationPopover notifications={notifications} onOpen={openNotification} onViewAll={() => { setNotificationOpen(false); setActive('Notifications') }} onMarkAllRead={markAllNotificationsRead} />}
+            {notificationOpen && <NotificationPopover notifications={notifications} onOpen={openNotification} onViewAll={() => { setNotificationOpen(false); navigateToSection('Notifications') }} onMarkAllRead={markAllNotificationsRead} />}
           </div>}
           <div className="profile-wrap" ref={profileRef}>
             <button className="profile-button" aria-expanded={profileOpen} onClick={() => setProfileOpen(!profileOpen)} aria-label={t('Open profile menu')}><span className="profile-avatar">{(authUser?.email || 'S').slice(0, 1).toUpperCase()}</span><span className="profile-copy"><strong>{storeName}</strong><small>{t(authRole === 'staff' ? 'Sales staff' : authRole === 'platform_admin' ? 'Platform admin' : 'Store owner')}</small></span></button>
@@ -1835,9 +1960,9 @@ function App() {
         {active === 'Feature status' && authRole === 'owner' && <StoreFeatureAvailability />}
         {active === 'Profile' && authRole === 'owner' && <StorefrontProfile />}
         {active === 'Customer chat' && authRole === 'owner' && <StorefrontChatInbox />}
-        {active === 'Calendar' && authRole === 'owner' && <CalendarPage offset={calendarOffset} setOffset={setCalendarOffset} orders={onlineOrders} sales={sales} purchases={purchases} onOpenPage={setActive} />}
+        {active === 'Calendar' && authRole === 'owner' && <CalendarPage offset={calendarOffset} setOffset={setCalendarOffset} orders={onlineOrders} sales={sales} purchases={purchases} onOpenPage={navigateToSection} />}
         {active === 'Notifications' && authRole === 'owner' && <NotificationsPage notifications={notifications} onOpen={openNotification} onMarkAllRead={markAllNotificationsRead} />}
-        {active === 'Customer history' && authRole === 'owner' && <Customers sales={sales} onStartNewSale={() => { setActive('Sales'); openTransaction('sale') }} />}
+        {active === 'Customer history' && authRole === 'owner' && <Customers sales={sales} onStartNewSale={() => { navigateToSection('Sales'); openTransaction('sale') }} />}
         {active === 'Team access' && authRole === 'owner' && <TeamAccess />}
         {active === 'New medicines' && authRole === 'owner' && <NewMedicines onSave={saveNote} notes={savedNotes} />}
         {active === 'Reports' && authRole === 'owner' && <Reports stockCount={stockCount} sales={sales} purchases={purchases} onOpenInventory={() => navigateToSection('Inventory')} />}

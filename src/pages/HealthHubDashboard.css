@@ -21,6 +21,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .health-hub-heading h1 {
@@ -41,10 +43,10 @@
 
 .health-sos-button {
   min-height: 44px;
-  border: 1px solid #fecaca;
-  border-radius: 10px;
-  color: #dc2626;
-  background: #fef2f2;
+  border: 1px solid var(--color-emergency);
+  border-radius: var(--radius-control);
+  color: var(--color-emergency);
+  background: var(--emergency-bg);
   padding: 8px 12px;
   font-weight: 800;
 }
@@ -94,7 +96,7 @@
   gap: 10px;
   padding: 12px;
   border: 1px solid #a7f3d0;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   color: #047857;
   background: #ecfdf5;
 }
@@ -197,9 +199,9 @@
   min-height: 44px;
   display: grid;
   place-items: center;
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   color: #fff;
-  background: #dc2626;
+  background: var(--color-emergency);
   text-decoration: none;
   font-weight: 800;
 }

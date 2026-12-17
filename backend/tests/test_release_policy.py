@@ -163,7 +163,7 @@ data:
             [],
         )
 
-    def test_advanced_security_limiter_is_staging_only(self):
+    def test_totp_mfa_is_required_in_production_and_staging(self):
         repository_root = Path(__file__).resolve().parents[2]
         production_config = (
             repository_root / "deploy/k8s/10-config.yaml"
@@ -172,7 +172,8 @@ data:
             repository_root / "deploy/k8s/staging/kustomization.yaml"
         ).read_text(encoding="utf-8")
 
-        self.assertIn('FEATURE_ADVANCED_SECURITY: "false"', production_config)
+        self.assertIn('FEATURE_ADVANCED_SECURITY: "true"', production_config)
+        self.assertIn('ADVANCED_SECURITY_REQUIRE_MFA: "true"', production_config)
         self.assertRegex(
             staging_overlay,
             r'(?m)^        path: /data/APP_ENV\n'
@@ -181,6 +182,11 @@ data:
         self.assertRegex(
             staging_overlay,
             r'(?m)^        path: /data/FEATURE_ADVANCED_SECURITY\n'
+            r'        value: "true"$',
+        )
+        self.assertRegex(
+            staging_overlay,
+            r'(?m)^        path: /data/ADVANCED_SECURITY_REQUIRE_MFA\n'
             r'        value: "true"$',
         )
 

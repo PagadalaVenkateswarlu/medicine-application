@@ -21,13 +21,17 @@ function getHeaderOffset(scroller) {
   if (!header) return 0
 
   const position = getComputedStyle(header).position
-  if (position !== 'sticky' && position !== 'fixed') {
-    return scroller.scrollTop === 0
-      ? Math.max(0, Math.round(header.getBoundingClientRect().bottom) + 8)
-      : 0
-  }
+  const headerBottom = Math.round(header.getBoundingClientRect().bottom)
+  const headerOffset = position === 'sticky' || position === 'fixed'
+    ? Math.max(0, headerBottom + 8)
+    : scroller.scrollTop === 0 ? Math.max(0, headerBottom + 8) : 0
+  const homeRow = document.querySelector('.storefront-page .storefront-header-home-row')
+  if (!homeRow) return headerOffset
 
-  return Math.max(0, Math.round(header.getBoundingClientRect().bottom) + 8)
+  const homeRowBounds = homeRow.getBoundingClientRect()
+  return homeRowBounds.bottom > headerBottom && homeRowBounds.top < window.innerHeight
+    ? Math.max(headerOffset, Math.round(homeRowBounds.bottom) + 8)
+    : headerOffset
 }
 
 export default function PageScrollProgress() {
@@ -36,21 +40,25 @@ export default function PageScrollProgress() {
 
   useEffect(() => {
     function updateProgress() {
+      const progressBar = progressRef.current
+      if (!progressBar) return
+
+      const scroller = getPageScroller()
+      progressBar.style.top = `${getHeaderOffset(scroller)}px`
       window.cancelAnimationFrame(frameRef.current)
       frameRef.current = window.requestAnimationFrame(() => {
-        const progressBar = progressRef.current
-        if (!progressBar) return
-
-        const scroller = getPageScroller()
         const scrollableDistance = scroller.scrollHeight - scroller.clientHeight
         const progress = scrollableDistance > 0
           ? Math.min(1, Math.max(0, scroller.scrollTop / scrollableDistance))
           : 0
 
         progressBar.style.setProperty('--page-scroll-progress', progress)
-        progressBar.style.top = `${getHeaderOffset(scroller)}px`
       })
     }
+
+    const layoutObserver = typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(updateProgress)
 
     function handleScroll(event) {
       const target = event.target
@@ -71,6 +79,7 @@ export default function PageScrollProgress() {
     const root = document.getElementById('root')
     const observer = root ? new MutationObserver(updateProgress) : null
     observer?.observe(root, { childList: true, subtree: true })
+    layoutObserver?.observe(root || document.body)
     updateProgress()
 
     return () => {
@@ -78,6 +87,7 @@ export default function PageScrollProgress() {
       window.removeEventListener('scroll', updateProgress)
       window.removeEventListener('resize', updateProgress)
       observer?.disconnect()
+      layoutObserver?.disconnect()
       window.cancelAnimationFrame(frameRef.current)
     }
   }, [])

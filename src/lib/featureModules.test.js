@@ -14,10 +14,10 @@ test('medicine awareness hub wires exact parity and speech output', async () => 
 })
 
 test('Health Hub dashboard uses four tabs and emergency SOS drawer', async () => {
-  const [page, css, main] = await Promise.all([
+  const [page, css, routes] = await Promise.all([
     readFile(new URL('../pages/HealthHubDashboard.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../pages/HealthHubDashboard.css', import.meta.url), 'utf8'),
-    readFile(new URL('../main.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../ApplicationRoutes.jsx', import.meta.url), 'utf8'),
   ])
   assert.match(page, /Medicine Cabinet/)
   assert.match(page, /SOS Card & Caregivers/)
@@ -31,8 +31,16 @@ test('Health Hub dashboard uses four tabs and emergency SOS drawer', async () =>
   assert.match(page, /Scan Strip \/ Batch/)
   assert.match(page, /AI care chat consent/)
   assert.match(page, /Cabinet photo consent/)
-  assert.match(main, /HealthHubDashboard/)
+  assert.match(routes, /HealthHubDashboard/)
   assert.match(css, /repeat\(4, minmax/)
+})
+
+test('customer feature workbenches have category-specific accessible headings', async () => {
+  const component = await readFile(new URL('../components/CustomerFeatureWorkbench.jsx', import.meta.url), 'utf8')
+  assert.match(component, /AI & care coordination/)
+  assert.match(component, /Privacy & account controls/)
+  assert.match(component, /customer-workbench-title-\$\{tabGroup\}/)
+  assert.match(component, /aria-labelledby=\{sectionId\}/)
 })
 
 test('pharmacy command center keeps the two operational work views', async () => {

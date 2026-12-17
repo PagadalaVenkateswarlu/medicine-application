@@ -8,7 +8,7 @@ import {
 import './AccessibilityControls.css'
 import { useAccessibility } from './context/AccessibilityContext'
 
-export default function AccessibilityControls() {
+export default function AccessibilityControls({ compact = false }) {
   const { t } = useLocalization()
   const {
     themeMode,
@@ -45,7 +45,23 @@ export default function AccessibilityControls() {
     setTextScale(adjustTextScale(textScale, direction))
   }
 
-  return <div className="accessibility-controls relative inline-flex flex-none items-center" ref={controlsRef}>
+  return <div className={`accessibility-controls relative inline-flex flex-none items-center${compact ? ' accessibility-controls-compact' : ''}`} ref={controlsRef}>
+    {compact && <div className="accessibility-controls-zoom" role="group" aria-label={t('Text size')}>
+      <button
+        type="button"
+        aria-label={`${t('Decrease text size')}, ${textScale}%`}
+        title={t('Decrease text size')}
+        disabled={textScale <= TEXT_SCALE_MIN}
+        onClick={() => changeTextScale(-1)}
+      >A−</button>
+      <button
+        type="button"
+        aria-label={`${t('Increase text size')}, ${textScale}%`}
+        title={t('Increase text size')}
+        disabled={textScale >= TEXT_SCALE_MAX}
+        onClick={() => changeTextScale(1)}
+      >A+</button>
+    </div>}
     <button
       ref={triggerRef}
       type="button"
@@ -60,14 +76,14 @@ export default function AccessibilityControls() {
     </button>
     {open && <section className="accessibility-preferences-menu absolute right-0 top-[calc(100%+0.5rem)] z-[100] grid w-[min(20rem,calc(100vw-1.5rem))] gap-3 p-4 rounded-xl border-2 shadow-xl" id="accessibility-preferences-menu" aria-label={t('Accessibility settings')}>
       <strong className="text-base font-bold">{t('Accessibility settings')}</strong>
-      <div className="accessibility-text-size-control grid gap-2" role="group" aria-label={t('Text size')}>
+      {!compact && <div className="accessibility-text-size-control grid gap-2" role="group" aria-label={t('Text size')}>
         <span className="text-base font-bold">{t('Text size')}</span>
         <div className="grid grid-cols-[minmax(3rem,1fr)_auto_minmax(3rem,1fr)] items-center gap-2">
           <button className="min-h-12 px-3 rounded-xl" type="button" aria-label={`${t('Decrease text size')}, ${textScale}%`} disabled={textScale <= TEXT_SCALE_MIN} onClick={() => changeTextScale(-1)}>A−</button>
           <output className="min-w-14 text-center font-bold tabular-nums" aria-live="polite" aria-label={t('Current text size')}>{textScale}%</output>
           <button className="min-h-12 px-3 rounded-xl" type="button" aria-label={`${t('Increase text size')}, ${textScale}%`} disabled={textScale >= TEXT_SCALE_MAX} onClick={() => changeTextScale(1)}>A+</button>
         </div>
-      </div>
+      </div>}
       <button
         type="button"
         className="accessibility-contrast-toggle min-h-12 w-full px-3 text-left rounded-xl"

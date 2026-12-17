@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { appLanguages, quickLanguageCodes, useLocalization } from './lib/localization'
+import './LanguageSelector.css'
 
 export function QuickLanguageStrip({ className = '' }) {
   const { language, setLanguage, t } = useLocalization()

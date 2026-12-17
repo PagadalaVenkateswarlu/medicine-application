@@ -425,6 +425,22 @@ export function translate(language, key) {
   return key
 }
 
+function getPageTitle(pathname) {
+  const routeTitles = {
+    '/shop': 'Customer pharmacy directory',
+    '/orders': 'My requests',
+    '/account': 'Account & privacy',
+    '/cabinet': 'Your Health Hub',
+    '/health-hub': 'Care, labs & records',
+    '/awareness': 'Medicine literacy and safe use',
+    '/admin': 'Platform administration',
+  }
+  if (routeTitles[pathname]) return routeTitles[pathname]
+  if (pathname.startsWith('/admin/')) return 'Platform administration'
+  if (pathname.startsWith('/store')) return 'Pharmacy workspace'
+  return 'Pharmacy workspace'
+}
+
 export function LocaleProvider({ children }) {
   const [language, setLanguageState] = useState(getSavedLanguage)
 
@@ -439,10 +455,16 @@ export function LocaleProvider({ children }) {
   useEffect(() => {
     document.documentElement.lang = language
     document.documentElement.dir = rightToLeftLanguages.has(language) ? 'rtl' : 'ltr'
-    const pageTitle = window.location.pathname === '/shop'
-      ? 'Customer pharmacy directory'
-      : 'Pharmacy workspace'
-    document.title = `MedVaidya | ${translate(language, pageTitle)}`
+    const updatePageTitle = () => {
+      document.title = `MedVaidya | ${translate(language, getPageTitle(window.location.pathname))}`
+    }
+    updatePageTitle()
+    window.addEventListener('popstate', updatePageTitle)
+    window.addEventListener('medvaidya:location-change', updatePageTitle)
+    return () => {
+      window.removeEventListener('popstate', updatePageTitle)
+      window.removeEventListener('medvaidya:location-change', updatePageTitle)
+    }
   }, [language])
 
   useEffect(() => {

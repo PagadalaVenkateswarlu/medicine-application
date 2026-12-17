@@ -123,7 +123,6 @@ def get_platform_admin_db(
     session.execute(text(
         "SELECT set_config('app.platform_admin', 'true', true), "
         "set_config('app.user_role', 'platform_admin', true), "
-        "set_config('app.user_id', :user_id, true), "
         "set_config('app.mfa_verified', :mfa, true)"
-    ), {"user_id": user.uid, "mfa": "true" if user.mfa_verified else "false"})
+    ), {"mfa": "true" if user.mfa_verified else "false"})
     return session

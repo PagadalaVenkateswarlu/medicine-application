@@ -14,6 +14,9 @@ patches:
       - op: replace
         path: /data/FEATURE_ADVANCED_SECURITY
         value: "true"
+      - op: replace
+        path: /data/ADVANCED_SECURITY_REQUIRE_MFA
+        value: "true"
       - op: add
         path: /data/FEATURE_PRESCRIPTION_SCAN
         value: "true"

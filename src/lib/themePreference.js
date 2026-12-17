@@ -1,5 +1,8 @@
 const themeStorageKey = 'vm-theme'
+const paletteStorageKey = 'vm-palette'
+const palettes = new Set(['sage', 'ocean', 'berry', 'amber'])
 export const themeChangeEvent = 'medvaidya:theme-change'
+export const paletteChangeEvent = 'medvaidya:palette-change'
 
 function publishThemeChange(theme) {
   window.dispatchEvent(new CustomEvent(themeChangeEvent, { detail: theme }))
@@ -41,4 +44,24 @@ export function followSystemTheme(setTheme) {
 export function saveThemePreference(theme) {
   window.localStorage.setItem(themeStorageKey, theme)
   publishThemeChange(theme)
+}
+
+export function applyThemeToDocument(theme) {
+  const isDark = theme === 'dark'
+  document.documentElement.classList.toggle('dark-theme', isDark)
+  document.documentElement.style.colorScheme = isDark ? 'dark' : 'light'
+}
+
+export function applyPaletteToDocument(palette) {
+  const resolvedPalette = palettes.has(palette) ? palette : 'sage'
+  const root = document.documentElement
+  for (const value of palettes) root.classList.toggle(`palette-${value}`, value === resolvedPalette)
+  root.dataset.palette = resolvedPalette
+}
+
+export function savePalettePreference(palette) {
+  if (!palettes.has(palette)) throw new Error('Unsupported color palette.')
+  window.localStorage.setItem(paletteStorageKey, palette)
+  applyPaletteToDocument(palette)
+  window.dispatchEvent(new CustomEvent(paletteChangeEvent, { detail: palette }))
 }

@@ -5,10 +5,17 @@ function PaymentStatus({ children, tone = 'unavailable' }) {
   return <span className={`checkout-payment-status is-${tone}`}>{children}</span>
 }
 
-export default function CheckoutPaymentPanel({ items = [], subtotal = 0, order = null, hasCart = false }) {
+export default function CheckoutPaymentPanel({
+  items = [],
+  subtotal = 0,
+  order = null,
+  hasCart = false,
+  previewStoreName = '',
+}) {
   const bill = order?.bill
   const billItems = bill?.items || items
   const displayedSubtotal = bill?.subtotal ?? subtotal
+  const isPreview = Boolean(previewStoreName)
   const clinicalStatus = order?.clinical_guardrail_status
   const awaitingPharmacist = ['PENDING_CHECK', 'FLAGGED_PHARMACIST_REVIEW'].includes(clinicalStatus)
 
@@ -18,16 +25,19 @@ export default function CheckoutPaymentPanel({ items = [], subtotal = 0, order =
         <div>
           <p className="storefront-eyebrow">ORDERS, BILLS &amp; PAYMENT STATUS</p>
           <h2 id="checkout-payment-title">Payment options</h2>
+          {isPreview && <p className="checkout-payment-preview-copy">Mock preview for {previewStoreName}. This sample is not orderable; no request or payment will be created.</p>}
         </div>
-        {awaitingPharmacist && (
+        {isPreview
+          ? <PaymentStatus>MOCK PREVIEW · NOT ORDERABLE</PaymentStatus>
+          : awaitingPharmacist && (
           <PaymentStatus tone="review">Awaiting Pharmacist Verification</PaymentStatus>
-        )}
+          )}
       </div>
 
       <div className="checkout-payment-layout">
         <div className="checkout-payment-left">
           <div className="checkout-itemized-summary">
-            <h3>Itemized bill</h3>
+            <h3>{isPreview ? 'Sample item estimate' : 'Itemized bill'}</h3>
             {billItems.length > 0 && (
               <ul>
                 {billItems.map((item, index) => (
@@ -59,6 +69,8 @@ export default function CheckoutPaymentPanel({ items = [], subtotal = 0, order =
             <p>
               {awaitingPharmacist
                 ? 'A pharmacist must review this request before the pharmacy can confirm it.'
+                : isPreview
+                  ? 'This sample checkout is for interface preview only. It cannot be submitted as a pharmacy request.'
                 : hasCart
                   ? 'Review the safety checks before submitting. They do not replace pharmacist verification.'
                   : 'No active request is being reviewed. Pharmacist confirmation is required for prescription items.'}

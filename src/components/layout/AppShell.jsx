@@ -1,9 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import LanguageSelector from '../../LanguageSelector'
-import { getInitialTheme, saveThemePreference, themeChangeEvent } from '../../lib/themePreference'
+import {
+  applyPaletteToDocument,
+  applyThemeToDocument,
+  getInitialTheme,
+  paletteChangeEvent,
+  saveThemePreference,
+  themeChangeEvent,
+} from '../../lib/themePreference'
 import FeedbackModal from '../feedback/FeedbackModal'
 import GlobalCommandBar from '../ui/GlobalCommandBar'
+import SiteFooter from './SiteFooter'
+import { pushAppView, goBackInApp, isConsumerRoot } from '../../utils/platformNavigation'
 import './AppShell.css'
 
 export function resolveAppShellVariant(role = '') {
@@ -30,13 +39,17 @@ export default function AppShell({
   showDevSandbox,
   sandboxContent,
 }) {
-  const [theme, setTheme] = useState(getInitialTheme)
+  const resolvedVariant = variant || resolveAppShellVariant()
+  const [theme, setTheme] = useState(() =>
+    resolvedVariant === 'pharmacy_pos' && !window.localStorage.getItem('vm-theme')
+      ? 'dark'
+      : getInitialTheme())
+  const [palette, setPalette] = useState(() => window.localStorage.getItem('vm-palette') || 'sage')
   const [stagingOpen, setStagingOpen] = useState(false)
   const [railCollapsed, setRailCollapsed] = useState(false)
   const [sosOpen, setSosOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const scanInputRef = useRef(null)
-  const resolvedVariant = variant || resolveAppShellVariant()
   const stagingEnabled = showDevSandbox ?? isStagingAvailable()
 
   function openFeedback() {
@@ -66,30 +79,36 @@ export default function AppShell({
   }, [resolvedVariant])
 
   useEffect(() => {
-    if (resolvedVariant !== 'pharmacy_pos') return
-    const explicitTheme = window.localStorage.getItem('vm-theme')
-    if (!explicitTheme) {
-      setTheme('dark')
-      document.documentElement.classList.add('dark-theme')
-    }
-  }, [resolvedVariant])
+    applyThemeToDocument(theme)
+  }, [theme])
+
+  useEffect(() => {
+    applyPaletteToDocument(palette)
+  }, [palette])
 
   useEffect(() => {
     function syncTheme(event) {
       if (event.detail !== 'light' && event.detail !== 'dark') return
       setTheme(event.detail)
-      document.documentElement.classList.toggle('dark-theme', event.detail === 'dark')
+    }
+
+    function syncPalette(event) {
+      if (typeof event.detail !== 'string') return
+      setPalette(event.detail)
     }
 
     window.addEventListener(themeChangeEvent, syncTheme)
-    return () => window.removeEventListener(themeChangeEvent, syncTheme)
+    window.addEventListener(paletteChangeEvent, syncPalette)
+    return () => {
+      window.removeEventListener(themeChangeEvent, syncTheme)
+      window.removeEventListener(paletteChangeEvent, syncPalette)
+    }
   }, [])
 
   function toggleTheme() {
     const nextTheme = theme === 'dark' ? 'light' : 'dark'
     saveThemePreference(nextTheme)
     setTheme(nextTheme)
-    document.documentElement.classList.toggle('dark-theme', nextTheme === 'dark')
   }
 
   function openNativeScan() {
@@ -97,11 +116,7 @@ export default function AppShell({
   }
 
   function openStagingTab(tab) {
-    const url = new URL(window.location.href)
-    url.searchParams.set('tab', tab)
-    url.searchParams.set('staging', '1')
-    window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`)
-    window.dispatchEvent(new PopStateEvent('popstate'))
+    pushAppView({ tab, workspace: null, searchParams: { staging: '1' } })
     setStagingOpen(false)
   }
 
@@ -113,23 +128,15 @@ export default function AppShell({
       {resolvedVariant === 'consumer_web' && !hideConsumerHeader && (
         <>
         <header className="unified-consumer-header" aria-label="Consumer navigation">
-          {window.location.pathname !== '/shop' && (
-            <button
-              type="button"
-              className="unified-consumer-back"
-              onClick={() => {
-                if (window.history.length > 1) window.history.back()
-                else window.location.assign('/shop')
-              }}
-              aria-label="Back"
-            >
-              ← <span>Back</span>
-            </button>
-          )}
-          <a className="unified-brand" href="/shop" aria-label="MedVaidya home">
-            <span className="unified-brand-mark">M</span>
-            <strong>MedVaidya</strong>
-          </a>
+          {isConsumerRoot()
+            ? <a className="unified-brand" href="/shop" aria-label="MedVaidya home">
+              <span className="unified-brand-mark">M</span>
+              <strong>MedVaidya</strong>
+            </a>
+            : <span className="unified-brand" aria-label="MedVaidya">
+              <span className="unified-brand-mark">M</span>
+              <strong>MedVaidya</strong>
+            </span>}
           <div className="unified-consumer-actions">
             <LanguageSelector compact />
             <button
@@ -148,6 +155,18 @@ export default function AppShell({
             <a className="unified-sos-button secondary" href="tel:108" aria-label="Call ambulance number 108">108</a>
           </div>
         </header>
+        {window.location.pathname !== '/shop' && (
+          <div className="unified-consumer-back-row">
+            <button
+              type="button"
+              className="unified-consumer-back"
+              onClick={() => goBackInApp({ fallback: '/shop' })}
+              aria-label="Back"
+            >
+              ← <span>Back</span>
+            </button>
+          </div>
+        )}
         {sosOpen && (
           <aside className="unified-mobile-sos-card" aria-label="Emergency SOS card">
             <strong>Emergency SOS</strong>
@@ -164,6 +183,18 @@ export default function AppShell({
 
       {resolvedVariant === 'consumer_mobile' && (
         <>
+          {!isConsumerRoot() && !['/shop', '/orders', '/account'].includes(window.location.pathname) && (
+            <div className="unified-consumer-back-row">
+              <button
+                type="button"
+                className="unified-consumer-back"
+                onClick={() => goBackInApp({ fallback: '/shop' })}
+                aria-label="Back"
+              >
+                ← <span>Back</span>
+              </button>
+            </div>
+          )}
           <button
             type="button"
             className="unified-mobile-sos-lock"
@@ -191,8 +222,9 @@ export default function AppShell({
             capture="environment"
             onChange={(event) => {
               if (event.target.files?.length) {
-                window.history.pushState({}, '', '/cabinet')
-                window.dispatchEvent(new PopStateEvent('popstate'))
+                // Mark the entry as an app view so the native back button and
+                // any in-app back traverse into the app instead of leaving it.
+                pushAppView({ tab: 'cabinet', workspace: null })
               }
             }}
             aria-label="Open strip scanner camera"
@@ -261,6 +293,7 @@ export default function AppShell({
       )}
 
       <div className="unified-app-shell-content">{children}</div>
+      <SiteFooter showAppDownloads={resolvedVariant === 'consumer_web'} />
       <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} appVariant={resolvedVariant} />
       <GlobalCommandBar />
     </div>

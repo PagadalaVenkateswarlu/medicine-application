@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { pushAppView } from '../utils/platformNavigation'
 import { publicApiRequest } from '../lib/api'
 import { KpiStatCard, StatusBadge } from '../components/ui/DashboardPrimitives'
 import ModernSubTabs from '../components/ui/ModernSubTabs'
@@ -43,6 +44,22 @@ export default function MedicineAwarenessHub() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  function selectTab(id) {
+    setActiveTab(id)
+    pushAppView({ tab: id, workspace: 'awareness' })
+  }
+
+  // Keep the active tab in sync with the URL when the browser back/forward
+  // buttons navigate between app views (same convention as HealthHubDashboard).
+  useEffect(() => {
+    const sync = () => {
+      const requested = new URLSearchParams(window.location.search).get('tab')
+      if (['decoder', 'parity', 'literacy'].includes(requested)) setActiveTab(requested)
+    }
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
+  }, [])
+
   function readZone(zone) {
     if (!('speechSynthesis' in window)) {
       setError('Speech output is unavailable in this browser.')
@@ -84,18 +101,15 @@ export default function MedicineAwarenessHub() {
           <h1>Understand the medicine pack.</h1>
           <p>Read printed information, confirm exact details, and call a pharmacist before acting.</p>
         </div>
-        <StatusBadge status="review">Informational only</StatusBadge>
+        <div className="awareness-heading-actions">
+          <StatusBadge status="review">Informational only</StatusBadge>
+        </div>
       </header>
 
       <ModernSubTabs
         label="Medicine awareness sections"
         value={activeTab}
-        onChange={(nextTab) => {
-          setActiveTab(nextTab)
-          const url = new URL(window.location.href)
-          url.searchParams.set('tab', nextTab)
-          window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`)
-        }}
+        onChange={selectTab}
         tabs={[
           { id: 'decoder', label: 'Interactive Strip Decoder' },
           { id: 'parity', label: 'Exact Generic & Price Parity' },

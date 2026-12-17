@@ -13,6 +13,7 @@ import { apiRequest } from '../lib/api'
 import { identityPlatformAuth } from '../lib/identityPlatform'
 import { getDevAuthUser } from '../lib/devAuth'
 import { isLocalDemoMode } from '../lib/localDemoMode'
+import { pushAppView } from '../utils/platformNavigation'
 import './HealthHubDashboard.css'
 
 const tabs = [
@@ -72,10 +73,7 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
 
   function selectTab(id) {
     setActiveTab(id)
-    const url = new URL(window.location.href)
-    url.pathname = '/health-hub'
-    url.searchParams.set('tab', id)
-    window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`)
+    pushAppView({ tab: id, workspace: 'health-hub' })
   }
 
   const reminderCount = useMemo(() => reminderLog.filter((entry) =>

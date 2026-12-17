@@ -13,6 +13,45 @@
   background: rgb(31 111 92 / 9%);
 }
 
+.accessibility-controls-compact {
+  gap: 4px;
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.accessibility-controls-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.accessibility-controls-zoom button {
+  display: inline-grid;
+  width: 28px;
+  min-width: 28px;
+  height: 40px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.accessibility-controls-zoom button:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+}
+
+.accessibility-controls-zoom button:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+
 .storefront-page .accessibility-controls-trigger {
   border-color: #c9d8d0;
   background: #fff;

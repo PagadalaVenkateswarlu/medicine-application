@@ -1,0 +1,475 @@
+html {
+  color-scheme: light;
+  font-size: calc(16px * var(--user-font-scale, 1));
+  background: var(--color-page);
+}
+
+html.dark-theme {
+  color-scheme: dark;
+}
+
+body {
+  color: var(--color-ink);
+  background: var(--color-page);
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+#root .app-shell,
+#root .auth-page {
+  --ink: var(--color-ink);
+  --muted: var(--color-muted);
+  --line: var(--color-line);
+  --paper: var(--color-paper);
+  --page: var(--color-page);
+  --green: var(--color-primary);
+  --green-dark: var(--color-primary-dark);
+  --green-soft: var(--color-primary-soft);
+  --accent: var(--color-primary);
+  --accent-hover: var(--color-primary-dark);
+  --accent-soft: var(--color-primary-soft);
+  color: var(--color-ink);
+  background: var(--color-page);
+}
+
+#root .auth-page {
+  width: min(calc(100% - 16px), 1440px);
+  min-height: calc(100svh - 16px);
+  margin: 8px auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-page);
+  box-shadow: var(--shadow-panel);
+}
+
+@media (min-width: 701px) {
+  #root .auth-page {
+    width: min(calc(100% - 32px), 1440px);
+    min-height: calc(100svh - 32px);
+    margin: 16px auto;
+  }
+
+  #root .auth-page > :is(.auth-story, .auth-panel) {
+    min-height: calc(100svh - 32px);
+  }
+}
+
+@media (max-width: 620px) {
+  #root .auth-page > .auth-panel {
+    min-height: 0;
+  }
+}
+
+#root .storefront-page {
+  --page: var(--color-page);
+  --paper: var(--color-paper);
+  --line: var(--color-line);
+  --ink: var(--color-ink);
+  --muted: var(--color-muted);
+  --accent: var(--color-primary);
+  --accent-hover: var(--color-primary-dark);
+  --accent-soft: var(--color-primary-soft);
+  --storefront-accent: var(--color-primary);
+  --storefront-accent-hover: var(--color-primary-dark);
+  --storefront-accent-soft: var(--color-primary-soft);
+  --storefront-accent-border: var(--color-line);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-page);
+  box-shadow: var(--shadow-panel);
+}
+
+#root .storefront-page:not(.storefront-theme-dark).palette-sage,
+#root .storefront-page:not(.storefront-theme-dark).palette-ocean,
+#root .storefront-page:not(.storefront-theme-dark).palette-berry,
+#root .storefront-page:not(.storefront-theme-dark).palette-amber {
+  --storefront-accent: var(--color-primary);
+  --storefront-accent-hover: var(--color-primary-dark);
+  --storefront-accent-soft: var(--color-primary-soft);
+  --storefront-accent-border: var(--color-line);
+}
+
+#root .storefront-page.storefront-theme-dark {
+  --theme-dark-page: var(--color-page);
+  --theme-dark-surface: var(--color-paper);
+  --theme-dark-raised: var(--surface-raised);
+  --theme-dark-inset: var(--surface-inset);
+  --theme-dark-border: var(--color-line);
+  --theme-dark-border-soft: color-mix(in srgb, var(--color-line) 72%, var(--color-page));
+  --theme-dark-text: var(--color-ink);
+  --theme-dark-muted: var(--color-muted);
+  --storefront-accent: var(--color-primary);
+  --storefront-accent-hover: var(--color-primary-dark);
+  --storefront-accent-soft: var(--color-primary-soft);
+  --storefront-accent-border: var(--color-line);
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+#root .storefront-page.storefront-theme-dark.storefront-customer-marketplace,
+#root .storefront-page.storefront-theme-dark.storefront-customer-marketplace.palette-sage,
+#root .storefront-page.storefront-theme-dark.storefront-customer-marketplace.palette-ocean,
+#root .storefront-page.storefront-theme-dark.storefront-customer-marketplace.palette-berry,
+#root .storefront-page.storefront-theme-dark.storefront-customer-marketplace.palette-amber {
+  --theme-dark-page: var(--color-page);
+  --theme-dark-surface: var(--color-paper);
+  --theme-dark-raised: var(--surface-raised);
+  --theme-dark-inset: var(--surface-inset);
+  --theme-dark-border: var(--color-line);
+  --theme-dark-border-soft: color-mix(in srgb, var(--color-line) 72%, var(--color-page));
+  --theme-dark-text: var(--color-ink);
+  --theme-dark-muted: var(--color-muted);
+  --storefront-accent: var(--color-primary);
+  --storefront-accent-hover: var(--color-primary-dark);
+  --storefront-accent-soft: var(--color-primary-soft);
+  --storefront-accent-border: var(--color-line);
+}
+
+#root .storefront-page:not(.storefront-theme-dark) {
+  background: var(--color-paper);
+  border-color: var(--color-line);
+  border-radius: var(--radius-page);
+  box-shadow: var(--shadow-panel);
+}
+
+#root .app-shell .page-content {
+  width: min(100%, var(--content-max-width));
+  padding: clamp(20px, 3vw, 36px) clamp(16px, 3vw, 36px) 28px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-page);
+  background-color: var(--color-paper);
+  box-shadow: var(--shadow-panel);
+}
+
+#root .platform-admin-page {
+  padding: clamp(16px, 3vw, 32px);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-page);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-panel);
+}
+
+#root .app-shell .page-heading {
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+#root .app-shell .page-heading h1 {
+  color: var(--color-ink);
+  font: 700 clamp(24px, 2.4vw, 32px)/1.2 var(--font-display);
+  letter-spacing: -0.035em;
+}
+
+#root .app-shell .page-heading p {
+  max-width: 70ch;
+  color: var(--color-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+#root .app-shell .panel-heading h2 {
+  color: var(--color-ink);
+  font: 650 18px/1.3 var(--font-display);
+}
+
+#root .app-shell :is(.stat-top, .stat-bottom, .data-table th, .data-table td) {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+#root .app-shell .section-eyebrow {
+  color: var(--color-muted);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+#root .app-shell .nav-item {
+  min-height: 44px;
+  height: auto;
+  font-size: 14px;
+}
+
+#root .app-shell .nav-item.active {
+  border-color: color-mix(in srgb, var(--color-primary) 24%, var(--color-line));
+  color: var(--color-primary-dark);
+  background: var(--color-primary-soft);
+}
+
+#root .app-shell .nav-group-label,
+#root .app-shell .section-eyebrow,
+#root .app-shell .breadcrumb {
+  font-size: 12px;
+}
+
+#root :is(.health-hub-dashboard, .awareness-hub, .pharmacy-command-center) {
+  width: min(100%, var(--content-max-width));
+  padding: clamp(20px, 3vw, 36px);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-page);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-panel);
+}
+
+#root :is(.health-hub-heading h1, .awareness-heading h1, .pharmacy-command-heading h1) {
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.4vw, 32px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+#root :is(.health-hub-heading p, .awareness-heading p, .pharmacy-command-heading p) {
+  color: var(--color-muted);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+#root :is(.primary-button, .secondary-button, .storefront-button, .filter-select-trigger, .unified-consumer-back, .unified-icon-button, .unified-feedback-button, .unified-sos-button) {
+  min-height: var(--control-height);
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+#root :is(.icon-button, .topbar-back, .unified-mobile-tabbar a, .unified-mobile-tabbar button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+#root .unified-consumer-header {
+  border-color: var(--color-line);
+  background: color-mix(in srgb, var(--color-paper) 90%, transparent);
+  color: var(--color-ink);
+}
+
+#root .unified-consumer-back,
+#root :is(.unified-icon-button, .unified-feedback-button, .unified-sos-button:not(.secondary)) {
+  border-color: var(--color-line);
+  color: var(--color-ink);
+  background: var(--color-paper);
+}
+
+#root .unified-mobile-tabbar {
+  border-color: var(--color-line);
+  background: color-mix(in srgb, var(--color-paper) 94%, transparent);
+}
+
+#root .unified-mobile-tabbar :is(a, button) {
+  color: var(--color-muted);
+}
+
+#root .unified-mobile-tabbar a.is-active {
+  color: var(--color-primary-dark);
+  background: var(--color-primary-soft);
+}
+
+#root .unified-sos-button:not(.secondary) {
+  color: var(--emergency-fg);
+  border-color: color-mix(in srgb, var(--emergency-fg) 30%, var(--color-line));
+  background: var(--emergency-bg);
+}
+
+#root :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  border-color: var(--color-line);
+  border-radius: var(--radius-control);
+  color: var(--color-ink);
+  background-color: var(--color-paper);
+  font-family: var(--font-ui);
+  font-size: 14px;
+}
+
+#root :is(input:not([type="checkbox"]):not([type="radio"]), select) {
+  min-height: var(--control-height);
+}
+
+#root :is(.ui-modern-subtabs, .provider-mock-tabs, .storefront-primary-nav, .storefront-customer-page-tabs) {
+  align-items: center;
+  gap: 6px;
+}
+
+#root .ui-modern-subtabs {
+  min-height: 48px;
+  height: auto;
+  padding: 4px;
+  border-color: var(--color-line);
+  border-radius: 14px;
+  background: var(--surface-raised);
+}
+
+#root .ui-modern-subtabs button {
+  min-height: 40px;
+  height: auto;
+  padding: 8px 14px;
+  border-radius: 10px;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+#root .ui-modern-subtabs button.is-active {
+  color: var(--color-primary-dark);
+  background: var(--color-paper);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 12%);
+}
+
+#root .storefront-page.storefront-customer-marketplace .storefront-destination-nav {
+  border-color: var(--color-line);
+  background: color-mix(in srgb, var(--color-paper) 96%, transparent);
+  box-shadow: var(--shadow-card);
+}
+
+#root .storefront-page.storefront-customer-marketplace .storefront-destination-nav :is(button, a) {
+  color: var(--color-ink);
+}
+
+#root .storefront-page.storefront-customer-marketplace .storefront-destination-nav :is(button, a) svg {
+  color: var(--color-muted);
+  background: var(--surface-raised);
+}
+
+#root .storefront-page.storefront-customer-marketplace .storefront-destination-nav :is(button, a).is-active {
+  border-color: var(--color-primary);
+  color: var(--color-primary-foreground);
+  background: var(--color-primary);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-primary) 22%, transparent);
+}
+
+#root .storefront-page.storefront-customer-marketplace .storefront-destination-nav :is(button, a).is-active svg {
+  color: var(--color-primary-foreground);
+  background: color-mix(in srgb, var(--color-primary-foreground) 16%, transparent);
+}
+
+#root :is(.ui-card, .ui-kpi-card, .ui-modern-subtabs, .health-hub-panel, .awareness-strip-panel, .awareness-literacy-panel, .pharmacy-command-toolbar, .pharmacy-command-panel, .advanced-ai-card, .market-parity-card) {
+  border-color: var(--color-line);
+  border-radius: var(--radius-panel);
+  background-color: var(--color-paper);
+}
+
+#root :is(.ui-card, .ui-kpi-card, .health-hub-panel, .awareness-strip-panel, .awareness-literacy-panel, .pharmacy-command-panel) {
+  box-shadow: var(--shadow-card);
+}
+
+#root :is(.primary-button, .storefront-button:not(.secondary):not(.danger)) {
+  color: var(--color-primary-foreground);
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+#root :is(.primary-button, .storefront-button:not(.secondary):not(.danger)):hover:not(:disabled) {
+  background-color: var(--color-primary-dark);
+  border-color: var(--color-primary-dark);
+}
+
+#root :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-primary) 72%, #ffffff);
+  outline-offset: 3px;
+}
+
+#root :is(.ui-status-verified, .status-in-stock, .status-safe, .clinical-status-safe) {
+  color: var(--safe-fg);
+  border-color: color-mix(in srgb, var(--safe-fg) 30%, var(--color-line));
+  background: var(--safe-bg);
+}
+
+#root :is(.ui-status-review, .status-caution, .status-review, .clinical-status-caution) {
+  color: var(--caution-fg);
+  border-color: color-mix(in srgb, var(--caution-fg) 30%, var(--color-line));
+  background: var(--caution-bg);
+}
+
+#root :is(.ui-status-emergency, .status-emergency, .clinical-status-emergency, .clinical-status-recall, .clinical-status-schedule-x) {
+  color: var(--emergency-fg);
+  border-color: color-mix(in srgb, var(--emergency-fg) 30%, var(--color-line));
+  background: var(--emergency-bg);
+}
+
+.health-hub-privacy-banner {
+  border-color: color-mix(in srgb, var(--safe-fg) 30%, var(--color-line));
+  color: var(--safe-fg);
+  background: var(--safe-bg);
+}
+
+.health-hub-privacy-banner p {
+  color: var(--color-muted);
+}
+
+html.dark-theme #root .advanced-ai-card,
+html.dark-theme #root .specialized-workbench-panel,
+html.dark-theme #root .specialized-feature-form {
+  border-color: var(--color-line);
+  color: var(--color-ink);
+  background-color: var(--color-paper);
+}
+
+html.dark-theme #root .specialized-workbench-tabs button {
+  border-color: var(--color-line);
+  color: var(--color-ink);
+  background: var(--surface-raised);
+}
+
+html.dark-theme #root .specialized-workbench-tabs button.is-active {
+  border-color: var(--color-primary);
+  color: var(--color-primary-dark);
+  background: var(--color-primary-soft);
+}
+
+html.dark-theme #root .specialized-feature-summary {
+  color: var(--color-ink);
+  background: var(--color-primary-soft);
+}
+
+html.dark-theme #root .specialized-workbench-output {
+  color: var(--color-ink);
+  background: var(--surface-inset);
+}
+
+html.dark-theme #root .advanced-ai-badge {
+  color: var(--color-primary-dark);
+  background: var(--color-primary-soft);
+}
+
+html.dark-theme #root .advanced-ai-badge.is-synthetic {
+  color: var(--caution-fg);
+  background: var(--caution-bg);
+}
+
+@media (max-width: 720px) {
+  #root :is(.health-hub-dashboard, .awareness-hub, .pharmacy-command-center) {
+    padding: 20px 16px;
+  }
+
+  #root :is(.health-hub-heading, .awareness-heading, .pharmacy-command-heading, .app-shell .page-heading) {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  #root :is(.health-hub-heading-actions, .awareness-heading-actions) {
+    justify-content: flex-start;
+  }
+
+  #root .ui-modern-subtabs {
+    width: 100%;
+    border-radius: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #root *,
+  #root *::before,
+  #root *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

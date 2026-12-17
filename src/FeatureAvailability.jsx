@@ -266,7 +266,7 @@ const featureCatalog = [
     audiences: ['store'],
     title: 'Advanced security controls',
     readiness: 'Partial',
-    details: 'Optional controls exist; MFA enrollment and distributed rate limiting are not implemented.',
+    details: 'TOTP enrollment and challenges are implemented; production still requires Identity Platform policy and shared rate limiting.',
   },
 ]
 

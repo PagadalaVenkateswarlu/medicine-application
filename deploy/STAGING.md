@@ -18,8 +18,9 @@ member, and platform-admin identity; allowlist only their Identity Platform
 UIDs. Keep real people out of the allowlist.
 
 The staging overlay in `deploy/k8s/staging` enables the synthetic prescription
-and clinic-verification simulations and the optional advanced-security
-controls, sets notifications to local-only, and keeps retention approval off.
+and clinic-verification simulations, advanced-security controls, and required
+owner/staff TOTP claims; it sets notifications to local-only and keeps
+retention approval off.
 The mutation limiter allows 60 mutating `/api/` or `/mcp/` requests per minute
 per bearer-token fingerprint or client IP in each API process. It is not
 shared across replicas and does not replace Cloud Armor. Replace the overlay's
@@ -39,11 +40,14 @@ Before applying the API Deployment:
 
 - Confirm Identity Platform email/password sign-in and email verification are
   enabled for store accounts, and a test owner can sign in using a verified
-  email and password. Enable the phone provider with a test-only SMS policy,
-  authorized reCAPTCHA domains, and synthetic test numbers before testing
-  customer OTP. Platform-admin test claims must be assigned only to a test
-  identity with MFA enrolled; verify an admin token without its second factor
-  is denied.
+  email and password. Enable and enforce Identity Platform TOTP MFA for
+  privileged accounts; test owner/staff enrollment, authenticator challenge,
+  failure, and recovery with synthetic identities. Confirm the API rejects
+  owner/staff tokens without a `totp` second-factor claim. Platform-admin test
+  claims must be assigned only to a test identity with MFA enrolled; verify an
+  admin token without its second factor is denied. Enable the phone provider
+  with a test-only SMS policy, authorized reCAPTCHA domains, and synthetic
+  test numbers before testing customer OTP.
 - Apply the Alembic Job successfully using `medicine_migrator`, then grant the
   least-privilege table/sequence permissions to `app_runtime` and
   `app_retention`. Confirm the runtime role is not a table owner and has no

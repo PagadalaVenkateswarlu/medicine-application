@@ -3,14 +3,16 @@ import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 
 test('responsive shells cover mobile, tablet, and desktop widths', async () => {
-  const [appCss, shellCss] = await Promise.all([
+  const [appCss, shellCss, storefrontCss] = await Promise.all([
     readFile(new URL('../App.css', import.meta.url), 'utf8'),
     readFile(new URL('../components/layout/AppShell.css', import.meta.url), 'utf8'),
+    readFile(new URL('../Storefront.css', import.meta.url), 'utf8'),
   ])
   assert.match(appCss, /@media \(max-width: 620px\)/)
   assert.match(appCss, /@media \(max-width: 900px\)/)
   assert.match(appCss, /@media \(max-width: 1180px\)/)
   assert.match(shellCss, /@media \(max-width: 700px\)/)
+  assert.doesNotMatch(storefrontCss, /\.storefront-page input:not\(\[type="checkbox"\]\),/)
 })
 
 test('text scaling and high contrast expose the required accessibility states', async () => {

@@ -1,0 +1,150 @@
+.identity-mfa-gate {
+  width: min(100%, 560px);
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 32px);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-card);
+}
+
+.identity-mfa-eyebrow {
+  margin: 0 0 10px;
+  color: var(--color-primary);
+  font-size: .75rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.identity-mfa-gate h2 {
+  margin: 0;
+  font-size: clamp(1.45rem, 3vw, 1.8rem);
+}
+
+.identity-mfa-description,
+.identity-mfa-note {
+  color: var(--color-muted);
+  line-height: 1.6;
+}
+
+.identity-mfa-form {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.identity-mfa-form label {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.identity-mfa-form input,
+.identity-mfa-form select {
+  width: 100%;
+  min-height: var(--control-height);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  padding: 10px 12px;
+  font: inherit;
+}
+
+.identity-mfa-form input:focus,
+.identity-mfa-form select:focus {
+  border-color: var(--color-primary);
+  outline: 3px solid color-mix(in srgb, var(--color-primary) 25%, transparent);
+  outline-offset: 1px;
+}
+
+.identity-mfa-button {
+  min-height: var(--control-height);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  padding: 10px 16px;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.identity-mfa-button:disabled {
+  cursor: not-allowed;
+  opacity: .65;
+}
+
+.identity-mfa-cancel {
+  min-height: var(--control-height);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink);
+  padding: 10px 16px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.identity-mfa-cancel:disabled {
+  cursor: not-allowed;
+  opacity: .65;
+}
+
+.identity-mfa-secret {
+  display: block;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  color: var(--color-ink);
+  padding: 16px;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-align: center;
+  user-select: all;
+}
+
+.identity-mfa-qr {
+  display: grid;
+  justify-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: #fff;
+  padding: 12px;
+}
+
+.identity-mfa-qr svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.identity-mfa-error,
+.identity-mfa-message {
+  border-radius: var(--radius-control);
+  padding: 12px 14px;
+  line-height: 1.5;
+}
+
+.identity-mfa-error {
+  border: 1px solid color-mix(in srgb, var(--emergency-fg) 30%, var(--color-line));
+  background: var(--emergency-bg);
+  color: var(--emergency-fg);
+}
+
+.identity-mfa-message {
+  border: 1px solid color-mix(in srgb, var(--safe-fg) 30%, var(--color-line));
+  background: var(--safe-bg);
+  color: var(--safe-fg);
+}
+
+.identity-mfa-captcha {
+  justify-self: start;
+  min-height: 0;
+}
