@@ -7,6 +7,9 @@ import CaregiverAndSosPanel from '../components/CaregiverAndSosPanel'
 import DoseTimelineCard from '../components/DoseTimelineCard'
 import LongitudinalHealthCard from '../components/LongitudinalHealthCard'
 import HomeVitalsCard from '../components/HomeVitalsCard'
+import HealthRecordShareDemo from '../components/HealthRecordShareDemo'
+import MedicalReportDemo from '../components/MedicalReportDemo'
+import InteractionCheckerDemo from '../components/InteractionCheckerDemo'
 import CustomerFeatureWorkbench from '../components/CustomerFeatureWorkbench'
 import VisionPillScanner from '../components/VisionPillScanner'
 import { apiRequest } from '../lib/api'
@@ -96,29 +99,30 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
       setEraseBusy(false)
     }
 
-    async function setExplicitConsent(purpose, granted) {
-      if (!isAuthenticated) {
-        setEraseError('Sign in before changing protected health consent.')
-        return
-      }
-      setConsentBusy(purpose)
-      setEraseError('')
-      try {
-        await apiRequest('/api/customer/consents', {
-          method: 'PUT',
-          body: {
-            purpose,
-            granted,
-            notice_version: `${purpose}-health-hub-v1`,
-          },
-        })
-        if (purpose === 'ai_chat') setAiChatConsent(granted)
-        if (purpose === 'cabinet_photo') setCabinetPhotoConsent(granted)
-      } catch (cause) {
-        setEraseError(cause instanceof Error ? cause.message : 'The consent change could not be saved.')
-      } finally {
-        setConsentBusy('')
-      }
+  }
+
+  async function setExplicitConsent(purpose, granted) {
+    if (!isAuthenticated) {
+      setEraseError('Sign in before changing protected health consent.')
+      return
+    }
+    setConsentBusy(purpose)
+    setEraseError('')
+    try {
+      await apiRequest('/api/customer/consents', {
+        method: 'PUT',
+        body: {
+          purpose,
+          granted,
+          notice_version: `${purpose}-health-hub-v1`,
+        },
+      })
+      if (purpose === 'ai_chat') setAiChatConsent(granted)
+      if (purpose === 'cabinet_photo') setCabinetPhotoConsent(granted)
+    } catch (cause) {
+      setEraseError(cause instanceof Error ? cause.message : 'The consent change could not be saved.')
+    } finally {
+      setConsentBusy('')
     }
   }
 
@@ -155,6 +159,7 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
       {activeTab === 'cabinet' && (
         <section className="health-hub-panel" aria-label="Medicine cabinet">
           {childrenSlots.medicineCabinet || <MedicineCabinet />}
+          <InteractionCheckerDemo demoMode={demoMode} isAuthenticated={isAuthenticated} />
           {childrenSlots.doseTimeline || <DoseTimelineCard isAuthenticated={isAuthenticated} demoMode={demoMode} />}
           {cabinetItems.length > 0 && (
             <div className="health-hub-medicine-grid">
@@ -191,6 +196,8 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
         <section className="health-hub-panel" aria-label="Labs and vitals">
           {childrenSlots.labTimeline || <LongitudinalHealthCard isAuthenticated={isAuthenticated} demoMode={demoMode} />}
           {childrenSlots.vitals || <HomeVitalsCard isAuthenticated={isAuthenticated} demoMode={demoMode} />}
+          <HealthRecordShareDemo isAuthenticated={isAuthenticated} demoMode={demoMode} />
+          <MedicalReportDemo isAuthenticated={isAuthenticated} demoMode={demoMode} />
         </section>
       )}
 

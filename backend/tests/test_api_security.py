@@ -45,6 +45,8 @@ from app.main import (
     StorefrontSettingsInput,
     TransactionInput,
     _build_order_bill,
+    _family_profile_allergies,
+    _family_profile_allergy_terms,
     _jsonable_order,
     _jsonable_medicine,
     _public_label_information,
@@ -83,6 +85,80 @@ from app.main import (
 
 
 class ApiSecurityTests(unittest.TestCase):
+    @patch("app.main.field_encryptor.decrypt_field", return_value='["Paracetamol"]')
+    def test_family_profile_allergy_guard_reads_encrypted_allergies(self, decrypt_field):
+        profile = SimpleNamespace(allergies=[], encrypted_allergies="encrypted")
+
+        self.assertEqual(_family_profile_allergies(profile), ["Paracetamol"])
+        self.assertEqual(_family_profile_allergy_terms(profile), {"paracetamol"})
+        self.assertEqual(decrypt_field.call_count, 2)
+
+    @patch("app.main.field_encryptor.decrypt_field", side_effect=RuntimeError("key unavailable"))
+    def test_family_profile_allergy_guard_fails_closed_when_decryption_fails(self, _decrypt_field):
+        profile = SimpleNamespace(allergies=[], encrypted_allergies="encrypted")
+
+        with self.assertRaises(HTTPException) as raised:
+            _family_profile_allergy_terms(profile)
+
+        self.assertEqual(raised.exception.status_code, 503)
+        self.assertIn("request was blocked", raised.exception.detail)
+
+    def test_public_order_blocks_an_encrypted_profile_allergy_match(self):
+        store = SimpleNamespace(
+            id="store-1",
+            public_storefront_enabled=True,
+            region="Hyderabad",
+            postal_code="500001",
+            store_name="Local Pharmacy",
+            notification_email=None,
+            contact_email="shop@example.test",
+        )
+        medicine = SimpleNamespace(
+            id=1,
+            owner_id="store-1",
+            name="Paracetamol 500 mg",
+            generic="Paracetamol 500 mg",
+            brand="Sample brand",
+            prescription_required=False,
+        )
+        profile = SimpleNamespace(
+            id=1,
+            subject_uid="customer-1",
+            allergies=[],
+            encrypted_allergies="encrypted",
+        )
+        db = Mock()
+        db.get.return_value = store
+        db.scalars.return_value.all.return_value = [medicine]
+        db.scalar.return_value = profile
+        user = AuthenticatedUser(
+            uid="customer-1",
+            email="customer@example.test",
+            name=None,
+            role="customer",
+        )
+        body = PublicOrderInput(
+            store_id="store-1",
+            region="Hyderabad",
+            customer_name="Customer",
+            customer_phone="1234567890",
+            delivery_address="123 Example Road",
+            privacy_notice_accepted=True,
+            family_profile_id=1,
+            items=[{"medicine_id": 1, "quantity": 1}],
+        )
+
+        with (
+            patch("app.main.require_staging_synthetic_identity"),
+            patch("app.main.require_feature"),
+            patch("app.main.field_encryptor.decrypt_field", return_value='["Paracetamol"]'),
+        ):
+            with self.assertRaises(HTTPException) as raised:
+                create_public_order(body, user, db)
+
+        self.assertEqual(raised.exception.status_code, 409)
+        self.assertEqual(db.add.call_count, 0)
+
     def test_medicine_label_summaries_require_https_and_pharmacist_review(self):
         information = {
             "uses": "Use text from the official insert.",
@@ -1364,6 +1440,9 @@ class ApiSecurityTests(unittest.TestCase):
             name="Gauze pads",
             generic="",
             brand="",
+            strength="10 cm",
+            dosage_form="pad",
+            route="topical",
             company="",
             category="First Aid",
             price=Decimal("10.00"),
@@ -1384,6 +1463,9 @@ class ApiSecurityTests(unittest.TestCase):
         )
 
         self.assertEqual([item["name"] for item in result[0]["medicines"]], ["Gauze pads"])
+        self.assertEqual(result[0]["medicines"][0]["strength"], "10 cm")
+        self.assertEqual(result[0]["medicines"][0]["dosage_form"], "pad")
+        self.assertEqual(result[0]["medicines"][0]["route"], "topical")
         medicine_query = str(db.scalars.call_args_list[1].args[0]).lower()
         self.assertIn("lower(medicines.category)", medicine_query)
 

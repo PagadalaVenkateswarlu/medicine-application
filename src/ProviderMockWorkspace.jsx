@@ -64,8 +64,8 @@ const workflows = {
     customerLabel: 'Delivery tracking',
     provider: localDemoProviderNames.delivery_tracking,
     flag: 'delivery_tracking',
-    sequence: ['request_queued_mock', 'courier_assigned_mock', 'picked_up_mock', 'delivered_mock'],
-    steps: ['Request queued', 'Mock courier assigned', 'Mock pickup', 'Mock delivery'],
+    sequence: ['request_queued_mock', 'courier_assigned_mock', 'picked_up_mock', 'out_for_delivery_mock', 'delivered_mock'],
+    steps: ['Request queued', 'Mock courier assigned', 'Mock pickup', 'Mock delivery in progress', 'Mock delivery complete'],
   },
   compliance: {
     label: 'Compliance',
@@ -177,7 +177,7 @@ function nextStatus(item) {
   if (item.kind === 'payment_request' && item.status === 'checkout_created_mock') {
     return item.payload?.outcome === 'failure' ? 'payment_failed_mock' : 'payment_succeeded_mock'
   }
-  if (item.kind === 'payment_request' && item.status === 'payment_failed_mock') return item.status
+  if (item.kind === 'payment_request' && ['payment_failed_mock', 'payment_cancelled_mock'].includes(item.status)) return item.status
   const sequence = workflows[item.kind]?.sequence || []
   const current = sequence.indexOf(item.status)
   return sequence[Math.min(current + 1, sequence.length - 1)] || item.status
@@ -628,7 +628,17 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
         {aiDryRunComplete && <div className="provider-mock-result" role="status"><strong>{t('Dry run complete')}</strong><span>{t('Catalog-only mode stayed within the selected synthetic public listing IDs. No recommendation or substitution was generated.')}</span></div>}
       </div>}
 
-      {workflow && <>
+      {activeTab === 'delivery_tracking' && <section className="provider-mock-info">
+        <strong>{t('Order-linked mock delivery')}</strong>
+        <p>{t('Delivery simulations are started from a confirmed mock order in the pharmacy inbox. Each status is attached to that order and appears in the customer request timeline. No courier, live location, payment, or external provider is involved.')}</p>
+        {apiLocalDemo && !mockPreviewOnly
+          ? isStore
+            ? <button type="button" className="storefront-button secondary" onClick={() => onNavigate?.('Online orders')}>{t('Open confirmed orders')}</button>
+            : <a className="storefront-button secondary" href="/orders">{t('View my orders')}</a>
+          : <p>{t('Open the local demo to test order-linked delivery with synthetic data.')}</p>}
+      </section>}
+
+      {workflow && activeTab !== 'delivery_tracking' && <>
         <div className="provider-mock-info">
           <strong>{t(workflow.label)} · {t(isStore ? 'store console' : 'customer request')}</strong>
           <p>{t('Provider')}: {workflow.provider}. {t('Every record and status below is synthetic. No real appointment, sample, payment, subscription, delivery, or compliance decision is created.')}</p>
@@ -651,6 +661,8 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
             const stageIndex = workflows[record.kind].sequence.indexOf(record.status)
             const statusLabel = record.kind === 'payment_request' && record.status === 'payment_failed_mock'
               ? t('Mock payment failed')
+              : record.kind === 'payment_request' && record.status === 'payment_cancelled_mock'
+                ? t('Mock payment cancelled')
               : workflows[record.kind].steps[Math.max(0, stageIndex)] || record.status.replaceAll('_', ' ')
             return <article className="provider-mock-record" key={record.id}>
               <div><strong>{record.reference || `${record.kind} · ${record.id}`}</strong><span>{record.payload?.plan || record.payload?.service || record.payload?.mode || record.payload?.record_type || record.payload?.order_reference || record.payload?.checklist || (record.payload?.amount_inr && `₹${record.payload.amount_inr}`) || t('Synthetic sample')}</span><small>{record.provider || workflow.provider} · {formatLocalizedDateTime(record.created_at, language)}</small></div>

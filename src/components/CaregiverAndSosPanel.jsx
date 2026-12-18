@@ -17,14 +17,6 @@ const OFFLINE_FAMILY_FIXTURES = [{
   daysOfStockLeft: null,
   nextRefillTotal: null,
 }]
-const DEMO_WEEKLY_DIGEST = {
-  priority: 'REVIEW',
-  reason: 'THREE_CONSECUTIVE_EVENING_REMINDER_GAPS',
-  consecutive_evening_gaps: 3,
-  percentage_point_drop: null,
-  disclaimer: 'Synthetic example only. No real caregiver link or adherence records were read.',
-}
-
 function getLocalFallback(profiles) {
   return profiles.length ? profiles : OFFLINE_FAMILY_FIXTURES
 }
@@ -67,25 +59,48 @@ export default function CaregiverAndSosPanel({
   const [dashboardResult, setDashboardResult] = useState(null)
   const [checkInPending, setCheckInPending] = useState(false)
   const [checkInStatus, setCheckInStatus] = useState('')
-  const [caregiverUid, setCaregiverUid] = useState('')
-  const [patientUid, setPatientUid] = useState('')
+  const [caregiverUid, setCaregiverUid] = useState(() => demoMode ? 'DEMO-CAREGIVER-001' : '')
+  const [patientUid, setPatientUid] = useState(() => demoMode ? 'local-demo-customer' : '')
   const [relationshipLabel, setRelationshipLabel] = useState('Family')
   const [linkRequestStatus, setLinkRequestStatus] = useState('')
   const [linkRequestPending, setLinkRequestPending] = useState(false)
+  const [caregiverAlertsConsent, setCaregiverAlertsConsent] = useState(false)
+  const [mockInvites, setMockInvites] = useState([])
+  const [mockAlerts, setMockAlerts] = useState([])
+  const [mockLinkPending, setMockLinkPending] = useState(false)
   const sosData = getEmergencyCardData(activeProfile)
   const useLocalProfiles = demoMode || !isAuthenticated || !userId || isOffline
   const currentDashboard = dashboardResult?.userId === userId ? dashboardResult : null
-  const dashboardMembers = useLocalProfiles
-    ? (isOffline ? getLocalFallback(familyProfiles) : familyProfiles)
+  const dashboardMembers = demoMode
+    ? currentDashboard?.items || []
+    : useLocalProfiles
+      ? (isOffline ? getLocalFallback(familyProfiles) : familyProfiles)
     : currentDashboard?.items || []
   const dashboardError = currentDashboard?.error || ''
   const dashboardLoading = !useLocalProfiles && !currentDashboard
-  const weeklyDigest = demoMode ? DEMO_WEEKLY_DIGEST : currentDashboard?.weekly_digest || null
+  const weeklyDigest = currentDashboard?.weekly_digest || null
 
   async function requestCheckIn() {
     if (checkInPending) return
     if (demoMode) {
-      setCheckInStatus('Synthetic demo only; no pharmacist, doctor, or caregiver was contacted.')
+      if (!weeklyDigest?.link_id) {
+        setCheckInStatus('Accept the synthetic invitation and explicitly share reminder summary before testing an alert.')
+        return
+      }
+      setCheckInPending(true)
+      setCheckInStatus('')
+      try {
+        const result = await apiRequest(`/api/caregiver/links/${encodeURIComponent(weeklyDigest.link_id)}/alerts`, {
+          method: 'POST',
+          body: { kind: 'check_in' },
+        })
+        setCheckInStatus(result.message)
+        await refreshMockCaregiverData()
+      } catch (error) {
+        setCheckInStatus(error instanceof Error ? error.message : 'The synthetic alert could not be created.')
+      } finally {
+        setCheckInPending(false)
+      }
       return
     }
     if (!weeklyDigest?.link_id) return
@@ -110,7 +125,13 @@ export default function CaregiverAndSosPanel({
     setLinkRequestStatus('')
     try {
       if (demoMode) {
-        setLinkRequestStatus('Synthetic preview only; no invitation or caregiver link was created.')
+        if (!isAuthenticated) throw new Error('Sign in as the local mock customer before creating a synthetic invitation.')
+        const invite = await apiRequest('/api/caregiver/invitations', {
+          method: 'POST',
+          body: { caregiver_uid: caregiverUid.trim() },
+        })
+        setLinkRequestStatus(`Synthetic invitation ${invite.id} is pending. No real account was contacted.`)
+        await refreshMockCaregiverData()
         return
       }
       const result = await apiRequest('/api/caregiver/invitations', {
@@ -133,7 +154,13 @@ export default function CaregiverAndSosPanel({
     setLinkRequestStatus('')
     try {
       if (demoMode) {
-        setLinkRequestStatus('Synthetic preview only; no caregiver link was activated.')
+        if (!isAuthenticated) throw new Error('Sign in as the local mock customer before simulating acceptance.')
+        const result = await apiRequest('/api/caregiver/links', {
+          method: 'POST',
+          body: { patient_uid: patientUid.trim(), relationship_label: relationshipLabel.trim() },
+        })
+        setLinkRequestStatus(`Synthetic caregiver acceptance recorded (${result.consent_status}). No account was verified or health data shared.`)
+        await refreshMockCaregiverData()
         return
       }
       const result = await apiRequest('/api/caregiver/links', {
@@ -149,6 +176,80 @@ export default function CaregiverAndSosPanel({
       setLinkRequestStatus(error instanceof Error ? error.message : 'The caregiver invitation could not be accepted.')
     } finally {
       setLinkRequestPending(false)
+    }
+  }
+
+  async function refreshMockCaregiverData() {
+    const [dashboard, invitations, consents] = await Promise.all([
+      apiRequest('/api/caregiver/dashboard'),
+      apiRequest('/api/caregiver/invitations'),
+      apiRequest('/api/customer/consents'),
+    ])
+    setCaregiverAlertsConsent(consents.some((record) => record.purpose === 'caregiver_alerts' && record.granted))
+    setMockInvites(invitations)
+    setMockAlerts(dashboard.alerts || [])
+    setDashboardResult({
+      userId,
+      items: Array.isArray(dashboard.items) ? dashboard.items : [],
+      weekly_digest: dashboard.weekly_digest || null,
+      links: dashboard.links || [],
+      error: '',
+    })
+  }
+
+  async function setMockAlertConsent(granted) {
+    setLinkRequestPending(true)
+    setLinkRequestStatus('')
+    try {
+      await apiRequest('/api/customer/consents', {
+        method: 'PUT',
+        body: { purpose: 'caregiver_alerts', granted, notice_version: 'caregiver-alerts-demo-v1' },
+      })
+      setCaregiverAlertsConsent(granted)
+      setLinkRequestStatus(granted
+        ? 'Synthetic in-app alert simulation enabled. No push, SMS, or WhatsApp messages will be sent.'
+        : 'Synthetic alert permission disabled.')
+    } catch (error) {
+      setLinkRequestStatus(error instanceof Error ? error.message : 'Alert permission could not be updated.')
+    } finally {
+      setLinkRequestPending(false)
+    }
+  }
+
+  async function setMockShareScope(link, scope, granted) {
+    const scopes = new Set(link.consent_scopes || [])
+    if (granted) scopes.add(scope)
+    else scopes.delete(scope)
+    setMockLinkPending(true)
+    setLinkRequestStatus('')
+    try {
+      await apiRequest(`/api/caregiver/links/${encodeURIComponent(link.id)}/consent`, {
+        method: 'PUT',
+        body: { scopes: [...scopes] },
+      })
+      await refreshMockCaregiverData()
+      setLinkRequestStatus('Synthetic sharing choices saved. You can revoke them at any time.')
+    } catch (error) {
+      setLinkRequestStatus(error instanceof Error ? error.message : 'Synthetic sharing choices could not be saved.')
+    } finally {
+      setMockLinkPending(false)
+    }
+  }
+
+  async function revokeMockInvite(invite) {
+    setMockLinkPending(true)
+    setLinkRequestStatus('')
+    try {
+      await apiRequest(`/api/caregiver/invitations/${encodeURIComponent(invite.id)}/revoke`, {
+        method: 'PATCH',
+        body: {},
+      })
+      await refreshMockCaregiverData()
+      setLinkRequestStatus('Synthetic caregiver link revoked and its optional sharing scopes cleared.')
+    } catch (error) {
+      setLinkRequestStatus(error instanceof Error ? error.message : 'The synthetic caregiver link could not be revoked.')
+    } finally {
+      setMockLinkPending(false)
     }
   }
 
@@ -193,6 +294,31 @@ export default function CaregiverAndSosPanel({
 
     return () => controller.abort()
   }, [demoMode, isAuthenticated, isOffline, showCareManagement, userId])
+
+  useEffect(() => {
+    if (!showCareManagement || !demoMode || !isAuthenticated) return undefined
+    let active = true
+    Promise.all([
+      apiRequest('/api/caregiver/dashboard'),
+      apiRequest('/api/caregiver/invitations'),
+      apiRequest('/api/customer/consents'),
+    ]).then(([dashboard, invitations, consents]) => {
+      if (!active) return
+      setCaregiverAlertsConsent(consents.some((record) => record.purpose === 'caregiver_alerts' && record.granted))
+      setMockInvites(invitations)
+      setMockAlerts(dashboard.alerts || [])
+      setDashboardResult({
+        userId,
+        items: Array.isArray(dashboard.items) ? dashboard.items : [],
+        weekly_digest: dashboard.weekly_digest || null,
+        links: dashboard.links || [],
+        error: '',
+      })
+    }).catch((error) => {
+      if (active && error.name !== 'AbortError') setDashboardResult({ userId, items: [], error: error.message })
+    })
+    return () => { active = false }
+  }, [demoMode, isAuthenticated, showCareManagement, userId])
 
   return (
     <div className="caregiver-sos-panel">
@@ -258,29 +384,53 @@ export default function CaregiverAndSosPanel({
         <h2 id="caregiver-family-title">Family Caregiver Co-Management</h2>
         <div className="caregiver-link-actions">
           <form onSubmit={(event) => void submitCaregiverInvite(event)}>
-            <h3>Invite a caregiver</h3>
-            <label>Caregiver account ID
-              <input required maxLength={128} value={caregiverUid} onChange={(event) => setCaregiverUid(event.target.value)} autoComplete="off" />
+            <h3>{demoMode ? 'Create a synthetic caregiver invitation' : 'Invite a caregiver'}</h3>
+            <label>{demoMode ? 'Synthetic caregiver account ID' : 'Caregiver account ID'}
+              <input required maxLength={128} value={caregiverUid || (demoMode ? 'DEMO-CAREGIVER-001' : '')} onChange={(event) => setCaregiverUid(event.target.value)} autoComplete="off" />
             </label>
-            <button type="submit" disabled={linkRequestPending || !isAuthenticated && !demoMode}>
-              {linkRequestPending ? 'Sending…' : demoMode ? 'Preview invitation' : 'Send patient invitation'}
+            <button type="submit" disabled={linkRequestPending || !isAuthenticated}>
+              {linkRequestPending ? 'Sending…' : demoMode ? 'Create synthetic invitation' : 'Send patient invitation'}
             </button>
           </form>
           <form onSubmit={(event) => void acceptCaregiverInvite(event)}>
-            <h3>Accept an invitation</h3>
-            <label>Inviting patient account ID
-              <input required maxLength={128} value={patientUid} onChange={(event) => setPatientUid(event.target.value)} autoComplete="off" />
+            <h3>{demoMode ? 'Simulate caregiver acceptance' : 'Accept an invitation'}</h3>
+            <label>{demoMode ? 'Synthetic patient account ID' : 'Inviting patient account ID'}
+              <input required maxLength={128} value={patientUid || (demoMode ? 'local-demo-customer' : '')} onChange={(event) => setPatientUid(event.target.value)} autoComplete="off" />
             </label>
             <label>Relationship
               <input required maxLength={64} value={relationshipLabel} onChange={(event) => setRelationshipLabel(event.target.value)} />
             </label>
-            <button type="submit" disabled={linkRequestPending || !isAuthenticated && !demoMode}>
-              {linkRequestPending ? 'Accepting…' : demoMode ? 'Preview acceptance' : 'Accept patient invitation'}
+            <button type="submit" disabled={linkRequestPending || !isAuthenticated}>
+              {linkRequestPending ? 'Accepting…' : demoMode ? 'Simulate acceptance' : 'Accept patient invitation'}
             </button>
           </form>
         </div>
-        <p className="caregiver-link-consent-note">A patient must invite the caregiver first. Accepting an invitation does not create patient consent or reveal profile details by itself.</p>
+        <p className="caregiver-link-consent-note">{demoMode
+          ? 'Synthetic workflow only. Acceptance does not share health summaries. No real account is verified and no external alert is sent.'
+          : 'A patient must invite the caregiver first. Accepting an invitation does not create patient consent or reveal profile details by itself.'}</p>
         {linkRequestStatus && <p role="status">{linkRequestStatus}</p>}
+        {demoMode && <>
+          <label className="caregiver-demo-alert-consent">
+            <input type="checkbox" checked={caregiverAlertsConsent} disabled={linkRequestPending || !isAuthenticated} onChange={(event) => void setMockAlertConsent(event.target.checked)} />
+            Allow synthetic in-app caregiver alert tests (no push, SMS, or WhatsApp)
+          </label>
+          {mockInvites.filter((invite) => invite.status === 'invited').map((invite) => <p key={invite.id} className="caregiver-demo-invite" role="status">{invite.id}: waiting for synthetic caregiver acceptance</p>)}
+          {(currentDashboard?.links || []).filter((link) => link.status === 'active').map((link) => <article className="caregiver-demo-consent-card" key={link.id}>
+            <h3>DEMO ONLY · {link.relationship_label} caregiver link</h3>
+            <p>Choose which synthetic summaries to share. Acceptance alone shares nothing.</p>
+            <label><input type="checkbox" checked={link.consent_scopes.includes('reminder_summary')} disabled={mockLinkPending} onChange={(event) => void setMockShareScope(link, 'reminder_summary', event.target.checked)} /> Share synthetic reminder summary</label>
+            <label><input type="checkbox" checked={link.consent_scopes.includes('cabinet_summary')} disabled={mockLinkPending} onChange={(event) => void setMockShareScope(link, 'cabinet_summary', event.target.checked)} /> Share synthetic cabinet summary</label>
+            {caregiverAlertsConsent && link.consent_scopes.includes('reminder_summary') && <button type="button" disabled={checkInPending || mockLinkPending} onClick={() => void requestCheckIn()}>Simulate in-app caregiver alert</button>}
+            <button type="button" className="caregiver-demo-revoke" disabled={mockLinkPending} onClick={() => {
+              const invite = mockInvites.find((item) => item.caregiver_uid === link.caregiver_uid && item.patient_uid === link.patient_uid && item.status !== 'revoked')
+              if (invite) void revokeMockInvite(invite)
+            }}>Revoke link &amp; sharing</button>
+          </article>)}
+          {mockAlerts.length > 0 && <section aria-label="Synthetic caregiver alert history">
+            <h3>Mock alert history</h3>
+            {mockAlerts.map((alert) => <p key={alert.id} role="status">{alert.id} · {alert.status} · {alert.message}</p>)}
+          </section>}
+        </>}
         {dashboardLoading && <p role="status">Loading consented caregiver links…</p>}
         {dashboardError && <p className="caregiver-family-error" role="alert">{dashboardError}</p>}
         {weeklyDigest && (
@@ -294,9 +444,9 @@ export default function CaregiverAndSosPanel({
                 : <p>Recorded reminder actions were down {weeklyDigest.percentage_point_drop} percentage points week over week.</p>}
               <p>{weeklyDigest.disclaimer}</p>
             </div>
-            <button type="button" onClick={requestCheckIn} disabled={checkInPending}>
-              {checkInPending ? 'Recording request…' : 'Request Pharmacist / Doctor Check-In'}
-            </button>
+            {!demoMode && <button type="button" onClick={requestCheckIn} disabled={checkInPending || !isAuthenticated}>
+              {checkInPending ? 'Recording request…' : demoMode ? 'Simulate in-app caregiver alert' : 'Request Pharmacist / Doctor Check-In'}
+            </button>}
             {checkInStatus && <p role="status">{checkInStatus}</p>}
           </aside>
         )}

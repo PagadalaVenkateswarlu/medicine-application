@@ -38,6 +38,15 @@
 .caregiver-digest-priority { color: #75530d; font-size: 11px; font-weight: 800; letter-spacing: .04em; }
 .caregiver-weekly-digest button { min-height: 42px; padding: 8px 14px; border: 0; border-radius: 8px; background: #397c64; color: #fff; font-weight: 800; }
 .caregiver-weekly-digest button:disabled { opacity: .65; }
+.caregiver-demo-alert-consent { display: flex; align-items: flex-start; gap: 9px; margin: 14px 0; font-size: 13px; font-weight: 700; }
+.caregiver-demo-alert-consent input, .caregiver-demo-consent-card input { width: 18px; min-width: 18px; height: 18px; margin: 0; accent-color: #397c64; }
+.caregiver-demo-invite { border-left: 3px solid #b7791f; background: #fff9e9; padding: 10px 12px; font-size: 13px; }
+.caregiver-demo-consent-card { display: grid; gap: 10px; margin: 12px 0; border: 1px solid #cfe0d4; border-radius: 10px; background: #f7fbf8; padding: 14px; }
+.caregiver-demo-consent-card h3, .caregiver-demo-consent-card p { margin: 0; }
+.caregiver-demo-consent-card label { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; }
+.caregiver-demo-consent-card button { min-height: 40px; border: 0; border-radius: 8px; background: #397c64; color: #fff; padding: 8px 12px; font: inherit; font-weight: 800; }
+.caregiver-demo-consent-card button.caregiver-demo-revoke { background: #8d3939; }
+.caregiver-demo-consent-card button:disabled { opacity: .6; }
 @media (max-width: 680px) {
   .caregiver-sos-grid, .caregiver-family-grid, .caregiver-link-actions { grid-template-columns: 1fr; }
   .caregiver-weekly-digest { grid-template-columns: 1fr; }

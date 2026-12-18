@@ -155,6 +155,12 @@
   font-size: 12px;
 }
 
+.pharmacy-action-status {
+  color: var(--color-positive, #15803d);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .pharmacy-demo-note {
   padding: 10px;
   border: 1px solid #fde68a;

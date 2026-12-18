@@ -11,6 +11,7 @@ export default function CheckoutPaymentPanel({
   order = null,
   hasCart = false,
   previewStoreName = '',
+  localMockDelivery = false,
 }) {
   const bill = order?.bill
   const billItems = bill?.items || items
@@ -90,8 +91,10 @@ export default function CheckoutPaymentPanel({
 
       <div className="checkout-tracking-status">
         <strong>Order &amp; shipment tracking</strong>
-        <PaymentStatus>Customer tracking is not connected</PaymentStatus>
-        <p>These are pharmacy requests, not platform-managed deliveries. Contact the pharmacy for status updates.</p>
+        <PaymentStatus>{localMockDelivery ? 'Live courier tracking unavailable' : 'Customer tracking is not connected'}</PaymentStatus>
+        <p>{localMockDelivery
+          ? 'Confirmed local demo requests show synthetic milestones in request details. No courier, live location, or real fulfillment is involved.'
+          : 'These are pharmacy requests, not platform-managed deliveries. Contact the pharmacy for status updates.'}</p>
       </div>
 
       <p className="checkout-payment-disclaimer">

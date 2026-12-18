@@ -67,13 +67,11 @@ export default function SiteFooter({ showAppDownloads = false }) {
         {showAppDownloads && <section className="app-site-footer-downloads" aria-labelledby="app-site-footer-download-title">
           <h2 id="app-site-footer-download-title">{t('Get the MedVaidya app')}</h2>
           <div className="app-site-footer-store-badges">
-            <button type="button" disabled aria-label={t('Google Play download coming soon')}>
-              <img src="/images/brand-icons/google-play.svg" alt="" />
-              <span><small>{t('GET IT ON')}</small><strong>Google Play</strong></span>
-            </button>
             <button type="button" disabled aria-label={t('App Store download coming soon')}>
-              <img src="/images/brand-icons/app-store.svg" alt="" />
-              <span><small>{t('Download on the')}</small><strong>App Store</strong></span>
+              <img className="app-site-footer-apple-badge" src="/images/brand-icons/app-store-badge.svg" alt={t('Download on the App Store')} />
+            </button>
+            <button type="button" disabled aria-label={t('Google Play download coming soon')}>
+              <img className="app-site-footer-google-badge" src="/images/brand-icons/google-play-badge.png" alt={t('Get it on Google Play')} />
             </button>
           </div>
           <p>{t('Mobile app downloads are coming soon.')}</p>

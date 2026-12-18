@@ -13,6 +13,9 @@ export const localDemoWorkspace = {
         name: 'DEMO ONLY - Paracetamol 500 mg',
         generic: 'Paracetamol 500 mg',
         brand: 'DEMO Sample',
+        strength: '500 mg',
+        dosage_form: 'tablet',
+        route: 'oral',
         company: 'DEMO Supplier Alpha',
         category: 'Pain relief',
         stock: 86,
@@ -282,6 +285,25 @@ export const localDemoFeatures = {
   ai_expansion: true,
 }
 
+export const localDemoFamilyProfiles = [
+  {
+    id: 1,
+    subject_uid: 'local-demo-customer',
+    name: 'DEMO ONLY - Me (no allergy recorded)',
+    relationship: 'self',
+    allergies: [],
+    mock_only: true,
+  },
+  {
+    id: 2,
+    subject_uid: 'local-demo-customer',
+    name: 'DEMO ONLY - Household member (allergy test)',
+    relationship: 'other',
+    allergies: ['Paracetamol'],
+    mock_only: true,
+  },
+]
+
 export const localDemoProviderNames = {
   teleconsultation: 'DEMO ONLY · Sample Video Care',
   lab_request: 'DEMO ONLY · Sample Diagnostics Network',
@@ -410,16 +432,6 @@ export const localDemoProviderWorkflows = [
     status: 'plan_selected_mock',
     payload: { plan: 'starter_monthly', billing: 'simulation_only' },
     created_at: '2026-12-08T08:55:00+05:30',
-    mock_only: true,
-  },
-  {
-    id: 'DEMO-WORKFLOW-DELIVERY-001',
-    kind: 'delivery_tracking',
-    provider: localDemoProviderNames.delivery_tracking,
-    reference: 'DEMO-ORDER-1001',
-    status: 'request_queued_mock',
-    payload: { order_reference: 'DEMO-ORDER-1001', fulfillment: 'simulation_only' },
-    created_at: '2026-12-08T09:00:00+05:30',
     mock_only: true,
   },
   {
@@ -575,6 +587,7 @@ export const localDemoPublicCatalog = [
   {
     id: 'demo-pharmacy-1',
     name: 'DEMO ONLY - Sample Pharmacy',
+    demo_only: true,
     address: 'Synthetic address for local preview',
     region: 'Hyderabad',
     phone: '',
@@ -585,6 +598,9 @@ export const localDemoPublicCatalog = [
         name: 'DEMO ONLY - Paracetamol 500 mg',
         generic: 'Paracetamol 500 mg',
         brand: 'DEMO Sample',
+        strength: '500 mg',
+        dosage_form: 'tablet',
+        route: 'oral',
         company: 'DEMO Supplier Alpha',
         category: 'Pain relief',
         price: '2.50',
@@ -611,6 +627,7 @@ export const localDemoPublicCatalog = [
   {
     id: 'demo-pharmacy-2',
     name: 'DEMO ONLY - Neighborhood Pharmacy',
+    demo_only: true,
     address: 'Synthetic address for local preview',
     region: 'Secunderabad',
     phone: '',
@@ -624,6 +641,33 @@ export const localDemoPublicCatalog = [
         company: 'DEMO Supplier Gamma',
         category: 'Allergy',
         price: '4.00',
+        available: true,
+        prescription_required: false,
+        ai_assisted: false,
+        label_information: null,
+      },
+    ],
+  },
+  {
+    id: 'demo-pharmacy-3',
+    name: 'DEMO ONLY - Riverside Pharmacy',
+    demo_only: true,
+    address: 'Synthetic address for local preview',
+    region: 'Hyderabad',
+    phone: '',
+    email: '',
+    medicines: [
+      {
+        id: 4,
+        name: 'DEMO ONLY - Paracetamol 500 mg',
+        generic: 'Paracetamol 500 mg',
+        brand: 'DEMO Sample',
+        strength: '500 mg',
+        dosage_form: 'tablet',
+        route: 'oral',
+        company: 'DEMO Supplier Alpha',
+        category: 'Pain relief',
+        price: '3.10',
         available: true,
         prescription_required: false,
         ai_assisted: false,

@@ -28,6 +28,8 @@ from uuid import uuid4
 import firebase_admin.auth as firebase_admin_auth
 from firebase_admin.exceptions import FirebaseError
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
+from cryptography.fernet import InvalidToken
+from google.api_core.exceptions import GoogleAPICallError
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import func, select, text
@@ -2863,6 +2865,9 @@ def _search_public_catalog(
                 "name": medicine.name,
                 "generic": medicine.generic,
                 "brand": medicine.brand,
+                "strength": getattr(medicine, "strength", None),
+                "dosage_form": getattr(medicine, "dosage_form", None),
+                "route": getattr(medicine, "route", None),
                 "company": medicine.company,
                 "category": medicine.category,
                 "price": str(medicine.price),
@@ -3325,6 +3330,32 @@ def _send_customer_whatsapp_order_update(
     return _send_whatsapp_order_update(phone_number)
 
 
+def _family_profile_allergies(profile: FamilyProfile) -> list[str]:
+    allergies = profile.allergies or []
+    if profile.encrypted_allergies:
+        try:
+            allergies = json.loads(field_encryptor.decrypt_field(profile.encrypted_allergies) or "[]")
+        except (GoogleAPICallError, InvalidToken, RuntimeError, TypeError, ValueError) as error:
+            raise HTTPException(
+                status_code=503,
+                detail="Stored allergy information could not be verified. The request was blocked.",
+            ) from error
+    if not isinstance(allergies, list) or any(not isinstance(value, str) for value in allergies):
+        raise HTTPException(
+            status_code=503,
+            detail="Stored allergy information could not be verified. The request was blocked.",
+        )
+    return allergies
+
+
+def _family_profile_allergy_terms(profile: FamilyProfile) -> set[str]:
+    return {
+        allergy.strip().casefold()
+        for allergy in _family_profile_allergies(profile)
+        if allergy.strip()
+    }
+
+
 @app.post("/api/public/orders", status_code=status.HTTP_201_CREATED)
 def create_public_order(
     body: PublicOrderInput,
@@ -3373,7 +3404,7 @@ def create_public_order(
         )
         if profile is None:
             raise HTTPException(status_code=404, detail="Family profile not found.")
-        allergy_terms = {allergy.strip().casefold() for allergy in profile.allergies if allergy.strip()}
+        allergy_terms = _family_profile_allergy_terms(profile)
         for line in body.items:
             medicine = medicine_map[line.medicine_id]
             searchable = " ".join(
@@ -4015,7 +4046,7 @@ def list_prescription_reviews(
         if order is not None and order.family_profile_id is not None:
             profile = db.get(FamilyProfile, order.family_profile_id)
             if profile is not None and profile.subject_uid == (scan.customer_uid):
-                terms = [str(value).strip().casefold() for value in profile.allergies if str(value).strip()]
+                terms = _family_profile_allergy_terms(profile)
                 requested_names = " ".join(
                     str(item.get("name") or "")
                     for item in (_order_items(order) if order is not None else [])
@@ -4714,17 +4745,12 @@ def list_family_profiles(
     profiles = []
     for row in rows:
         name = row.name
-        allergies = row.allergies
+        allergies = _family_profile_allergies(row)
         if row.encrypted_name:
             try:
                 name = field_encryptor.decrypt_field(row.encrypted_name) or ""
             except (RuntimeError, ValueError, json.JSONDecodeError):
                 name = "[Encrypted profile name]"
-        if row.encrypted_allergies:
-            try:
-                allergies = json.loads(field_encryptor.decrypt_field(row.encrypted_allergies) or "[]")
-            except (RuntimeError, ValueError, json.JSONDecodeError):
-                allergies = []
         profiles.append({
             "id": row.id,
             "name": name,

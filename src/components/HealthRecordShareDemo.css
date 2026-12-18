@@ -1,0 +1,193 @@
+.health-record-share {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--line, #dce5dd);
+  border-radius: 18px;
+  background: var(--surface, #fff);
+  color: var(--ink, #263b30);
+}
+
+.health-record-share header {
+  display: grid;
+  gap: 7px;
+}
+
+.health-record-share h3,
+.health-record-share header p {
+  margin: 0;
+}
+
+.health-record-share header h3 {
+  font-size: clamp(19px, 3vw, 24px);
+}
+
+.health-record-share-eyebrow {
+  color: var(--accent, #1d7653);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.health-record-share header > p:last-child,
+.health-record-share-notice,
+.health-record-share-footnote,
+.health-record-share-list > p {
+  color: var(--muted, #66756a);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.health-record-share-consent,
+.health-record-share-form fieldset,
+.health-record-share-list article {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line, #dce5dd);
+  border-radius: 14px;
+}
+
+.health-record-share-consent {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  cursor: pointer;
+}
+
+.health-record-share-consent input,
+.health-record-share-form input {
+  accent-color: var(--accent, #1d7653);
+}
+
+.health-record-share-consent span {
+  display: grid;
+  gap: 4px;
+}
+
+.health-record-share-consent small {
+  color: var(--muted, #66756a);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.health-record-share-form {
+  margin: 0;
+}
+
+.health-record-share-form fieldset {
+  min-width: 0;
+  margin: 0;
+}
+
+.health-record-share-form legend {
+  padding: 0 5px;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.health-record-share-form fieldset > label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+}
+
+.health-record-share button {
+  min-height: 40px;
+  padding: 8px 13px;
+  border: 1px solid var(--line, #cbd8ce);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  color: var(--ink, #263b30);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.health-record-share button:hover:not(:disabled) {
+  border-color: var(--accent, #1d7653);
+}
+
+.health-record-share button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.health-record-share-error,
+.health-record-share-message {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.health-record-share-error {
+  color: #a4262c;
+}
+
+.health-record-share-message {
+  color: var(--accent, #1d7653);
+}
+
+.health-record-share-list {
+  display: grid;
+  gap: 12px;
+}
+
+.health-record-share-list article {
+  min-width: 0;
+  background: color-mix(in srgb, var(--surface, #fff) 88%, var(--page, #f4f7f4));
+}
+
+.health-record-share-preview-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 13px;
+}
+
+.health-record-share-preview-heading span {
+  color: var(--muted, #66756a);
+}
+
+.health-record-share-list details {
+  min-width: 0;
+  font-size: 13px;
+}
+
+.health-record-share-list summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.health-record-share-list pre {
+  max-width: 100%;
+  max-height: 280px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface, #fff) 80%, #d9e8dd);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.health-record-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.health-record-share-footnote {
+  margin: 0;
+}
+
+@media (max-width: 520px) {
+  .health-record-share-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+}

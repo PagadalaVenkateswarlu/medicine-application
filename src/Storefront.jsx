@@ -13,6 +13,8 @@ import { identityPlatformAuth, isIdentityPlatformConfigured } from './lib/identi
 import { loadFeatureSettings } from './lib/featureFlags'
 import { useLocalization } from './lib/localization'
 import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
+import { groupExactCatalogListings } from './lib/catalogPriceComparison'
+import { localDemoProviderNames } from './lib/localDemoData'
 import { followSystemTheme, getInitialTheme, savePalettePreference, saveThemePreference, themeChangeEvent } from './lib/themePreference'
 import AccessibilityControls from './AccessibilityControls'
 import MedicineCabinet from './MedicineCabinet'
@@ -58,6 +60,13 @@ import './Storefront.css'
 
 const privacyNoticeVersion = '2026-11-09-v1'
 const inboxRefreshIntervalMs = 60 * 1000
+const mockDeliveryStatusSequence = [
+  'request_queued_mock',
+  'courier_assigned_mock',
+  'picked_up_mock',
+  'out_for_delivery_mock',
+  'delivered_mock',
+]
 const diagnosticCategoryById = new Map(
   [...demoImagingCategories, ...demoConditionCategories].map((category) => [category.id, category]),
 )
@@ -912,6 +921,7 @@ function MedicineDetailPage({
   cartStore,
   busy,
   demoOnlyStore,
+  localMockOrderMode,
   onBack,
   onAddToCart,
   onOpenSourcingRequest,
@@ -945,7 +955,7 @@ function MedicineDetailPage({
           imageUrl={medicine.image_url}
           imageAvailable={medicine.image_available}
           category={medicine.category}
-          demoIllustration={demoOnlyStore}
+          demoIllustration={store.demo_only === true}
           showCaption
         />
         <dl className="storefront-medicine-detail-facts">
@@ -963,7 +973,7 @@ function MedicineDetailPage({
             ? <span className="storefront-demo-unavailable">{t('Demo sample · not orderable')}</span>
             : medicine.available
               ? account
-                ? <button type="button" className="storefront-button" disabled={busy || cartStore !== store.id} onClick={() => onAddToCart(store.id, medicine.id)}>{cart[medicine.id] ? t('Add another') : t('Add to request')}</button>
+                ? <button type="button" className="storefront-button" disabled={busy || cartStore !== store.id} onClick={() => onAddToCart(store.id, medicine.id)}>{cart[medicine.id] ? t('Add another') : localMockOrderMode ? t('Add to mock request') : t('Add to request')}</button>
                 : <button type="button" className="storefront-button" onClick={onSignIn}>{t('Sign in to request')}</button>
               : account
                 ? <button type="button" className="storefront-button secondary" disabled={busy} onClick={() => onOpenSourcingRequest(store.id, medicine.name)}>{t('Ask this pharmacy to source')}</button>
@@ -974,6 +984,7 @@ function MedicineDetailPage({
         items={[item]}
         subtotal={Number(medicine.price || 0)}
         hasCart={Boolean(account && cart[medicine.id])}
+        localMockDelivery={localMockOrderMode}
       />
     </div>
   </section>
@@ -999,13 +1010,15 @@ function PharmacyDetailsPage({
   onSignIn,
   onAddToCart,
   onOpenSourcingRequest,
+  localMockOrderMode = false,
 }) {
   const { t } = useLocalization()
   const [activeDetailTab, setActiveDetailTab] = useState('products')
   const [selectedCategory, setSelectedCategory] = useState('')
   const [selectedSubcategory, setSelectedSubcategory] = useState('')
   const titleId = `pharmacy-details-${store.id}`
-  const demoOnlyStore = store.demo_only === true
+  const syntheticStore = store.demo_only === true
+  const demoOnlyStore = syntheticStore && !localMockOrderMode
   const availableMedicines = store.medicines.filter((medicine) => medicine.available)
   const categories = [...new Set(store.medicines.map((medicine) => medicine.category?.trim()).filter(Boolean))]
     .sort((left, right) => left.localeCompare(right, undefined, { sensitivity: 'base' }))
@@ -1046,6 +1059,7 @@ function PharmacyDetailsPage({
       cartStore={cartStore}
       busy={busy}
       demoOnlyStore={demoOnlyStore}
+      localMockOrderMode={localMockOrderMode}
       onBack={onBackToStore}
       onAddToCart={onAddToCart}
       onOpenSourcingRequest={onOpenSourcingRequest}
@@ -1070,6 +1084,9 @@ function PharmacyDetailsPage({
         {!demoOnlyStore && <button type="button" className="storefront-button secondary" onClick={() => onOpenChat(store.id)}>{t('Chat with pharmacy')}</button>}
       </div>
     </header>
+    {localMockOrderMode && syntheticStore && <p className="storefront-local-mock-order-note" role="note">
+      {t('LOCAL MOCK ONLY · This synthetic catalog can create a test request in this browser. Use the prefilled demo contact details; no real pharmacy, courier, or payment provider is contacted.')}
+    </p>}
     <div className="storefront-store-profile">
       <p><strong>{t('Shop address')}</strong><span>{[store.address, store.region, store.postal_code].filter(Boolean).join(', ') || t('Full address not provided by pharmacy.')}</span></p>
       <a className="storefront-map-link" href={getPharmacyMapUrl(store)} target="_blank" rel="noopener noreferrer">{t('Open pharmacy location in Google Maps')}</a>
@@ -1097,7 +1114,7 @@ function PharmacyDetailsPage({
             </button>
             {subcategories.map((subcategory) => {
               const representativeMedicine = selectedCategoryMedicines.find((medicine) => getMedicineSubcategory(medicine) === subcategory)
-              const showMedicineImage = Boolean(representativeMedicine && (representativeMedicine.image_url || representativeMedicine.image_available || demoOnlyStore))
+              const showMedicineImage = Boolean(representativeMedicine && (representativeMedicine.image_url || representativeMedicine.image_available || syntheticStore))
               return <button type="button" className={selectedSubcategory === subcategory ? 'is-selected' : ''} aria-pressed={selectedSubcategory === subcategory} key={subcategory} onClick={() => setSelectedSubcategory(subcategory)}>
                 {showMedicineImage
                   ? <MedicineProductImage
@@ -1106,7 +1123,7 @@ function PharmacyDetailsPage({
                     imageUrl={representativeMedicine.image_url}
                     imageAvailable={representativeMedicine.image_available}
                     category={representativeMedicine.category}
-                    demoIllustration={demoOnlyStore}
+                    demoIllustration={syntheticStore}
                     variant="category"
                   />
                   : <HealthCategoryIllustration kind={getCategoryIllustrationKind(subcategory) === 'health-package' ? getCategoryIllustrationKind(selectedCategory) : getCategoryIllustrationKind(subcategory)} />}
@@ -1129,7 +1146,7 @@ function PharmacyDetailsPage({
               imageUrl={medicine.image_url}
               imageAvailable={medicine.image_available}
               category={medicine.category}
-              demoIllustration={demoOnlyStore}
+              demoIllustration={syntheticStore}
               showCaption
             />
             <div className="storefront-medicine-info">
@@ -1147,7 +1164,7 @@ function PharmacyDetailsPage({
             <div className="storefront-medicine-actions">
               <strong>₹{medicine.price}</strong>
               <button type="button" className="storefront-button secondary" onClick={() => onSelectMedicine(medicine.id)}>{demoOnlyStore ? t('Preview checkout UI') : t('Review item & payment options')}</button>
-              {demoOnlyStore ? <span className="storefront-demo-unavailable">{t('Demo sample · not orderable')}</span> : medicine.available ? account ? <button type="button" disabled={busy || cartStore !== store.id} onClick={() => onAddToCart(store.id, medicine.id)}>{cart[medicine.id] ? `Add another (${cart[medicine.id]})` : t('Add to request')}</button> : <button type="button" className="storefront-button secondary" onClick={onSignIn}>{t('Sign in to request')}</button> : account ? <button type="button" className="storefront-button secondary" disabled={busy} onClick={() => onOpenSourcingRequest(store.id, medicine.name)}>{t('Ask this pharmacy to source')}</button> : <button type="button" className="storefront-button secondary" onClick={onSignIn}>{t('Sign in to request')}</button>}
+              {demoOnlyStore ? <span className="storefront-demo-unavailable">{t('Demo sample · not orderable')}</span> : medicine.available ? account ? <button type="button" disabled={busy || cartStore !== store.id} onClick={() => onAddToCart(store.id, medicine.id)}>{cart[medicine.id] ? `Add another (${cart[medicine.id]})` : localMockOrderMode ? t('Add to mock request') : t('Add to request')}</button> : <button type="button" className="storefront-button secondary" onClick={onSignIn}>{t('Sign in to request')}</button> : account ? <button type="button" className="storefront-button secondary" disabled={busy} onClick={() => onOpenSourcingRequest(store.id, medicine.name)}>{t('Ask this pharmacy to source')}</button> : <button type="button" className="storefront-button secondary" onClick={onSignIn}>{t('Sign in to request')}</button>}
             </div>
           </div>)}</div> : catalogQuery && activeDetailTab !== 'categories' && !error ? <div className="storefront-no-match">{t('No matching listing here. You can ask this pharmacy to source the medicine.')}
             {account && <div className="storefront-store-order-actions"><a className="storefront-button secondary" href={webSearchUrl} target="_blank" rel="noopener noreferrer">{t('Search the web')}</a><button type="button" className="storefront-button" onClick={() => onOpenSourcingRequest(store.id)}>{t('Request from {storeName}').replace('{storeName}', store.name)}</button></div>}
@@ -1356,6 +1373,7 @@ export function CustomerStorefront() {
   const [catalogCategory, setCatalogCategory] = useState('')
   const [pharmacyFilter, setPharmacyFilter] = useState('')
   const [catalogSort, setCatalogSort] = useState('default')
+  const [catalogView, setCatalogView] = useState('pharmacies')
   const [pharmacyDetailsId, setPharmacyDetailsId] = useState(() => getStorefrontRouteFromLocation().pharmacyId || '')
   const [pharmacyMedicineId, setPharmacyMedicineId] = useState(() => getStorefrontRouteFromLocation().medicineId || '')
   const [popupStoreId, setPopupStoreId] = useState('')
@@ -1393,6 +1411,14 @@ export function CustomerStorefront() {
   const [authPanelOpen, setAuthPanelOpen] = useState(() => window.location.hash === '#customer-account')
   const pendingMedicineShareNavigation = useRef(false)
   const [orders, setOrders] = useState([])
+  const [familyProfiles, setFamilyProfiles] = useState([])
+  const [selectedFamilyProfileId, setSelectedFamilyProfileId] = useState('')
+  const [newFamilyProfileName, setNewFamilyProfileName] = useState('')
+  const [newFamilyProfileRelationship, setNewFamilyProfileRelationship] = useState('other')
+  const [newFamilyProfileAllergies, setNewFamilyProfileAllergies] = useState('')
+  const [mockProfileDataConfirmed, setMockProfileDataConfirmed] = useState(false)
+  const [mockPaymentOutcome, setMockPaymentOutcome] = useState('success')
+  const [mockPaymentConsent, setMockPaymentConsent] = useState(false)
   const [cart, setCart] = useState({})
   const [cartStore, setCartStore] = useState('')
   const [checkoutPreview, setCheckoutPreview] = useState(null)
@@ -1824,6 +1850,51 @@ export function CustomerStorefront() {
     return () => { active = false }
   }, [account, reportConsent, reportConsentSubject, featureFlags])
 
+  useEffect(() => {
+    if (!offlineDemo || account?.devRole !== 'customer' || !featureFlags?.family_profiles) {
+      return undefined
+    }
+    let active = true
+    apiRequest('/api/family-profiles')
+      .then((profiles) => {
+        if (active) setFamilyProfiles(profiles)
+      })
+      .catch((cause) => {
+        if (active) setError(cause instanceof Error ? cause.message : 'Synthetic family profiles could not be loaded.')
+      })
+    return () => { active = false }
+  }, [offlineDemo, account?.uid, account?.devRole, featureFlags?.family_profiles])
+
+  async function createMockFamilyProfile() {
+    if (!mockProfileDataConfirmed) {
+      setError('Confirm that you are using synthetic test data only before adding a mock profile.')
+      return
+    }
+    const name = newFamilyProfileName.trim()
+    const allergies = newFamilyProfileAllergies.split(',').map((item) => item.trim()).filter(Boolean)
+    if (!name) {
+      setError('Enter a synthetic profile name.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const profile = await apiRequest('/api/family-profiles', {
+        method: 'POST',
+        body: { name, relationship: newFamilyProfileRelationship, allergies },
+      })
+      setFamilyProfiles((current) => [...current, profile])
+      setSelectedFamilyProfileId(String(profile.id))
+      setNewFamilyProfileName('')
+      setNewFamilyProfileAllergies('')
+      setMessage('Synthetic family profile added to this browser only.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Synthetic family profile could not be added.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function refreshCustomerOrders(automatic = false) {
     if (orderRefreshController.current || (automatic && Date.now() - orderRefreshLastAt.current < 10_000)) return
     const controller = new AbortController()
@@ -1835,6 +1906,54 @@ export function CustomerStorefront() {
       if (cause?.name !== 'AbortError') setError(cause instanceof Error ? cause.message : 'Could not refresh customer order status.')
     } finally {
       if (orderRefreshController.current === controller) orderRefreshController.current = null
+    }
+  }
+
+  async function simulateMockOrderPayment(order) {
+    if (!offlineDemo || order.mock_only !== true) {
+      setError(t('Mock payment is available only for local synthetic orders.'))
+      return
+    }
+    if (!mockPaymentConsent) {
+      setError(t('Confirm the mock payment notice before continuing.'))
+      return
+    }
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      await apiRequest(`/api/customer/orders/${order.id}/mock-payment`, {
+        method: 'POST',
+        body: { outcome: mockPaymentOutcome },
+      })
+      try {
+        setOrders(await apiRequest('/api/customer/orders'))
+      } catch (cause) {
+        const detail = cause instanceof Error ? cause.message : t('Refresh your requests to see the latest status.')
+        setError(`${t('Mock payment was created, but the order status could not be refreshed.') } ${detail}`)
+        return
+      }
+      setMessage(t('Mock payment workflow created for request #{id}. No money was collected.').replace('{id}', String(order.id)))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('Mock payment could not be started.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function updateMockPaymentConsent(granted) {
+    setBusy(true)
+    setError('')
+    try {
+      await apiRequest('/api/customer/consents', {
+        method: 'PUT',
+        body: { purpose: 'payments', granted, notice_version: 'mock-order-payment-v1' },
+      })
+      setMockPaymentConsent(granted)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('Payment consent could not be updated.'))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -2429,6 +2548,10 @@ export function CustomerStorefront() {
       setError('Search again and select a pharmacy before submitting your request.')
       return
     }
+    if (offlineDemo && account?.devRole === 'customer' && selectedStore.id !== 'demo-pharmacy-1') {
+      setError('Local mock requests can only be sent to the sample pharmacy linked to the mock owner workspace.')
+      return
+    }
     const form = new FormData(event.currentTarget)
     setBusy(true)
     setError('')
@@ -2443,13 +2566,16 @@ export function CustomerStorefront() {
           customer_phone: form.get('phone'),
           delivery_address: form.get('address'),
           privacy_notice_accepted: form.get('privacy_notice') === 'on',
+          ...(offlineDemo && selectedFamilyProfileId ? { family_profile_id: Number(selectedFamilyProfileId) } : {}),
           items: Object.entries(cart).map(([medicine_id, quantity]) => ({ medicine_id: Number(medicine_id), quantity })),
         },
       })
       setCart({})
       const ownOrders = await apiRequest('/api/customer/orders')
       setOrders(ownOrders)
-      setMessage(`${result.message} Store email notification: ${result.notification_status}. WhatsApp update: ${result.whatsapp_notification_status}.`)
+      setMessage(offlineDemo && account?.devRole === 'customer'
+        ? `${result.message} No real email, WhatsApp, payment, or delivery was triggered.`
+        : `${result.message} Store email notification: ${result.notification_status}. WhatsApp update: ${result.whatsapp_notification_status}.`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Order request could not be submitted.')
     } finally {
@@ -2630,7 +2756,7 @@ export function CustomerStorefront() {
       setReportFile('')
       setReportFileName('')
       setMedicalReports(await apiRequest('/api/medical-reports'))
-      setMessage(`Report #${result.report_id} was saved and explained after your confirmation.`)
+      setMessage(`Report #${result.report_id} was saved for organization after your confirmation. No clinical interpretation was performed.`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Report could not be saved.')
     } finally {
@@ -2896,6 +3022,7 @@ export function CustomerStorefront() {
       .toLocaleLowerCase()
     return !normalizedPharmacyFilter || searchableDetails.includes(normalizedPharmacyFilter)
   })
+  const exactCatalogComparisons = groupExactCatalogListings(filteredCatalog)
   const sortedCatalog = [...filteredCatalog]
   const availableAtStore = (store) => store.medicines.some((medicine) => medicine.available)
   const lowestAvailablePrice = (store) => store.medicines.reduce((lowest, medicine) => {
@@ -3053,6 +3180,12 @@ export function CustomerStorefront() {
     const cartSection = document.getElementById('customer-cart')
     if (cartSection) {
       cartSection.scrollIntoView({ behavior: 'smooth' })
+      return
+    }
+
+    if (Object.keys(cart).length > 0 && cartStore) {
+      navigateStorefrontPage('requests')
+      window.setTimeout(() => document.getElementById('customer-cart')?.scrollIntoView({ behavior: 'smooth' }), 0)
       return
     }
 
@@ -3625,6 +3758,7 @@ export function CustomerStorefront() {
           onSignIn={openCustomerAccount}
           onAddToCart={addToCart}
           onOpenSourcingRequest={openSourcingRequest}
+          localMockOrderMode={offlineDemo && account?.devRole === 'customer' && catalog.find((store) => store.id === pharmacyDetailsId)?.id === 'demo-pharmacy-1'}
         />
         : <section className="storefront-pharmacy-detail-missing" aria-live="polite">
           <p className="storefront-eyebrow">{t('PHARMACY DIRECTORY')}</p>
@@ -3752,7 +3886,81 @@ export function CustomerStorefront() {
         <h2>{t('No pharmacies match these filters')}</h2>
         <p>{t('Try another store, location, or medicine name.')}</p>
       </div>}
-      {!catalogCategory && visibleCatalog.map((store) => {
+      {catalogQuery && !catalogCategory && catalog.length > 0 && <div className="storefront-catalog-view-switch" role="group" aria-label={t('Medicine results view')}>
+        <button
+          type="button"
+          className={catalogView === 'pharmacies' ? 'is-selected' : ''}
+          aria-pressed={catalogView === 'pharmacies'}
+          onClick={() => setCatalogView('pharmacies')}
+        >{t('Pharmacy results')}</button>
+        <button
+          type="button"
+          className={catalogView === 'comparison' ? 'is-selected' : ''}
+          aria-pressed={catalogView === 'comparison'}
+          onClick={() => setCatalogView('comparison')}
+        >{t('Compare exact listings')} <span>{exactCatalogComparisons.length}</span></button>
+      </div>}
+      {catalogQuery && !catalogCategory && catalogView === 'comparison' && <section className="storefront-price-comparison" aria-labelledby="storefront-price-comparison-title">
+        <div className="storefront-price-comparison-heading">
+          <div>
+            <p className="storefront-eyebrow">{t('LOCAL PHARMACY COMPARISON')}</p>
+            <h2 id="storefront-price-comparison-title">{t('Compare listed prices in {location}').replace('{location}', locationLabel)}</h2>
+            <p>{t('Only participating pharmacies in your selected area are included. External pharmacy apps and stores are not connected.')}</p>
+          </div>
+        </div>
+        {exactCatalogComparisons.length ? exactCatalogComparisons.map((comparison, index) => <article className="storefront-price-comparison-card" key={comparison.key} aria-labelledby={`storefront-price-comparison-item-${index}`}>
+          <div className="storefront-price-comparison-product">
+            <div>
+              <span className="storefront-price-comparison-match">{t('Exact listing details match')}</span>
+              <h3 id={`storefront-price-comparison-item-${index}`}>{comparison.name}</h3>
+              <p>{comparison.strength} · {comparison.dosageForm}</p>
+            </div>
+            <span>{t('{count} pharmacies').replace('{count}', comparison.listings.length)}</span>
+          </div>
+          <div className="storefront-price-comparison-table-wrap">
+            <table>
+              <thead><tr>
+                <th scope="col">{t('Pharmacy')}</th>
+                <th scope="col">{t('Listed price')}</th>
+                <th scope="col">{t('Reported availability')}</th>
+                <th scope="col">{t('Distance')}</th>
+                <th scope="col"><span className="storefront-visually-hidden">{t('Pharmacy details')}</span></th>
+              </tr></thead>
+              <tbody>{comparison.listings.map((listing) => <tr key={`${listing.storeId}-${listing.medicineId}`}>
+                <td>
+                  <strong>{listing.storeName}</strong>
+                  {listing.region && <span>{listing.region}</span>}
+                  {listing.demoOnly && <small className="storefront-price-comparison-demo">{t('SYNTHETIC DEMO')}</small>}
+                </td>
+                <td>{listing.price === null ? t('Price not listed') : `₹${listing.price.toFixed(2)}`}</td>
+                <td><span className={`storefront-price-comparison-availability ${listing.available ? 'is-available' : ''}`}>{listing.available ? t('Reported available') : t('Not reported available')}</span></td>
+                <td>{listing.distanceKm === null ? t('Not provided') : `${listing.distanceKm} ${t('km away')}`}</td>
+                <td><button type="button" className="storefront-button secondary" onClick={() => navigateToPharmacyDetails(listing.storeId)}>{t('View pharmacy')}</button></td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <div className="storefront-price-comparison-mobile-list">
+            {comparison.listings.map((listing) => <article className="storefront-price-comparison-mobile-card" key={`${listing.storeId}-${listing.medicineId}`}>
+              <div className="storefront-price-comparison-mobile-store">
+                <h4>{listing.storeName}</h4>
+                {listing.region && <span>{listing.region}</span>}
+                {listing.demoOnly && <small className="storefront-price-comparison-demo">{t('SYNTHETIC DEMO')}</small>}
+              </div>
+              <div className="storefront-price-comparison-mobile-facts">
+                <div><span>{t('Listed price')}</span><strong>{listing.price === null ? t('Price not listed') : `₹${listing.price.toFixed(2)}`}</strong></div>
+                <div><span>{t('Reported availability')}</span><strong className={listing.available ? 'is-available' : ''}>{listing.available ? t('Reported available') : t('Not reported available')}</strong></div>
+                <div><span>{t('Distance')}</span><strong>{listing.distanceKm === null ? t('Not provided') : `${listing.distanceKm} ${t('km away')}`}</strong></div>
+              </div>
+              <button type="button" className="storefront-button secondary" onClick={() => navigateToPharmacyDetails(listing.storeId)}>{t('View pharmacy')}</button>
+            </article>)}
+          </div>
+          <p className="storefront-price-comparison-note">{t('Prices and availability come from each pharmacy listing and may change. Package size may differ. Confirm the exact item, package, stock, and final price with the pharmacy. This is not a medicine substitute recommendation.')}</p>
+        </article>) : <div className="storefront-price-comparison-empty" role="status">
+          <h3>{t('No exact multi-pharmacy matches found')}</h3>
+          <p>{t('This view only groups listings with matching product names, strength, dosage form, and catalog details. Similar names and alternatives are not compared. Review pharmacy results individually and confirm details with the store.')}</p>
+        </div>}
+      </section>}
+      {!catalogCategory && (!catalogQuery || catalogView === 'pharmacies') && visibleCatalog.map((store) => {
         const availableCount = store.medicines.filter((medicine) => medicine.available).length
         const listedPrices = store.medicines.map((medicine) => Number(medicine.price)).filter((price) => Number.isFinite(price) && price >= 0)
         const lowestPrice = listedPrices.length ? Math.min(...listedPrices) : null
@@ -3786,7 +3994,7 @@ export function CustomerStorefront() {
           </div>
         </article>
       })}
-      {visibleCatalog.length < sortedCatalog.length && <div className="storefront-directory-more">
+      {(!catalogQuery || catalogView === 'pharmacies') && visibleCatalog.length < sortedCatalog.length && <div className="storefront-directory-more">
         <button type="button" className="storefront-button secondary" onClick={() => setVisiblePharmacyCount((count) => count + 6)}>
           Show {Math.min(6, sortedCatalog.length - visibleCatalog.length)} more pharmacies
         </button>
@@ -4188,12 +4396,12 @@ export function CustomerStorefront() {
             {reportCapture && <form className="storefront-report-confirm" onSubmit={confirmReport}>
               <h3>Review before saving</h3>
               <p><strong>Why am I seeing this?</strong> {offlineDemo
-                ? 'Synthetic fixture fields for UI testing only. No file was processed and values have no clinical meaning.'
+                ? 'Fixed synthetic fixture fields for UI testing only. No file was processed, personal details cannot be entered, and values have no clinical meaning.'
                 : 'Transcribed text may be inaccurate. Compare each value with the original report before confirming.'}</p>
-              <label>Patient name<input name="patient_name" defaultValue={reportCapture.patient_name || ''} /></label>
-              <label>Report date<input name="report_date" defaultValue={reportCapture.report_date || ''} /></label>
-              <label>Lab name<input name="lab_name" defaultValue={reportCapture.lab_name || ''} /></label>
-              <label>Report type<input name="report_type" defaultValue={reportCapture.report_type || ''} /></label>
+              <label>Patient name<input name="patient_name" readOnly={offlineDemo} defaultValue={reportCapture.patient_name || ''} /></label>
+              <label>Report date<input name="report_date" readOnly={offlineDemo} defaultValue={reportCapture.report_date || ''} /></label>
+              <label>Lab name<input name="lab_name" readOnly={offlineDemo} defaultValue={reportCapture.lab_name || ''} /></label>
+              <label>Report type<input name="report_type" readOnly={offlineDemo} defaultValue={reportCapture.report_type || ''} /></label>
               {reportCapture.sections.map((section, sectionIndex) => <section key={`${section.name || 'section'}-${sectionIndex}`}>
                 <h4>{section.name || 'Report values'}</h4>
                 {section.tests.map((test, testIndex) => <div className="storefront-report-test" key={`${test.name || 'test'}-${testIndex}`}>
@@ -4210,7 +4418,7 @@ export function CustomerStorefront() {
           <div className="storefront-report-list">
             {medicalReports.map((report) => <article key={report.id}>
               <div><strong>{report.report_type || 'Medical report'}</strong><span>{report.lab_name || 'Lab not identified'} · {report.report_date || 'Date unclear'}</span></div>
-              <span className="storefront-feature-status status-in-range">{report.status}</span>
+              <span className="storefront-feature-status">{report.status}</span>
               {report.summary && <p>{report.summary}</p>}
             </article>)}
             {!medicalReports.length && <p className="storefront-chat-widget-note">{reportConsentActive ? 'No saved reports yet.' : 'Grant consent to manage reports here.'}</p>}
@@ -4357,6 +4565,7 @@ export function CustomerStorefront() {
       order={selectedOrder}
       hasCart={Boolean(!checkoutPreview && account && Object.keys(cart).length)}
       previewStoreName={checkoutPreview?.storeName}
+      localMockDelivery={offlineDemo && account?.devRole === 'customer'}
     />
     {!checkoutPreview && sourcingOpen && account && catalog.length > 0 && <section className="storefront-account storefront-sourcing-request">
       <div><p className="storefront-eyebrow">MEDICINE SOURCING REQUEST</p><h2>Ask a pharmacy to source it</h2><p>Attach a web-search screenshot. The pharmacy will check availability, prescription requirements, delivery, and price. This request is not an accepted order.</p></div>
@@ -4379,18 +4588,57 @@ export function CustomerStorefront() {
       </form>
     </section>}
     {!checkoutPreview && account && Boolean(Object.keys(cart).length) && <section className="storefront-account" id="customer-cart">
-      <div><p className="storefront-eyebrow">ORDER REQUEST · NO PAYMENT</p><h2>Send a request to the selected store</h2><p>Estimated item total ₹{cartTotal.toFixed(2)}. The store must verify stock, price, and any prescription before confirming.</p></div>
+      <div>
+        <p className="storefront-eyebrow">{offlineDemo && account?.devRole === 'customer' ? 'LOCAL MOCK REQUEST · NO PAYMENT' : 'ORDER REQUEST · NO PAYMENT'}</p>
+        <h2>{offlineDemo && account?.devRole === 'customer' ? 'Create a mock request' : 'Send a request to the selected store'}</h2>
+        <p>{offlineDemo && account?.devRole === 'customer'
+          ? `Sample listing total ₹${cartTotal.toFixed(2)}. This test request is saved only in local demo data; no real store, payment, or courier is contacted.`
+          : `Estimated item total ₹${cartTotal.toFixed(2)}. The store must verify stock, price, and any prescription before confirming.`}</p>
+      </div>
       <PreCheckoutClinicalShield
         cart={cart}
         catalog={catalog}
         isAuthenticated={Boolean(account)}
       />
-      <form onSubmit={submitOrder}><label>Full name<input name="name" required maxLength="100" /></label><label>Phone<input name="phone" type="tel" required minLength="7" maxLength="32" /></label><label>Delivery address<textarea name="address" required minLength="8" maxLength="600" /></label><label className="storefront-consent"><input name="privacy_notice" type="checkbox" required /><span>I understand my contact, address, and requested items will be shared with this store to respond to my request ({privacyNoticeVersion}).</span></label><button className="storefront-button" disabled={busy}>{busy ? 'Sending…' : 'Submit order request'}</button><small>Prescription-required items are never automatically approved. No online payment or delivery is arranged by this request.</small></form>
+      {offlineDemo && account?.devRole === 'customer' && featureFlags?.family_profiles && <section className="storefront-family-profiles" aria-labelledby="storefront-family-profiles-title">
+        <div>
+          <p className="storefront-eyebrow">MOCK FAMILY PROFILES</p>
+          <h3 id="storefront-family-profiles-title">Test an allergy-aware request</h3>
+          <p>These profiles are synthetic and saved only in this browser. The name check can block a matching listed item; it is not a complete allergy or clinical safety assessment.</p>
+        </div>
+        <label>Profile for this request
+          <select value={selectedFamilyProfileId} onChange={(event) => setSelectedFamilyProfileId(event.target.value)}>
+            <option value="">No saved profile</option>
+            {familyProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
+          </select>
+        </label>
+        {selectedFamilyProfileId && familyProfiles.find((profile) => String(profile.id) === selectedFamilyProfileId)?.allergies?.length > 0 && <p className="storefront-family-profile-allergies">Synthetic test terms: {familyProfiles.find((profile) => String(profile.id) === selectedFamilyProfileId).allergies.join(', ')}</p>}
+        <details>
+          <summary>Add a synthetic profile</summary>
+          <div className="storefront-family-profile-fields">
+            <label>Profile label<input maxLength="100" value={newFamilyProfileName} onChange={(event) => setNewFamilyProfileName(event.target.value)} placeholder="DEMO ONLY - Test profile" /></label>
+            <label>Relationship<select value={newFamilyProfileRelationship} onChange={(event) => setNewFamilyProfileRelationship(event.target.value)}>
+              <option value="self">Self</option><option value="parent">Parent</option><option value="spouse">Spouse</option><option value="child">Child</option><option value="other">Other</option>
+            </select></label>
+            <label>Allergy test terms (comma-separated)<input maxLength="500" value={newFamilyProfileAllergies} onChange={(event) => setNewFamilyProfileAllergies(event.target.value)} placeholder="Example: Paracetamol" /></label>
+            <label className="storefront-consent"><input type="checkbox" checked={mockProfileDataConfirmed} onChange={(event) => setMockProfileDataConfirmed(event.target.checked)} /><span>I will use synthetic test values only. I will not enter real names or health information.</span></label>
+            <button type="button" className="storefront-button secondary" onClick={() => void createMockFamilyProfile()} disabled={busy}>{busy ? 'Adding…' : 'Add mock profile'}</button>
+          </div>
+        </details>
+      </section>}
+      <form onSubmit={submitOrder}>
+        <label>Full name<input name="name" required maxLength="100" defaultValue={offlineDemo && account?.devRole === 'customer' ? 'Demo Customer' : undefined} autoComplete={offlineDemo ? 'off' : 'name'} /></label>
+        <label>Phone<input name="phone" type="tel" required minLength="7" maxLength="32" defaultValue={offlineDemo && account?.devRole === 'customer' ? '5550100100' : undefined} autoComplete={offlineDemo ? 'off' : 'tel'} /></label>
+        <label>Delivery address<textarea name="address" required minLength="8" maxLength="600" defaultValue={offlineDemo && account?.devRole === 'customer' ? '123 Demo Street, Test City' : undefined} autoComplete={offlineDemo ? 'off' : 'street-address'} /></label>
+        <label className="storefront-consent"><input name="privacy_notice" type="checkbox" required /><span>{offlineDemo && account?.devRole === 'customer' ? 'I understand this is synthetic data used only to test the local demo workflow.' : `I understand my contact, address, and requested items will be shared with this store to respond to my request (${privacyNoticeVersion}).`}</span></label>
+        <button className="storefront-button" disabled={busy}>{busy ? 'Sending…' : offlineDemo && account?.devRole === 'customer' ? 'Create mock request' : 'Submit order request'}</button>
+        <small>{offlineDemo && account?.devRole === 'customer' ? 'Mock request and delivery stages are synthetic. No stock is reserved; no payment, courier, or real fulfillment is involved.' : 'Prescription-required items are never automatically approved. No online payment or delivery is arranged by this request.'}</small>
+      </form>
     </section>}
     {account && <section className="storefront-orders" id="customer-orders"><div className="storefront-store-heading"><div><p className="storefront-eyebrow">YOUR REQUESTS</p><h2>Order status</h2><p className="storefront-refresh-note">Updates every 5 minutes and when you return to this page.</p></div><button type="button" className="storefront-button secondary" onClick={() => void refreshCustomerOrders()}>Refresh</button></div>
       {orders.length > 0
         ? <div className="table-scroll responsive-table-wrap"><table className="data-table responsive-health-table">
-          <thead><tr><th>Request</th><th>Store &amp; items</th><th>Request / review status</th><th>Submitted</th><th>Bill</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Request</th><th>Store &amp; items</th><th>Request / review status</th><th>Submitted</th><th>Bill / payment</th><th>Actions</th></tr></thead>
           <tbody>{orders.map((order) => {
             const statusLabel = order.status.replaceAll('_', ' ')
             return <tr key={order.id}>
@@ -4398,8 +4646,22 @@ export function CustomerStorefront() {
               <td><div className="company-cell"><strong>{order.store_name} · {order.region}</strong><span>{getOrderItemSummary(order) || t('Item details unavailable')}</span></div></td>
               <td><button type="button" className={`storefront-status storefront-status-button status-${order.status}`} onClick={() => setSelectedOrder(order)} aria-haspopup="dialog" aria-label={`View ${statusLabel} status for request ${order.id}`}>{statusLabel}</button></td>
               <td>{new Date(order.created_at).toLocaleString('en-IN')}</td>
-              <td>{order.bill ? `₹${order.bill.total}` : t('Not issued')}</td>
-              <td><div className="responsive-table-actions"><button type="button" className="storefront-button secondary" onClick={() => openChatForOrder(order)}>{t('Message pharmacy')}</button>{order.bill && <button type="button" className="storefront-button secondary" onClick={() => downloadInvoice(order)}>{t('Download electronic bill')}</button>}</div></td>
+              <td>{order.bill
+                ? <div className="storefront-order-payment-summary"><strong>₹{order.bill.total}</strong><small>{t('Payment')}: {String(order.payment_status || 'UNPAID').replaceAll('_', ' ')}</small></div>
+                : t('Not issued')}
+                {order.mock_delivery?.mock_only === true && <small className="storefront-mock-delivery-status">{t('Mock delivery')}: {order.mock_delivery.status_label}</small>}
+              </td>
+              <td><div className="responsive-table-actions">
+                <button type="button" className="storefront-button secondary" onClick={() => openChatForOrder(order)}>{t('Message pharmacy')}</button>
+                {order.bill && <button type="button" className="storefront-button secondary" onClick={() => downloadInvoice(order)}>{t('Download electronic bill')}</button>}
+                {offlineDemo && order.mock_only === true && order.status === 'confirmed' && order.bill
+                  && !['PENDING_MOCK', 'PAID_MOCK', 'REFUNDED_MOCK'].includes(order.payment_status)
+                  && <form className="storefront-mock-payment" onSubmit={(event) => { event.preventDefault(); void simulateMockOrderPayment(order) }}>
+                    <label className="storefront-consent"><input type="checkbox" checked={mockPaymentConsent} onChange={(event) => void updateMockPaymentConsent(event.target.checked)} disabled={busy} /><span>{t('I consent to this local payment simulation. No payment details or real money are involved.')}</span></label>
+                    <label>{t('Mock outcome')}<select value={mockPaymentOutcome} onChange={(event) => setMockPaymentOutcome(event.target.value)}><option value="success">{t('Simulate success')}</option><option value="failure">{t('Simulate failure')}</option></select></label>
+                    <button type="submit" className="storefront-button secondary" disabled={busy || !mockPaymentConsent}>{busy ? t('Starting…') : t('Start mock payment')}</button>
+                  </form>}
+              </div></td>
             </tr>
           })}</tbody>
         </table></div>
@@ -4434,6 +4696,7 @@ export function CustomerStorefront() {
         onSignIn={openCustomerAccount}
         onAddToCart={addToCart}
         onOpenSourcingRequest={openSourcingRequest}
+        localMockOrderMode={offlineDemo && account?.devRole === 'customer' && popupStore.id === 'demo-pharmacy-1'}
       />
     </SlideOverDrawer>}
     {selectedOrder && <SlideOverDrawer
@@ -4463,6 +4726,20 @@ export function CustomerStorefront() {
                 </li>
           })}
         </ol>
+        {selectedOrder.mock_delivery?.mock_only === true && <section className="storefront-order-delivery" aria-labelledby="customer-mock-delivery-title">
+          <div>
+            <p className="storefront-eyebrow">{t('SIMULATION ONLY')}</p>
+            <h3 id="customer-mock-delivery-title">{t('Mock delivery tracking')}</h3>
+            <strong>{selectedOrder.mock_delivery.status_label}</strong>
+          </div>
+          <ol aria-label={t('Mock delivery progress')}>
+            {selectedOrder.mock_delivery.events.map((event, index) => <li key={`${event.status}-${event.created_at}-${index}`}>
+              <span aria-hidden="true">✓</span>
+              <div><strong>{event.label}</strong><small>{new Date(event.created_at).toLocaleString('en-IN')}</small></div>
+            </li>)}
+          </ol>
+          <p>{t('These are locally simulated status updates only. No courier was booked, no live location was collected, and no payment was processed.')}</p>
+        </section>}
         <dl className="storefront-order-details">
           <div><dt>Requested items</dt><dd>{selectedOrder.sourcing_medicine_name
             ? `${selectedOrder.sourcing_quantity} × ${selectedOrder.sourcing_medicine_name}`
@@ -4474,7 +4751,9 @@ export function CustomerStorefront() {
           <div><dt>Submitted</dt><dd>{new Date(selectedOrder.created_at).toLocaleString('en-IN')}</dd></div>
           {selectedOrder.bill && <div><dt>Final bill total</dt><dd>₹{selectedOrder.bill.total}</dd></div>}
         </dl>
-        <p className="storefront-order-dialog-note">This request does not collect payment or arrange delivery. Confirm current stock, price, and any prescription requirements with the pharmacy.</p>
+        <p className="storefront-order-dialog-note">{selectedOrder.mock_delivery?.mock_only === true
+          ? t('This request does not collect payment. The delivery timeline above is synthetic and does not confirm real fulfillment.')
+          : t('This request does not collect payment or arrange delivery. Confirm current stock, price, and any prescription requirements with the pharmacy.')}</p>
     </SlideOverDrawer>}
     {!chatOpen && <button ref={chatLauncherRef} className="storefront-chat-launcher" type="button" aria-label={t('WhatsApp support')} aria-haspopup="dialog" onClick={() => {
       if (!hasSelectedChatStore && chatStoreOptions.length) setChatStore(String(chatStoreOptions[0].id))
@@ -4784,6 +5063,93 @@ export function StorefrontAdmin() {
       setError(cause.message)
     } finally {
       setManualRefreshing(false)
+    }
+  }
+
+  async function updateMockDelivery(order, action) {
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      if (!offlineDemo || order.mock_only !== true) {
+        throw new Error(t('Mock delivery is available only for synthetic local-demo orders.'))
+      }
+      if (action === 'create') {
+        await apiRequest('/api/store/provider-workflows', {
+          method: 'POST',
+          body: {
+            kind: 'delivery_tracking',
+            provider: localDemoProviderNames.delivery_tracking,
+            payload: { order_id: order.id, fulfillment: 'simulation_only' },
+          },
+        })
+      } else {
+        const workflowId = order.mock_delivery?.workflow_id
+        const currentIndex = mockDeliveryStatusSequence.indexOf(order.mock_delivery?.status)
+        const nextStatus = mockDeliveryStatusSequence[currentIndex + 1]
+        if (!workflowId || currentIndex < 0 || !nextStatus) {
+          throw new Error(t('This mock delivery cannot be advanced further.'))
+        }
+        await apiRequest(`/api/store/provider-workflows/${encodeURIComponent(workflowId)}`, {
+          method: 'PATCH',
+          body: { status: nextStatus },
+        })
+      }
+      await refresh()
+      setMessage(action === 'create'
+        ? t('Mock delivery started for this order. No courier was contacted.')
+        : t('Mock delivery status advanced. No courier was contacted.'))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('Mock delivery could not be updated.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function updateMockPaymentWorkflow(order, action) {
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      if (!offlineDemo || order.mock_only !== true || order.status !== 'confirmed' || !order.bill) {
+        throw new Error(t('Mock payment transitions are available only for confirmed local-demo orders.'))
+      }
+      const workflows = await apiRequest('/api/store/provider-workflows')
+      const workflow = workflows.find((item) =>
+        item.kind === 'payment_request' && Number(item.payload?.order_id) === Number(order.id))
+      if (!workflow) {
+        throw new Error(t('The customer has not created a mock payment request for this order yet.'))
+      }
+
+      let nextStatus
+      if (action === 'advance') {
+        if (order.payment_status !== 'PENDING_MOCK' || workflow.status !== 'checkout_created_mock') {
+          throw new Error(t('This mock payment is not waiting for a test result.'))
+        }
+        nextStatus = workflow.payload?.outcome === 'failure' ? 'payment_failed_mock' : 'payment_succeeded_mock'
+      } else if (action === 'refund') {
+        if (order.payment_status !== 'PAID_MOCK' || workflow.status !== 'payment_succeeded_mock') {
+          throw new Error(t('A mock refund can be recorded only after the mock payment succeeds.'))
+        }
+        nextStatus = 'refund_issued_mock'
+      } else {
+        throw new Error(t('Choose a supported mock payment action.'))
+      }
+
+      await apiRequest(`/api/store/provider-workflows/${encodeURIComponent(workflow.id)}`, {
+        method: 'PATCH',
+        body: { status: nextStatus },
+      })
+      await refresh()
+      setMessage(action === 'refund'
+        ? t('Mock refund recorded. No funds moved.')
+        : nextStatus === 'payment_failed_mock'
+          ? t('Mock payment failure recorded. No payment was attempted.')
+          : t('Mock payment success recorded. No payment was attempted.'))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('Mock payment could not be updated.'))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -5199,6 +5565,43 @@ export function StorefrontAdmin() {
             : <button type="button" className="storefront-button secondary" onClick={() => setEditingPrescriptionOrderId(order.id)}>Edit matched items</button>}
         </div>}
         {order.bill && <div className="storefront-admin-bill"><strong>Bill total: ₹{order.bill.total}</strong><span>Payment instructions: {order.bill.payment_details}</span></div>}
+        {offlineDemo && order.mock_only === true && order.status === 'confirmed' && order.bill && <section className="storefront-admin-mock-payment" aria-label={t('Order-linked mock payment and refund')}>
+          <div>
+            <p className="storefront-eyebrow">{t('LOCAL MOCK ONLY')}</p>
+            <h4>{t('Payment and refund simulation')}</h4>
+            <p>{t('Payment status')}: {String(order.payment_status || 'NOT_STARTED').replaceAll('_', ' ')}</p>
+          </div>
+          {order.payment_status === 'PENDING_MOCK' && <button type="button" className="storefront-button secondary" disabled={busy} onClick={() => void updateMockPaymentWorkflow(order, 'advance')}>
+            {busy ? t('Updating…') : t('Record selected mock payment result')}
+          </button>}
+          {order.payment_status === 'PAID_MOCK' && <button type="button" className="storefront-button secondary" disabled={busy} onClick={() => void updateMockPaymentWorkflow(order, 'refund')}>
+            {busy ? t('Updating…') : `${t('Simulate full refund')} · ₹${order.bill.total}`}
+          </button>}
+          {order.payment_status === 'FAILED_MOCK' && <span className="storefront-local-only-badge">{t('Mock payment failed; customer may retry')}</span>}
+          {order.payment_status === 'REFUNDED_MOCK' && <span className="storefront-local-only-badge">{t('Full mock refund recorded')}</span>}
+          {(!order.payment_status || order.payment_status === 'UNPAID') && <p>{t('The customer can start a mock payment from their order after granting payment consent.')}</p>}
+          <small>{t('The customer-selected success or failure is recorded locally. No payment provider, credentials, money movement, or settlement is involved.')}</small>
+        </section>}
+        {offlineDemo && order.mock_only === true && order.status === 'confirmed' && order.bill && <section className="storefront-admin-mock-delivery" aria-label={t('Order-linked mock delivery')}>
+          <div>
+            <p className="storefront-eyebrow">{t('LOCAL MOCK ONLY')}</p>
+            <h4>{t('Order-linked delivery simulation')}</h4>
+            <p>{order.mock_delivery
+              ? order.mock_delivery.status_label
+              : t('Start a synthetic delivery timeline for this confirmed order.')}</p>
+          </div>
+          {order.mock_delivery?.mock_only === true && <ol>
+            {order.mock_delivery.events.map((event, index) => <li key={`${event.status}-${event.created_at}-${index}`}>
+              <strong>{event.label}</strong><small>{new Date(event.created_at).toLocaleString('en-IN')}</small>
+            </li>)}
+          </ol>}
+          {order.mock_delivery?.status === 'delivered_mock'
+            ? <span className="storefront-local-only-badge">{t('Simulation complete')}</span>
+            : <button type="button" className="storefront-button secondary" disabled={busy} onClick={() => void updateMockDelivery(order, order.mock_delivery ? 'advance' : 'create')}>
+              {busy ? t('Updating…') : order.mock_delivery ? t('Advance mock delivery') : t('Start mock delivery')}
+            </button>}
+          <small>{t('No courier booking, GPS, money movement, or real fulfillment occurs.')}</small>
+        </section>}
         <div className="storefront-admin-actions">
           {order.status === 'requested' && <button className="storefront-button secondary" disabled={busy} onClick={() => void updateOrder(order, 'reviewing')}>Start review</button>}
           {['requested', 'reviewing', 'confirmed'].includes(order.status) && <button className="storefront-button danger" disabled={busy} onClick={() => void updateOrder(order, 'declined')}>Decline</button>}

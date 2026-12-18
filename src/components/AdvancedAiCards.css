@@ -44,6 +44,8 @@
 .home-vitals-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: end; gap: 10px; }
 .home-vitals-form label { display: grid; gap: 5px; font-size: 13px; font-weight: 700; }
 .home-vitals-form input, .home-vitals-form select { min-height: 40px; width: 100%; border: 1px solid #cbd6ce; border-radius: 8px; padding: 8px; font: inherit; }
+.home-vitals-consent { display: flex; align-items: flex-start; gap: 9px; margin: 12px 0; font-size: 13px; font-weight: 700; }
+.home-vitals-consent input { width: 18px; min-width: 18px; height: 18px; margin: 0; accent-color: #397c64; }
 .home-vitals-emergency { border: 2px solid #b93f3f; border-radius: 10px; background: #fff1ef; color: #7d2424; padding: 13px; }
 .home-vitals-emergency p { margin: 6px 0 0; }
 .home-vitals-history { border-top: 1px solid #e6ece7; padding-top: 12px; }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../lib/api'
+import { isLocalDemoMode } from '../lib/localDemoMode'
 import './AdvancedAiCards.css'
 
 function SeverityBadge({ tone, children }) {
@@ -15,6 +16,7 @@ export default function PreCheckoutClinicalShield({ cart = {}, catalog = [], isA
   const [error, setError] = useState('')
   const [resultKey, setResultKey] = useState('')
   const [errorKey, setErrorKey] = useState('')
+  const localDemo = isLocalDemoMode()
   const cartMedicineIds = new Set(Object.keys(cart))
   const cartKey = JSON.stringify({
     items: Object.entries(cart).sort(([left], [right]) => left.localeCompare(right)),
@@ -26,7 +28,7 @@ export default function PreCheckoutClinicalShield({ cart = {}, catalog = [], isA
   })
 
   useEffect(() => {
-    if (!isAuthenticated || !Object.keys(cart).length) return undefined
+    if (!isAuthenticated || localDemo || !Object.keys(cart).length) return undefined
     const controller = new AbortController()
     const medicineIds = new Set(Object.keys(cart).map(Number).filter(Number.isSafeInteger))
     const cartMedicines = catalog.flatMap((store) =>
@@ -66,13 +68,16 @@ export default function PreCheckoutClinicalShield({ cart = {}, catalog = [], isA
         }
       })
     return () => controller.abort()
-  }, [cart, catalog, isAuthenticated, cartKey])
+  }, [cart, catalog, isAuthenticated, localDemo, cartKey])
 
   if (!isAuthenticated) return null
 
   const hasItems = Object.keys(cart).length > 0
-  const activeResult = hasItems && resultKey === cartKey ? result : null
-  const activeError = hasItems && errorKey === cartKey ? error : ''
+  const syntheticPreview = localDemo && isAuthenticated && hasItems
+  const activeResult = syntheticPreview
+    ? { synthetic: true }
+    : hasItems && resultKey === cartKey ? result : null
+  const activeError = syntheticPreview ? '' : hasItems && errorKey === cartKey ? error : ''
   const audit = activeResult?.audit
   const genericCount = activeResult?.genericChecks?.reduce(
     (sum, check) => sum + (check.exact_matches?.length || 0) + (check.jan_aushadhi?.length || 0),
@@ -111,7 +116,13 @@ export default function PreCheckoutClinicalShield({ cart = {}, catalog = [], isA
       </div>
       {activeError && <p className="advanced-ai-card-error" role="alert">{activeError}</p>}
       {!activeResult && !activeError && <p role="status">{hasItems ? 'Checking duplicate salts, renal markers, and generic alternatives…' : 'Add a cart item to load safety checks before submitting a request.'}</p>}
-      {activeResult && (
+      {activeResult?.synthetic && (
+        <p className="advanced-ai-card-error" role="note">
+          Local demo only. No personal health data, interaction database, or provider was checked.
+          This is not a safety clearance; a pharmacist must review the request.
+        </p>
+      )}
+      {activeResult && !activeResult.synthetic && (
         <ul className="pre-checkout-clinical-list">
           <li>
             <SeverityBadge tone={duplicateCount ? 'warning' : 'verified'}>

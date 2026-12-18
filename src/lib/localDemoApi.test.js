@@ -71,8 +71,59 @@ afterEach(() => {
   delete globalThis.window
 })
 
+async function createConfirmedMockOrder() {
+  const created = await handleLocalDemoRequest('/api/public/orders', {
+    method: 'POST',
+    role: 'customer',
+    body: {
+      store_id: 'demo-pharmacy-1',
+      customer_name: 'DEMO Customer',
+      customer_phone: '0000000000',
+      delivery_address: 'Synthetic test address',
+      privacy_notice_accepted: true,
+      items: [{ medicine_id: 1, quantity: 1 }],
+    },
+  })
+  const [requestedOrder] = await handleLocalDemoRequest('/api/customer/orders', { role: 'customer' })
+  await handleLocalDemoRequest(`/api/orders/${created.order_id}`, {
+    method: 'PATCH',
+    role: 'owner',
+    body: { status: 'reviewing' },
+  })
+  const confirmedOrder = await handleLocalDemoRequest(`/api/orders/${created.order_id}`, {
+    method: 'PATCH',
+    role: 'owner',
+    body: {
+      status: 'confirmed',
+      bill_lines: [{ name: requestedOrder.items[0].name, quantity: 1, unit_price: 125 }],
+      delivery_fee: 25,
+      tax_amount: 0,
+      payment_details: 'DEMO ONLY · sample payment instructions',
+    },
+  })
+  return confirmedOrder
+}
+
 test('exposes enabled synthetic features without contacting providers', async () => {
   const response = await handleLocalDemoRequest('/api/features', { role: null })
+
+  test('reports mock order notification channels as simulated, not sent', async () => {
+    const response = await handleLocalDemoRequest('/api/public/orders', {
+      method: 'POST',
+      role: 'customer',
+      body: {
+        store_id: 'demo-pharmacy-1',
+        customer_name: 'DEMO Customer',
+        customer_phone: '0000000000',
+        delivery_address: 'Synthetic test address',
+        privacy_notice_accepted: true,
+        items: [{ medicine_id: 1, quantity: 1 }],
+      },
+    })
+
+    assert.match(response.notification_status, /no email, SMS, or push message was sent/)
+    assert.match(response.whatsapp_notification_status, /no WhatsApp message was sent/)
+  })
 
   assert.equal(response.offline_demo, true)
   assert.equal(response.synthetic_test_mode, true)
@@ -83,6 +134,94 @@ test('exposes enabled synthetic features without contacting providers', async ()
   assert.equal(response.features.payments, true)
   assert.equal(response.features.subscriptions, true)
   assert.equal(response.mock_providers, true)
+})
+
+test('lists and creates customer-scoped synthetic family profiles', async () => {
+  const seeded = await handleLocalDemoRequest('/api/family-profiles', { role: 'customer' })
+  assert.equal(seeded.length, 2)
+  assert.ok(seeded.every((profile) => profile.mock_only === true))
+
+  const created = await handleLocalDemoRequest('/api/family-profiles', {
+    method: 'POST',
+    role: 'customer',
+    body: {
+      name: 'DEMO ONLY - Test profile',
+      relationship: 'child',
+      allergies: ['Sample compound'],
+    },
+  })
+  assert.equal(created.subject_uid, 'local-demo-customer')
+  assert.deepEqual(created.allergies, ['Sample compound'])
+  assert.equal(created.mock_only, true)
+  assert.equal((await handleLocalDemoRequest('/api/family-profiles', { role: 'customer' })).length, 3)
+
+  await assert.rejects(
+    handleLocalDemoRequest('/api/family-profiles', { role: 'owner' }),
+    /not implemented in the local mock demo/,
+  )
+  await assert.rejects(
+    handleLocalDemoRequest('/api/family-profiles', {
+      method: 'POST',
+      role: 'customer',
+      body: { name: 'Invalid', relationship: 'self', allergies: [], age_years: 9 },
+    }),
+    /accepts only a name, relationship, and allergy test terms/,
+  )
+})
+
+test('blocks a mock order when its selected profile has a matching allergy term', async () => {
+  await assert.rejects(
+    handleLocalDemoRequest('/api/public/orders', {
+      method: 'POST',
+      role: 'customer',
+      body: {
+        store_id: 'demo-pharmacy-1',
+        customer_name: 'DEMO Customer',
+        customer_phone: '0000000000',
+        delivery_address: 'Synthetic test address',
+        privacy_notice_accepted: true,
+        family_profile_id: 2,
+        items: [{ medicine_id: 1, quantity: 1 }],
+      },
+    }),
+    /allergy term matches a listed item/,
+  )
+})
+
+test('accepts a mock order for a profile without a matching allergy and rejects unknown profiles', async () => {
+  const created = await handleLocalDemoRequest('/api/public/orders', {
+    method: 'POST',
+    role: 'customer',
+    body: {
+      store_id: 'demo-pharmacy-1',
+      customer_name: 'DEMO Customer',
+      customer_phone: '0000000000',
+      delivery_address: 'Synthetic test address',
+      privacy_notice_accepted: true,
+      family_profile_id: 1,
+      items: [{ medicine_id: 1, quantity: 1 }],
+    },
+  })
+  const [order] = await handleLocalDemoRequest('/api/customer/orders', { role: 'customer' })
+  assert.equal(order.id, created.order_id)
+  assert.equal(order.family_profile_id, 1)
+
+  await assert.rejects(
+    handleLocalDemoRequest('/api/public/orders', {
+      method: 'POST',
+      role: 'customer',
+      body: {
+        store_id: 'demo-pharmacy-1',
+        customer_name: 'DEMO Customer',
+        customer_phone: '0000000000',
+        delivery_address: 'Synthetic test address',
+        privacy_notice_accepted: true,
+        family_profile_id: 9999,
+        items: [{ medicine_id: 1, quantity: 1 }],
+      },
+    }),
+    /selected synthetic family profile was not found/,
+  )
 })
 
 test('routes local demo emergencies to emergency services, not pharmacy chat', async () => {
@@ -144,6 +283,26 @@ test('limits mock pharmacy catalog results to the selected region', async () => 
   assert.deepEqual(emptyCatalog, [])
 })
 
+test('returns exact product identity fields for local pharmacy price comparison', async () => {
+  const catalog = await handleLocalDemoRequest('/api/public/catalog', {
+    method: 'POST',
+    body: { region: 'Hyderabad', query: 'Paracetamol 500 mg' },
+  })
+
+  const listings = catalog.flatMap((store) =>
+    store.medicines.map((medicine) => ({ store, medicine }))
+  )
+
+  assert.equal(listings.length, 2)
+  assert.ok(listings.every(({ medicine }) =>
+    medicine.name === 'DEMO ONLY - Paracetamol 500 mg'
+    && medicine.strength === '500 mg'
+    && medicine.dosage_form === 'tablet'
+    && medicine.route === 'oral'
+  ))
+  assert.deepEqual(listings.map(({ medicine }) => medicine.price).sort(), ['2.50', '3.10'])
+})
+
 test('shows opt-in simulated catalog matches from public listings in the selected region', async () => {
   const response = await handleLocalDemoRequest('/api/public/catalog', {
     method: 'POST',
@@ -157,11 +316,13 @@ test('shows opt-in simulated catalog matches from public listings in the selecte
   const matches = response.flatMap((store) =>
     store.medicines.map((medicine) => ({ store, medicine }))
   )
-  assert.equal(matches.length, 1)
-  assert.equal(matches[0].medicine.id, 1)
-  assert.equal(matches[0].medicine.ai_assisted, true)
-  assert.equal(matches[0].medicine.ai_match_rank, 1)
-  assert.equal(matches[0].store.region, 'Hyderabad')
+  assert.equal(matches.length, 2)
+  assert.deepEqual(matches.map(({ medicine }) => medicine.id).sort(), [1, 4])
+  assert.ok(matches.every(({ medicine, store }) =>
+    medicine.ai_assisted === true
+    && store.region === 'Hyderabad'
+  ))
+  assert.deepEqual(matches.map(({ medicine }) => medicine.ai_match_rank).sort(), [1, 2])
   assert.match(matches[0].medicine.ai_match_reason, /public demo listing/)
 })
 
@@ -252,7 +413,7 @@ test('persists customer orders for the owner and labels all delivery as simulate
   assert.equal(ownerOrders.length, 1)
   assert.equal(customerOrders[0].id, ownerOrders[0].id)
   assert.equal(ownerOrders[0].mock_delivery_events.find((event) => event.channel === 'sms').status, 'simulated')
-  assert.match(response.notification_status, /were not sent/)
+  assert.match(response.notification_status, /no email, SMS, or push message was sent/)
 })
 
 test('requires photo consent and returns explicitly simulated OCR text', async () => {
@@ -590,13 +751,309 @@ test('simulates payment success, failure, and refund transitions without collect
   )
 })
 
+test('links a mock payment and refund to the confirmed customer order bill', async () => {
+  const order = await createConfirmedMockOrder()
+  const paymentPath = `/api/customer/orders/${order.id}/mock-payment`
+
+  await assert.rejects(
+    handleLocalDemoRequest(paymentPath, {
+      method: 'POST',
+      role: 'customer',
+      body: { outcome: 'success' },
+    }),
+    /Accept payments consent/,
+  )
+
+  await handleLocalDemoRequest('/api/customer/consents', {
+    method: 'PUT',
+    role: 'customer',
+    body: { purpose: 'payments', granted: true, notice_version: 'mock-order-payment-v1' },
+  })
+  await assert.rejects(
+    handleLocalDemoRequest(paymentPath, {
+      method: 'POST',
+      role: 'customer',
+      body: { outcome: 'success', amount_inr: 1 },
+    }),
+    /accepts only a simulated success or failure/,
+  )
+  await assert.rejects(
+    handleLocalDemoRequest(paymentPath, {
+      method: 'POST',
+      role: 'owner',
+      body: { outcome: 'success' },
+    }),
+    /Only the mock customer/,
+  )
+
+  const payment = await handleLocalDemoRequest(paymentPath, {
+    method: 'POST',
+    role: 'customer',
+    body: { outcome: 'success' },
+  })
+  assert.equal(payment.status, 'checkout_created_mock')
+  assert.equal(payment.payload.order_id, order.id)
+  assert.equal(payment.payload.amount_inr, 150)
+  assert.equal(payment.payload.test_mode, true)
+  assert.equal(payment.mock_only, true)
+
+  const [pendingOrder] = await handleLocalDemoRequest('/api/customer/orders', { role: 'customer' })
+  assert.equal(pendingOrder.payment_status, 'PENDING_MOCK')
+  const [storePayment] = (await handleLocalDemoRequest('/api/store/provider-workflows', { role: 'owner' }))
+    .filter((workflow) => workflow.id === payment.id)
+  assert.equal(storePayment.reference, `DEMO-ORDER-${order.id}`)
+
+  await handleLocalDemoRequest(`/api/store/provider-workflows/${payment.id}`, {
+    method: 'PATCH',
+    role: 'owner',
+    body: { status: 'payment_succeeded_mock' },
+  })
+  const [paidOrder] = await handleLocalDemoRequest('/api/customer/orders', { role: 'customer' })
+  assert.equal(paidOrder.payment_status, 'PAID_MOCK')
+
+  await handleLocalDemoRequest(`/api/store/provider-workflows/${payment.id}`, {
+    method: 'PATCH',
+    role: 'owner',
+    body: { status: 'refund_issued_mock' },
+  })
+  const [refundedOrder] = await handleLocalDemoRequest('/api/customer/orders', { role: 'customer' })
+  assert.equal(refundedOrder.payment_status, 'REFUNDED_MOCK')
+  await assert.rejects(
+    handleLocalDemoRequest(paymentPath, {
+      method: 'POST',
+      role: 'customer',
+      body: { outcome: 'success' },
+    }),
+    /already has an active or completed payment workflow/,
+  )
+})
+
+test('blocks mock payment until a confirmed bill exists and records failed attempts', async () => {
+  const created = await handleLocalDemoRequest('/api/public/orders', {
+    method: 'POST',
+    role: 'customer',
+    body: {
+      store_id: 'demo-pharmacy-1',
+      privacy_notice_accepted: true,
+      items: [{ medicine_id: 1, quantity: 1 }],
+    },
+  })
+  await handleLocalDemoRequest('/api/customer/consents', {
+    method: 'PUT',
+    role: 'customer',
+    body: { purpose: 'payments', granted: true, notice_version: 'mock-order-payment-v1' },
+  })
+  const paymentPath = `/api/customer/orders/${created.order_id}/mock-payment`
+  await assert.rejects(
+    handleLocalDemoRequest(paymentPath, {
+      method: 'POST',
+      role: 'customer',
+      body: { outcome: 'failure' },
+    }),
+    /only after the pharmacy confirms/,
+  )
+
+  const order = await createConfirmedMockOrder()
+  const payment = await handleLocalDemoRequest(`/api/customer/orders/${order.id}/mock-payment`, {
+    method: 'POST',
+    role: 'customer',
+    body: { outcome: 'failure' },
+  })
+  await handleLocalDemoRequest(`/api/store/provider-workflows/${payment.id}`, {
+    method: 'PATCH',
+    role: 'owner',
+    body: { status: 'payment_failed_mock' },
+  })
+  const customerOrders = await handleLocalDemoRequest('/api/customer/orders', { role: 'customer' })
+  assert.equal(customerOrders.find((item) => item.id === order.id).payment_status, 'FAILED_MOCK')
+  await assert.rejects(
+    handleLocalDemoRequest(`/api/store/provider-workflows/${payment.id}`, {
+      method: 'PATCH',
+      role: 'owner',
+      body: { status: 'payment_succeeded_mock' },
+    }),
+    /exactly one valid step/,
+  )
+})
+
+test('links local mock delivery milestones to the confirmed order and customer timeline', async () => {
+    const order = await createConfirmedMockOrder()
+    const createDelivery = () => handleLocalDemoRequest('/api/store/provider-workflows', {
+      method: 'POST',
+      role: 'owner',
+      body: {
+        kind: 'delivery_tracking',
+        provider: 'DEMO ONLY · Sample Courier Sandbox',
+        reference: 'IGNORED-UNLINKED-REFERENCE',
+        payload: { order_id: order.id, fulfillment: 'simulation_only' },
+      },
+    })
+
+    const workflow = await createDelivery()
+    assert.equal(workflow.reference, `DEMO-ORDER-${order.id}`)
+    assert.equal(workflow.status, 'request_queued_mock')
+    assert.deepEqual(workflow.payload, { order_id: order.id, fulfillment: 'simulation_only' })
+    assert.equal((await createDelivery()).id, workflow.id)
+
+    const stages = [
+      'courier_assigned_mock',
+      'picked_up_mock',
+      'out_for_delivery_mock',
+      'delivered_mock',
+    ]
+    for (const status of stages) {
+      await handleLocalDemoRequest(`/api/store/provider-workflows/${workflow.id}`, {
+        method: 'PATCH',
+        role: 'owner',
+        body: { status },
+      })
+    }
+
+    const customerOrders = await handleLocalDemoRequest('/api/customer/orders', { role: 'customer' })
+    const customerOrder = customerOrders.find((item) => item.id === order.id)
+    assert.equal(customerOrder.mock_delivery.workflow_id, workflow.id)
+    assert.equal(customerOrder.mock_delivery.status, 'delivered_mock')
+    assert.equal(customerOrder.mock_delivery.mock_only, true)
+    assert.equal(customerOrder.mock_delivery.events.length, 5)
+    assert.match(customerOrder.mock_delivery.status_label, /completed/i)
+    const customerDeliveries = await handleLocalDemoRequest('/api/customer/provider-workflows?kind=delivery_tracking', { role: 'customer' })
+    assert.deepEqual(customerDeliveries.map((item) => item.id), [workflow.id])
+    await assert.rejects(
+      handleLocalDemoRequest(`/api/store/provider-workflows/${workflow.id}`, {
+        method: 'PATCH',
+        role: 'owner',
+        body: { status: 'courier_assigned_mock' },
+      }),
+      /exactly one valid step/,
+    )
+  })
+
+test('rejects unconfirmed, cross-store, customer-created, and unlinked mock delivery', async () => {
+    const requested = await handleLocalDemoRequest('/api/public/orders', {
+      method: 'POST',
+      role: 'customer',
+      body: {
+        store_id: 'demo-pharmacy-1',
+        customer_name: 'DEMO Customer',
+        customer_phone: '0000000000',
+        delivery_address: 'Synthetic test address',
+        privacy_notice_accepted: true,
+        items: [{ medicine_id: 1, quantity: 1 }],
+      },
+    })
+    const createBody = (orderId) => ({
+      kind: 'delivery_tracking',
+      provider: 'DEMO ONLY · Sample Courier Sandbox',
+      payload: { order_id: orderId, fulfillment: 'simulation_only' },
+    })
+    await assert.rejects(
+      handleLocalDemoRequest('/api/store/provider-workflows', {
+        method: 'POST',
+        role: 'owner',
+        body: createBody(requested.order_id),
+      }),
+      /only after this pharmacy confirms the order and issues a bill/,
+    )
+
+    const secondStore = await handleLocalDemoRequest('/api/public/orders', {
+      method: 'POST',
+      role: 'customer',
+      body: {
+        store_id: 'demo-pharmacy-2',
+        customer_name: 'DEMO Customer',
+        customer_phone: '0000000000',
+        delivery_address: 'Synthetic test address',
+        privacy_notice_accepted: true,
+        items: [{ medicine_id: 3, quantity: 1 }],
+      },
+    })
+    const [storeTwoOrder] = (await handleLocalDemoRequest('/api/customer/orders', { role: 'customer' }))
+      .filter((item) => item.id === secondStore.order_id)
+    await handleLocalDemoRequest(`/api/orders/${storeTwoOrder.id}`, {
+      method: 'PATCH',
+      role: 'owner',
+      body: { status: 'reviewing' },
+    })
+    await handleLocalDemoRequest(`/api/orders/${storeTwoOrder.id}`, {
+      method: 'PATCH',
+      role: 'owner',
+      body: {
+        status: 'confirmed',
+        bill_lines: [{ name: storeTwoOrder.items[0].name, quantity: 1, unit_price: 10 }],
+        delivery_fee: 0,
+        tax_amount: 0,
+        payment_details: 'DEMO ONLY · sample payment instructions',
+      },
+    })
+    await assert.rejects(
+      handleLocalDemoRequest('/api/store/provider-workflows', {
+        method: 'POST',
+        role: 'owner',
+        body: createBody(storeTwoOrder.id),
+      }),
+      /belongs to a different mock pharmacy/,
+    )
+    await assert.rejects(
+      handleLocalDemoRequest('/api/store/provider-workflows', {
+        method: 'POST',
+        role: 'customer',
+        body: createBody(requested.order_id),
+      }),
+      /not implemented in the local mock demo/,
+    )
+    await assert.rejects(
+      handleLocalDemoRequest('/api/customer/provider-workflows', {
+        method: 'POST',
+        role: 'customer',
+        body: {
+          kind: 'delivery_tracking',
+          provider: 'DEMO ONLY · Sample Courier Sandbox',
+          payload: { order_reference: 'DEMO-ORDER-1001', fulfillment: 'simulation_only' },
+        },
+      }),
+      /only from a confirmed order in the pharmacy inbox/,
+    )
+  })
+
+test('cancels a pending mock payment when the pharmacy closes the order', async () => {
+  const order = await createConfirmedMockOrder()
+  await handleLocalDemoRequest('/api/customer/consents', {
+    method: 'PUT',
+    role: 'customer',
+    body: { purpose: 'payments', granted: true, notice_version: 'mock-order-payment-v1' },
+  })
+  const payment = await handleLocalDemoRequest(`/api/customer/orders/${order.id}/mock-payment`, {
+    method: 'POST',
+    role: 'customer',
+    body: { outcome: 'success' },
+  })
+
+  await handleLocalDemoRequest(`/api/orders/${order.id}`, {
+    method: 'PATCH',
+    role: 'owner',
+    body: { status: 'declined' },
+  })
+  const [closedOrder] = await handleLocalDemoRequest('/api/customer/orders', { role: 'customer' })
+  assert.equal(closedOrder.payment_status, 'CANCELLED_MOCK')
+  const workflows = await handleLocalDemoRequest('/api/store/provider-workflows', { role: 'owner' })
+  assert.equal(workflows.find((workflow) => workflow.id === payment.id).status, 'payment_cancelled_mock')
+  await assert.rejects(
+    handleLocalDemoRequest(`/api/store/provider-workflows/${payment.id}`, {
+      method: 'PATCH',
+      role: 'owner',
+      body: { status: 'payment_succeeded_mock' },
+    }),
+    /exactly one valid step/,
+  )
+})
+
 test('exposes seeded synthetic provider records to customer and store demo roles', async () => {
   const customerRecords = await handleLocalDemoRequest('/api/customer/provider-workflows', { role: 'customer' })
   const storeRecords = await handleLocalDemoRequest('/api/store/provider-workflows', { role: 'owner' })
 
   assert.deepEqual(
     [...new Set(customerRecords.map((record) => record.kind))].sort(),
-    ['compliance', 'delivery_tracking', 'health_record', 'lab_request', 'payment_request', 'subscription', 'teleconsultation'],
+    ['compliance', 'health_record', 'lab_request', 'payment_request', 'subscription', 'teleconsultation'],
   )
   assert.equal(storeRecords.length, customerRecords.length)
   assert.ok(customerRecords.every((record) => record.mock_only === true))
@@ -605,7 +1062,116 @@ test('exposes seeded synthetic provider records to customer and store demo roles
 test('stores readiness lab marks locally for store owners only', async () => {
   const initial = await handleLocalDemoRequest('/api/store/readiness-lab', { role: 'owner' })
   assert.deepEqual(initial, { checks: {}, mock_only: true, offline_demo: true })
+})
 
+test('runs the synthetic caregiver invitation, consent, alert, and revoke lifecycle', async () => {
+  const invite = await handleLocalDemoRequest('/api/caregiver/invitations', {
+    method: 'POST',
+    role: 'customer',
+    body: { caregiver_uid: 'DEMO-CAREGIVER-001' },
+  })
+  assert.equal(invite.status, 'invited')
+  assert.equal(invite.mock_only, true)
+
+  const pendingDashboard = await handleLocalDemoRequest('/api/caregiver/dashboard', { role: 'customer' })
+  assert.deepEqual(pendingDashboard.items, [])
+  assert.equal(pendingDashboard.weekly_digest, null)
+
+  const accepted = await handleLocalDemoRequest('/api/caregiver/links', {
+    method: 'POST',
+    role: 'customer',
+    body: { patient_uid: 'local-demo-customer', relationship_label: 'Family' },
+  })
+  assert.equal(accepted.consent_status, 'ACTIVE')
+
+  let dashboard = await handleLocalDemoRequest('/api/caregiver/dashboard', { role: 'customer' })
+  assert.equal(dashboard.items[0].adherencePct, null)
+  assert.equal(dashboard.items[0].cabinetItemCount, null)
+  assert.equal(dashboard.weekly_digest, null)
+
+  await handleLocalDemoRequest('/api/customer/consents', {
+    method: 'PUT',
+    role: 'customer',
+    body: { purpose: 'caregiver_alerts', granted: true, notice_version: 'caregiver-alerts-demo-v1' },
+  })
+  await assert.rejects(
+    handleLocalDemoRequest(`/api/caregiver/links/${accepted.id}/alerts`, {
+      method: 'POST',
+      role: 'customer',
+      body: { kind: 'check_in' },
+    }),
+    /activate the reminder summary share/,
+  )
+
+  await handleLocalDemoRequest(`/api/caregiver/links/${accepted.id}/consent`, {
+    method: 'PUT',
+    role: 'customer',
+    body: { scopes: ['reminder_summary', 'cabinet_summary'] },
+  })
+  dashboard = await handleLocalDemoRequest('/api/caregiver/dashboard', { role: 'customer' })
+  assert.equal(dashboard.items[0].adherencePct, 82)
+  assert.equal(dashboard.items[0].cabinetItemCount, 1)
+  assert.equal(dashboard.weekly_digest.link_id, accepted.id)
+
+  const alert = await handleLocalDemoRequest(`/api/caregiver/links/${accepted.id}/alerts`, {
+    method: 'POST',
+    role: 'customer',
+    body: { kind: 'check_in' },
+  })
+  assert.equal(alert.channel, 'in_app')
+  assert.equal(alert.status, 'simulated_not_sent')
+  assert.equal(alert.mock_only, true)
+
+  await handleLocalDemoRequest(`/api/caregiver/invitations/${invite.id}/revoke`, {
+    method: 'PATCH',
+    role: 'customer',
+    body: {},
+  })
+  dashboard = await handleLocalDemoRequest('/api/caregiver/dashboard', { role: 'customer' })
+  assert.deepEqual(dashboard.items, [])
+  assert.equal(dashboard.weekly_digest, null)
+  assert.deepEqual(dashboard.alerts, [])
+})
+
+test('rejects non-synthetic caregiver identities and invalid sharing scopes', async () => {
+  await assert.rejects(
+    handleLocalDemoRequest('/api/caregiver/invitations', {
+      method: 'POST',
+      role: 'customer',
+      body: { caregiver_uid: 'some-real-account' },
+    }),
+    /synthetic caregiver account/,
+  )
+  const invite = await handleLocalDemoRequest('/api/caregiver/invitations', {
+    method: 'POST',
+    role: 'customer',
+    body: { caregiver_uid: 'DEMO-CAREGIVER-001' },
+  })
+  const accepted = await handleLocalDemoRequest('/api/caregiver/links', {
+    method: 'POST',
+    role: 'customer',
+    body: { patient_uid: 'local-demo-customer', relationship_label: 'Family' },
+  })
+  await assert.rejects(
+    handleLocalDemoRequest(`/api/caregiver/links/${accepted.id}/consent`, {
+      method: 'PUT',
+      role: 'customer',
+      body: { scopes: ['medical_record_export'] },
+    }),
+    /optional reminder summary or medicine cabinet summary/,
+  )
+  await assert.rejects(
+    handleLocalDemoRequest('/api/caregiver/invitations', {
+      method: 'POST',
+      role: 'owner',
+      body: { caregiver_uid: 'DEMO-CAREGIVER-001' },
+    }),
+    /not implemented in the local mock demo/,
+  )
+  assert.equal(invite.status, 'invited')
+})
+
+test('enforces mock readiness-lab ownership and field validation', async () => {
   await assert.rejects(
     handleLocalDemoRequest('/api/store/readiness-lab', { role: 'customer' }),
     /requires the mock store-owner role/,
@@ -645,6 +1211,85 @@ test('stores readiness lab marks locally for store owners only', async () => {
     body: { check_id: 'payment_checkout', status: 'not_tested' },
   })
   assert.equal(Object.hasOwn(cleared.checks, 'payment_checkout'), false)
+})
+
+test('stores synthetic home readings only with consent and deletes them when consent is withdrawn', async () => {
+  await assert.rejects(
+    handleLocalDemoRequest('/api/health/vitals-history', { role: 'customer' }),
+    /Grant health_tracker consent/,
+  )
+  await handleLocalDemoRequest('/api/customer/consents', {
+    method: 'PUT',
+    role: 'customer',
+    body: { purpose: 'health_tracker', granted: true, notice_version: 'health-tracker-demo-v1' },
+  })
+
+  const initial = await handleLocalDemoRequest('/api/health/vitals-history', { role: 'customer' })
+  assert.equal(initial.mock_only, true)
+  assert.equal(initial.items[0].source, 'synthetic_ocr')
+  assert.equal(initial.items[0].mock_only, true)
+
+  const saved = await handleLocalDemoRequest('/api/health/log-device-reading', {
+    method: 'POST',
+    role: 'customer',
+    body: {
+      device_type: 'bp_monitor',
+      source: 'manual',
+      systolic_mmhg: 125,
+      diastolic_mmhg: 80,
+      pulse_bpm: 70,
+    },
+  })
+  assert.equal(saved.source, 'manual_mock')
+  assert.equal(saved.readings.systolic_mmhg, 125)
+  assert.equal(saved.mock_only, true)
+
+  await assert.rejects(
+    handleLocalDemoRequest('/api/health/log-device-reading', {
+      method: 'POST',
+      role: 'customer',
+      body: {
+        device_type: 'bp_monitor',
+        source: 'manual',
+        systolic_mmhg: 301,
+        diastolic_mmhg: 80,
+        pulse_bpm: 70,
+      },
+    }),
+    /valid systolic mmhg/,
+  )
+  await assert.rejects(
+    handleLocalDemoRequest('/api/health/log-device-reading', {
+      method: 'POST',
+      role: 'customer',
+      body: {
+        device_type: 'bp_monitor',
+        source: 'manual',
+        systolic_mmhg: 125,
+        diastolic_mmhg: 80,
+        pulse_bpm: 70,
+        patient_name: 'not allowed',
+      },
+    }),
+    /supported synthetic health reading fields/,
+  )
+
+  await handleLocalDemoRequest('/api/customer/consents', {
+    method: 'PUT',
+    role: 'customer',
+    body: { purpose: 'health_tracker', granted: false, notice_version: 'health-tracker-demo-v1' },
+  })
+  await assert.rejects(
+    handleLocalDemoRequest('/api/health/vitals-history', { role: 'customer' }),
+    /Grant health_tracker consent/,
+  )
+  await handleLocalDemoRequest('/api/customer/consents', {
+    method: 'PUT',
+    role: 'customer',
+    body: { purpose: 'health_tracker', granted: true, notice_version: 'health-tracker-demo-v1' },
+  })
+  const afterWithdrawal = await handleLocalDemoRequest('/api/health/vitals-history', { role: 'customer' })
+  assert.deepEqual(afterWithdrawal.items, [])
 })
 
 test('allows bodyless local deletes but rejects unsupported mock routes', async () => {
@@ -750,4 +1395,196 @@ test('keeps clinic verification submissions and review audit local and explicitl
   assert.equal(review.application.status, 'mock_approved')
   assert.equal(audit.items.length, 1)
   assert.equal(audit.items[0].action, 'mock_approved')
+})
+
+test('interaction workflow requires consent and accepts only synthetic item IDs', async () => {
+  const path = '/api/interaction-check'
+  await assert.rejects(
+    handleLocalDemoRequest(path, {
+      method: 'POST',
+      role: 'customer',
+      body: { item_ids: ['DEMO-ITEM-A', 'DEMO-ITEM-B'] },
+    }),
+    /Grant interaction_checker consent/,
+  )
+
+  await handleLocalDemoRequest('/api/customer/consents', {
+    method: 'PUT',
+    role: 'customer',
+    body: { purpose: 'interaction_checker', granted: true, notice_version: 'synthetic-interaction-workflow-v1' },
+  })
+
+  const result = await handleLocalDemoRequest(path, {
+    method: 'POST',
+    role: 'customer',
+    body: { item_ids: ['DEMO-ITEM-A', 'DEMO-ITEM-B'] },
+  })
+  assert.equal(result.mock_only, true)
+  assert.equal(result.outcome, 'synthetic_review_fixture')
+  assert.equal(result.clinical_assessment, 'not_performed')
+  assert.match(result.message, /not a real interaction result/)
+
+  await assert.rejects(
+    handleLocalDemoRequest(path, {
+      method: 'POST',
+      role: 'customer',
+      body: { item_ids: ['paracetamol', 'DEMO-ITEM-B'] },
+    }),
+    /Only two distinct synthetic item IDs/,
+  )
+  await assert.rejects(
+    handleLocalDemoRequest(path, {
+      method: 'POST',
+      role: 'customer',
+      body: { item_ids: ['DEMO-ITEM-A', 'DEMO-ITEM-A'] },
+    }),
+    /Only two distinct synthetic item IDs/,
+  )
+  await assert.rejects(
+    handleLocalDemoRequest(path, {
+      method: 'POST',
+      role: 'customer',
+      body: { item_ids: ['DEMO-ITEM-A', 'DEMO-ITEM-B'], patient_name: 'not accepted' },
+    }),
+    /Only two distinct synthetic item IDs/,
+  )
+})
+
+test('health-record mock sharing enforces consent, synthetic fixtures, handoff state, and deletion', async () => {
+  const path = '/api/customer/health-record-share-previews'
+  await assert.rejects(
+    handleLocalDemoRequest(path, { method: 'POST', role: 'customer', body: { record_types: ['synthetic_vitals'] } }),
+    /Grant health_records consent/,
+  )
+
+  await handleLocalDemoRequest('/api/customer/consents', {
+    method: 'PUT',
+    role: 'customer',
+    body: { purpose: 'health_records', granted: true, notice_version: 'synthetic-health-record-share-v1' },
+  })
+  await assert.rejects(
+    handleLocalDemoRequest(path, {
+      method: 'POST',
+      role: 'customer',
+      body: { record_types: ['synthetic_vitals'], patient_name: 'not accepted' },
+    }),
+    /allowlisted synthetic record types only/,
+  )
+
+  const preview = await handleLocalDemoRequest(path, {
+    method: 'POST',
+    role: 'customer',
+    body: { record_types: ['synthetic_vitals', 'synthetic_report'] },
+  })
+  assert.equal(preview.mock_only, true)
+  assert.equal(preview.status, 'preview_created_mock')
+  assert.equal(preview.package.records.length, 2)
+  assert.equal(preview.package.records[0].clinical_interpretation, null)
+  assert.equal(preview.package.records[1].fixture_id, 'DEMO-REPORT-SAMPLE-001')
+  assert.equal('patient_name' in preview.package, false)
+
+  const stored = await handleLocalDemoRequest(path, { role: 'customer' })
+  assert.equal(stored.length, 1)
+  const handoff = await handleLocalDemoRequest(`${path}/${encodeURIComponent(preview.id)}/handoff`, {
+    method: 'POST',
+    role: 'customer',
+    body: {},
+  })
+  assert.equal(handoff.status, 'simulated_not_sent')
+  await assert.rejects(
+    handleLocalDemoRequest(`${path}/${encodeURIComponent(preview.id)}/handoff`, { method: 'POST', role: 'customer', body: {} }),
+    /already been completed/,
+  )
+
+  const deleted = await handleLocalDemoRequest(`${path}/${encodeURIComponent(preview.id)}`, {
+    method: 'DELETE',
+    role: 'customer',
+  })
+  assert.equal(deleted.deleted, true)
+  assert.deepEqual(await handleLocalDemoRequest(path, { role: 'customer' }), [])
+
+  await handleLocalDemoRequest(path, {
+    method: 'POST',
+    role: 'customer',
+    body: { record_types: ['synthetic_vitals'] },
+  })
+  await handleLocalDemoRequest('/api/customer/consents', {
+    method: 'PUT',
+    role: 'customer',
+    body: { purpose: 'health_records', granted: false, notice_version: 'synthetic-health-record-share-v1' },
+  })
+  await assert.rejects(handleLocalDemoRequest(path, { role: 'customer' }), /Grant health_records consent/)
+  await handleLocalDemoRequest('/api/customer/consents', {
+    method: 'PUT',
+    role: 'customer',
+    body: { purpose: 'health_records', granted: true, notice_version: 'synthetic-health-record-share-v1' },
+  })
+  assert.deepEqual(await handleLocalDemoRequest(path, { role: 'customer' }), [])
+})
+
+test('medical report consent revocation deletes local mock reports and gates listing', async () => {
+  await assert.rejects(
+    handleLocalDemoRequest('/api/medical-reports', { role: 'customer' }),
+    /Grant medical_reports consent/,
+  )
+  await handleLocalDemoRequest('/api/customer/consents', {
+    method: 'PUT',
+    role: 'customer',
+    body: { purpose: 'medical_reports', granted: true, notice_version: 'demo-v1' },
+  })
+  const captured = await handleLocalDemoRequest('/api/medical-reports/capture', {
+    method: 'POST',
+    role: 'customer',
+    body: { file_data: 'local synthetic fixture only' },
+  })
+  const reportBody = {
+    patient_name: 'DEMO patient',
+    report_date: captured.report_date,
+    lab_name: 'DEMO laboratory',
+    report_type: 'Synthetic sample',
+    file_data: 'must not persist',
+    consent_confirmed: true,
+    tests: [{
+      section_name: 'Synthetic panel',
+      name: 'Sample field',
+      value: 'Fixture only',
+      unit: '',
+      reference_range: 'Not a clinical range',
+      confidence: 1,
+    }],
+  }
+  await assert.rejects(
+    handleLocalDemoRequest('/api/medical-reports/confirm', {
+      method: 'POST',
+      role: 'customer',
+      body: { ...reportBody, patient_name: 'Actual person' },
+    }),
+    /fixed synthetic report fixture/,
+  )
+  const saved = await handleLocalDemoRequest('/api/medical-reports/confirm', {
+    method: 'POST',
+    role: 'customer',
+    body: reportBody,
+  })
+  assert.equal(saved.mock_only, true)
+  const savedReports = await handleLocalDemoRequest('/api/medical-reports', { role: 'customer' })
+  assert.equal(savedReports.length, 2)
+  assert.equal(savedReports[0].patient_name, 'DEMO patient')
+  assert.equal('file_data' in savedReports[0], false)
+
+  await handleLocalDemoRequest('/api/customer/consents', {
+    method: 'PUT',
+    role: 'customer',
+    body: { purpose: 'medical_reports', granted: false, notice_version: 'demo-v1' },
+  })
+  await assert.rejects(
+    handleLocalDemoRequest('/api/medical-reports', { role: 'customer' }),
+    /Grant medical_reports consent/,
+  )
+  await handleLocalDemoRequest('/api/customer/consents', {
+    method: 'PUT',
+    role: 'customer',
+    body: { purpose: 'medical_reports', granted: true, notice_version: 'demo-v1' },
+  })
+  assert.deepEqual(await handleLocalDemoRequest('/api/medical-reports', { role: 'customer' }), [])
 })

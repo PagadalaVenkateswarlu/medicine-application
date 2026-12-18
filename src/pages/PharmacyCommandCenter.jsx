@@ -21,6 +21,21 @@ function daysUntilExpiry(value) {
   return Math.ceil((date.getTime() - Date.now()) / 86_400_000)
 }
 
+function getBillItems(order) {
+  if (order.sourcing_medicine_name) {
+    return [{
+      name: order.sourcing_medicine_name,
+      quantity: order.sourcing_quantity || 1,
+      unit_price: '',
+    }]
+  }
+  return (order.items || []).map((item) => ({
+    name: item.name,
+    quantity: item.quantity,
+    unit_price: item.unit_price ?? item.price ?? '',
+  }))
+}
+
 export default function PharmacyCommandCenter({
   medicines = [],
   orders = [],
@@ -34,6 +49,9 @@ export default function PharmacyCommandCenter({
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
+  const [actionStatus, setActionStatus] = useState('')
+  const [orderOverrides, setOrderOverrides] = useState({})
+  const [billLinePrices, setBillLinePrices] = useState([])
   const [billFields, setBillFields] = useState({
     deliveryFee: '0',
     taxAmount: '0',
@@ -47,8 +65,12 @@ export default function PharmacyCommandCenter({
   const outOfStock = useMemo(() => medicines.filter((medicine) => Number(medicine.stock || 0) <= 0), [medicines])
   const h1Flags = useMemo(() => medicines.filter((medicine) =>
     medicine.prescription_required || medicine.schedule === 'H1' || medicine.schedule === 'X'), [medicines])
-  const pendingOrders = useMemo(() => orders.filter((order) =>
-    ['requested', 'reviewing', 'pending', 'pending_check', 'flagged_pharmacist_review'].includes(String(order.status || '').toLowerCase())), [orders])
+  const effectiveOrders = useMemo(() => orders.map((order) => ({
+    ...order,
+    ...orderOverrides[order.id],
+  })), [orders, orderOverrides])
+  const pendingOrders = useMemo(() => effectiveOrders.filter((order) =>
+    ['requested', 'reviewing', 'pending', 'pending_check', 'flagged_pharmacist_review'].includes(String(order.status || '').toLowerCase())), [effectiveOrders])
 
   const normalizedQuery = query.trim().toLowerCase()
   const visibleOrders = pendingOrders.filter((order) => {
@@ -75,25 +97,65 @@ export default function PharmacyCommandCenter({
     if (!selectedOrder?.id) return
     setBusy(true)
     setActionError('')
+    setActionStatus('')
     try {
-      if (isDemoMode) {
-        setSelectedOrder((current) => current ? { ...current, status } : current)
-      } else {
-        const items = selectedOrder.sourcing_medicine_name
-          ? [{ name: selectedOrder.sourcing_medicine_name, quantity: selectedOrder.sourcing_quantity || 1, unit_price: '0' }]
-          : (selectedOrder.items || []).map((item) => ({ name: item.name, quantity: item.quantity, unit_price: '0' }))
-        await apiRequest(`/api/orders/${encodeURIComponent(selectedOrder.id)}`, {
+      const orderPath = `/api/orders/${encodeURIComponent(selectedOrder.id)}`
+      let updatedOrder
+      if (status === 'confirmed') {
+        const items = getBillItems(selectedOrder)
+        const billLines = items.map((item, index) => ({
+          name: item.name,
+          quantity: item.quantity,
+          unit_price: billLinePrices[index],
+        }))
+        if (!billLines.length || billLines.some((line) => {
+          const unitPrice = Number(line.unit_price)
+          return !Number.isFinite(unitPrice) || unitPrice <= 0
+        })) {
+          throw new Error('Enter a final unit price greater than zero for every requested item.')
+        }
+        if (!billFields.paymentDetails.trim()) {
+          throw new Error('Add payment instructions before issuing the bill.')
+        }
+
+        if (String(selectedOrder.status).toLowerCase() === 'requested') {
+          const reviewingOrder = await apiRequest(orderPath, {
+            method: 'PATCH',
+            body: { status: 'reviewing' },
+          })
+          setOrderOverrides((current) => ({
+            ...current,
+            [selectedOrder.id]: { ...selectedOrder, ...reviewingOrder, status: 'reviewing' },
+          }))
+          setSelectedOrder((current) => current
+            ? { ...current, ...reviewingOrder, status: 'reviewing' }
+            : current)
+        }
+
+        updatedOrder = await apiRequest(orderPath, {
           method: 'PATCH',
           body: {
             status,
-            pharmacist_review_completed: status === 'confirmed',
-            bill_lines: status === 'confirmed' ? items : undefined,
-            delivery_fee: status === 'confirmed' ? billFields.deliveryFee : undefined,
-            tax_amount: status === 'confirmed' ? billFields.taxAmount : undefined,
-            payment_details: status === 'confirmed' ? billFields.paymentDetails : undefined,
+            pharmacist_review_completed: true,
+            bill_lines: billLines,
+            delivery_fee: billFields.deliveryFee,
+            tax_amount: billFields.taxAmount,
+            payment_details: billFields.paymentDetails,
           },
         })
+      } else {
+        updatedOrder = await apiRequest(orderPath, {
+          method: 'PATCH',
+          body: { status },
+        })
       }
+
+      setOrderOverrides((current) => ({
+        ...current,
+        [selectedOrder.id]: { ...selectedOrder, ...updatedOrder, status },
+      }))
+      setActionStatus(`Request #${selectedOrder.id} updated to ${status}.`)
+      setSelectedOrder(null)
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : 'The order action could not be completed.')
     } finally {
@@ -142,6 +204,7 @@ export default function PharmacyCommandCenter({
           <ShoppingCart size={16} /> Counter Sale (OTC)
         </button>
       </section>
+      {actionStatus && <p className="pharmacy-action-status" role="status">{actionStatus}</p>}
 
       {activeTab === 'orders' ? (
         visibleOrders.length ? (
@@ -158,7 +221,13 @@ export default function PharmacyCommandCenter({
                     <td>{order.sourcing_medicine_name || (order.items || []).map((item) => `${item.quantity} × ${item.name}`).join(', ') || 'No items recorded'}</td>
                     <td><StatusBadge status={order.clinical_guardrail_status ? 'review' : 'safe'}>{order.clinical_guardrail_status || 'Routine review'}</StatusBadge></td>
                     <td><StatusBadge status={String(order.status).includes('review') ? 'review' : 'neutral'}>{order.status || 'Requested'}</StatusBadge></td>
-                    <td><button type="button" className="text-button" onClick={() => { setActionError(''); setSelectedOrder(order) }}>Inspect</button></td>
+                    <td><button type="button" className="text-button" onClick={() => {
+                      setActionError('')
+                      setActionStatus('')
+                      setBillLinePrices(getBillItems(order).map((item) => String(item.unit_price)))
+                      setBillFields({ deliveryFee: '0', taxAmount: '0', paymentDetails: '' })
+                      setSelectedOrder(order)
+                    }}>Inspect</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -218,8 +287,10 @@ export default function PharmacyCommandCenter({
           description="Customer details, prescription status, and safety review"
           footer={canManagePharmacistActions ? (
             <>
-              <button type="button" className="secondary-button" disabled={busy} onClick={() => updateOrder('cancelled')}>Decline &amp; release stock</button>
-              <button type="button" className="primary-button" disabled={busy} onClick={() => updateOrder('confirmed')}>{busy ? 'Saving…' : 'Pharmacist approve & prepare bill'}</button>
+              <button type="button" className="secondary-button" disabled={busy} onClick={() => updateOrder('declined')}>Decline request</button>
+              <button type="button" className="primary-button" disabled={busy} onClick={() => updateOrder('confirmed')}>
+                {busy ? 'Saving…' : isDemoMode ? 'Simulate review & issue mock bill' : 'Pharmacist approve & prepare bill'}
+              </button>
             </>
           ) : <StatusBadge status="review">Owner approval required</StatusBadge>}
         >
@@ -233,6 +304,24 @@ export default function PharmacyCommandCenter({
           {canManagePharmacistActions && (
             <fieldset className="pharmacy-bill-fields">
               <legend>Manual bill preparation</legend>
+              {getBillItems(selectedOrder).map((item, index) => (
+                <label key={`${item.name}-${index}`}>
+                  Final unit price · {item.name}
+                  <input
+                    className="tabular-clinical"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={billLinePrices[index] ?? ''}
+                    onChange={(event) => setBillLinePrices((current) => {
+                      const next = [...current]
+                      next[index] = event.target.value
+                      return next
+                    })}
+                  />
+                </label>
+              ))}
               <label>Delivery fee<input className="tabular-clinical" inputMode="decimal" value={billFields.deliveryFee} onChange={(event) => setBillFields((current) => ({ ...current, deliveryFee: event.target.value }))} /></label>
               <label>Tax amount<input className="tabular-clinical" inputMode="decimal" value={billFields.taxAmount} onChange={(event) => setBillFields((current) => ({ ...current, taxAmount: event.target.value }))} /></label>
               <label>Payment instructions<textarea rows={3} value={billFields.paymentDetails} onChange={(event) => setBillFields((current) => ({ ...current, paymentDetails: event.target.value }))} placeholder="Manual payment instructions for the pharmacy bill" /></label>

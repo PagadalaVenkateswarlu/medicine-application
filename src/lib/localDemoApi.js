@@ -1,5 +1,6 @@
 import {
   localDemoFeatures,
+  localDemoFamilyProfiles,
   localDemoKnowledgeSources,
   localDemoMedicineCabinet,
   localDemoMedicalReports,
@@ -27,10 +28,35 @@ import {
 } from './medicineShareRules.js'
 
 const storageKey = 'medicine-application-local-demo-v2'
+const mockPatientUid = 'local-demo-customer'
+const mockCaregiverUid = 'DEMO-CAREGIVER-001'
 const photoDatabase = 'medicine-application-local-demo-photos'
 const photoStore = 'photos'
 const medicineImageStore = 'medicine-images'
 const maximumPhotoBytes = 5 * 1024 * 1024
+const mockDeliveryStages = [
+  { status: 'request_queued_mock', label: 'Mock dispatch queued' },
+  { status: 'courier_assigned_mock', label: 'Synthetic courier assigned' },
+  { status: 'picked_up_mock', label: 'Mock pickup recorded' },
+  { status: 'out_for_delivery_mock', label: 'Mock delivery in progress' },
+  { status: 'delivered_mock', label: 'Mock delivery completed' },
+]
+const syntheticHealthRecordFixtures = {
+  synthetic_vitals: {
+    record_type: 'synthetic_vitals',
+    fixture_id: 'DEMO-VITAL-SAMPLE-001',
+    recorded_at: 'Synthetic example',
+    readings: { systolic_mmhg: 118, diastolic_mmhg: 76, pulse_bpm: 72 },
+    clinical_interpretation: null,
+  },
+  synthetic_report: {
+    record_type: 'synthetic_report',
+    fixture_id: 'DEMO-REPORT-SAMPLE-001',
+    lab_name: 'DEMO laboratory',
+    tests: [{ name: 'Sample field', value: 'Fixture only', unit: '' }],
+    clinical_interpretation: null,
+  },
+}
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value))
@@ -51,6 +77,18 @@ function createInitialState() {
     privacy: clone(localDemoPrivacy),
     settings: clone(localDemoStorefrontSettings),
     features: clone(localDemoFeatures),
+    familyProfiles: clone(localDemoFamilyProfiles),
+    caregiverInvites: [],
+    caregiverLinks: [],
+    caregiverAlerts: [],
+    vitals: [{
+      id: 'DEMO-VITAL-SAMPLE-001',
+      device_type: 'bp_monitor',
+      source: 'synthetic_ocr',
+      recorded_at: 'Synthetic example',
+      readings: { systolic_mmhg: 118, diastolic_mmhg: 76, pulse_bpm: 72 },
+      mock_only: true,
+    }],
     cabinet: clone(localDemoMedicineCabinet),
     consents: [
       { purpose: 'medicine_cabinet', granted: true, notice_version: 'demo-v1' },
@@ -59,6 +97,7 @@ function createInitialState() {
       { purpose: 'ai_chat', granted: false, notice_version: 'demo-v1' },
       { purpose: 'prescription_scan', granted: false, notice_version: 'demo-v1' },
       { purpose: 'medical_reports', granted: false, notice_version: 'demo-v1' },
+      { purpose: 'health_tracker', granted: false, notice_version: 'health-tracker-demo-v1' },
       { purpose: 'interaction_checker', granted: false, notice_version: 'demo-v1' },
       { purpose: 'teleconsultation', granted: false, notice_version: 'demo-v1' },
       { purpose: 'lab_requests', granted: false, notice_version: 'demo-v1' },
@@ -76,6 +115,7 @@ function createInitialState() {
     reminders: [],
     refills: [],
     reports: clone(localDemoMedicalReports),
+    healthRecordSharePreviews: [],
     consultations: [],
     providerWorkflows: clone(localDemoProviderWorkflows),
     providerWorkflowsSeeded: true,
@@ -157,6 +197,11 @@ function readState() {
     throw new Error('Local demo data has an unsupported format. Use Reset mock data to start a fresh test.')
   }
   state.features = { ...clone(localDemoFeatures), ...(state.features || {}) }
+  if (!Array.isArray(state.familyProfiles)) state.familyProfiles = clone(localDemoFamilyProfiles)
+  if (!Array.isArray(state.caregiverInvites)) state.caregiverInvites = []
+  if (!Array.isArray(state.caregiverLinks)) state.caregiverLinks = []
+  if (!Array.isArray(state.caregiverAlerts)) state.caregiverAlerts = []
+  if (!Array.isArray(state.vitals)) state.vitals = []
   if (!Array.isArray(state.providerWorkflows)) {
     state.providerWorkflows = clone(localDemoProviderWorkflows)
     state.providerWorkflowsSeeded = true
@@ -164,6 +209,8 @@ function readState() {
     state.providerWorkflows = clone(localDemoProviderWorkflows)
     state.providerWorkflowsSeeded = true
   }
+  state.providerWorkflows = state.providerWorkflows.filter((workflow) =>
+    workflow.kind !== 'delivery_tracking' || Number.isSafeInteger(workflow.payload?.order_id))
   if (!Array.isArray(state.providerWorkflowAudit)) state.providerWorkflowAudit = []
   if (!state.readinessChecks || typeof state.readinessChecks !== 'object' || Array.isArray(state.readinessChecks)) {
     state.readinessChecks = {}
@@ -233,7 +280,7 @@ function readState() {
   if (!state.medicineShare.policy || typeof state.medicineShare.policy !== 'object') {
     state.medicineShare.policy = { minimum_shelf_life_months: null, otc_household_sharing_enabled: false }
   }
-  for (const purpose of ['teleconsultation', 'lab_requests', 'health_records', 'payments', 'subscriptions', 'delivery_tracking', 'compliance_workflows']) {
+  for (const purpose of ['teleconsultation', 'lab_requests', 'health_records', 'health_tracker', 'payments', 'subscriptions', 'delivery_tracking', 'compliance_workflows']) {
     if (!state.consents.some((item) => item.purpose === purpose)) {
       state.consents.push({ purpose, granted: false, notice_version: 'provider-mock-v1' })
     }
@@ -308,6 +355,19 @@ function nextId(state) {
   return state.nextId
 }
 
+function mockCaregiverDigest(links) {
+  const link = links.find((item) => item.consent_scopes.includes('reminder_summary'))
+  return link ? {
+    link_id: link.id,
+    priority: 'REVIEW',
+    reason: 'THREE_CONSECUTIVE_EVENING_REMINDER_GAPS',
+    consecutive_evening_gaps: 3,
+    percentage_point_drop: null,
+    disclaimer: 'Synthetic example only. No real caregiver link or adherence records were read.',
+    mock_only: true,
+  } : null
+}
+
 function listCatalog(state, query = '', category = '', region = '') {
   const normalizedQuery = query.trim().toLocaleLowerCase()
   const normalizedCategory = category.trim().toLocaleLowerCase()
@@ -328,6 +388,9 @@ function listCatalog(state, query = '', category = '', region = '') {
         name: medicine.name,
         generic: medicine.generic || '',
         brand: medicine.brand || '',
+        strength: medicine.strength || '',
+        dosage_form: medicine.dosage_form || '',
+        route: medicine.route || '',
         company: medicine.company || '',
         category: medicine.category || 'Other',
         price: Number(medicine.price || 0).toFixed(2),
@@ -593,6 +656,15 @@ function createOrder(state, body, kind = 'order') {
   }
   const store = localDemoPublicCatalog.find((item) => item.id === body.store_id)
   if (!store) throw new Error('Choose a pharmacy from the local demo catalog.')
+  let familyProfile = null
+  if (body.family_profile_id !== undefined && body.family_profile_id !== null) {
+    familyProfile = state.familyProfiles.find((profile) =>
+      profile.id === Number(body.family_profile_id)
+      && profile.subject_uid === 'local-demo-customer'
+      && profile.mock_only === true
+    )
+    if (!familyProfile) throw new Error('The selected synthetic family profile was not found.')
+  }
   if (kind === 'order' && (!Array.isArray(body.items) || body.items.length === 0)) {
     throw new Error('Add at least one listed demo medicine before submitting a request.')
   }
@@ -610,6 +682,15 @@ function createOrder(state, body, kind = 'order') {
     }
     const medicine = store.medicines.find((entry) => entry.id === Number(item.medicine_id))
     if (!medicine) throw new Error('The selected demo medicine is no longer listed.')
+    if (familyProfile) {
+      const allergyTerms = familyProfile.allergies
+        .map((allergy) => String(allergy).trim().toLocaleLowerCase())
+        .filter(Boolean)
+      const searchable = `${medicine.name} ${medicine.generic || ''} ${medicine.brand || ''}`.toLocaleLowerCase()
+      if (allergyTerms.some((term) => searchable.includes(term))) {
+        throw new Error('This mock request was blocked because an allergy term matches a listed item. Confirm the exact product and allergy history with a licensed pharmacist. This is not a medical assessment.')
+      }
+    }
     return { medicine_id: medicine.id, name: medicine.name, quantity, unit_price: Number(medicine.price) }
   })
   const orderId = nextId(state)
@@ -621,12 +702,14 @@ function createOrder(state, body, kind = 'order') {
     delivery_address: body.delivery_address || 'Synthetic demo address',
     customer_uid: 'local-demo-customer',
     store_id: store.id,
+    family_profile_id: familyProfile?.id ?? null,
     store_name: store.name,
     region: store.region,
     items,
     sourcing_medicine_name: kind === 'sourcing' ? body.medicine_name : null,
     sourcing_quantity: sourcingQuantity,
     status: 'requested',
+    payment_status: 'UNPAID',
     created_at: createdAt,
     bill: null,
     mock_only: true,
@@ -656,6 +739,40 @@ async function responseFor(method, url, body, state, role) {
   const query = url.searchParams
   if (path === '/api/demo/reset' && method === 'POST') return { reset: true }
   if (path === '/api/features' && method === 'GET') return { features: clone(state.features), synthetic_test_mode: true, offline_demo: true, mock_providers: true }
+  if (path === '/api/family-profiles' && role === 'customer') {
+    if (method === 'GET') {
+      return clone(state.familyProfiles.filter((profile) => profile.subject_uid === 'local-demo-customer'))
+    }
+    if (method === 'POST') {
+      const allowedKeys = new Set(['name', 'relationship', 'allergies'])
+      if (!body || Object.keys(body).some((key) => !allowedKeys.has(key))) {
+        throw new Error('A synthetic profile accepts only a name, relationship, and allergy test terms.')
+      }
+      const name = typeof body.name === 'string' ? body.name.trim() : ''
+      const relationships = ['self', 'parent', 'spouse', 'child', 'other']
+      if (!name || name.length > 100) throw new Error('Enter a synthetic profile name up to 100 characters.')
+      if (!relationships.includes(body.relationship)) throw new Error('Choose a supported profile relationship.')
+      if (!Array.isArray(body.allergies) || body.allergies.length > 50) {
+        throw new Error('Enter up to 50 synthetic allergy test terms.')
+      }
+      const allergies = body.allergies.map((allergy) => {
+        if (typeof allergy !== 'string' || !allergy.trim() || allergy.trim().length > 100) {
+          throw new Error('Each synthetic allergy test term must be 1 to 100 characters.')
+        }
+        return allergy.trim()
+      })
+      const profile = {
+        id: nextId(state),
+        subject_uid: 'local-demo-customer',
+        name,
+        relationship: body.relationship,
+        allergies,
+        mock_only: true,
+      }
+      state.familyProfiles.push(profile)
+      return clone(profile)
+    }
+  }
   if (path === '/api/public/catalog' && method === 'POST') {
     const queryText = body?.query || ''
     const category = body?.category || ''
@@ -862,7 +979,7 @@ async function responseFor(method, url, body, state, role) {
     health_record: ['record_pending_mock', 'record_saved_mock'],
     payment_request: ['checkout_created_mock', 'payment_succeeded_mock', 'refund_issued_mock'],
     subscription: ['plan_selected_mock', 'trial_active_mock', 'subscription_cancelled_mock'],
-    delivery_tracking: ['request_queued_mock', 'courier_assigned_mock', 'picked_up_mock', 'delivered_mock'],
+    delivery_tracking: mockDeliveryStages.map((stage) => stage.status),
     compliance: ['checklist_open_mock', 'review_started_mock', 'follow_up_mock', 'checklist_complete_mock'],
   }
   const collectForbiddenKeys = (value) => {
@@ -887,7 +1004,10 @@ async function responseFor(method, url, body, state, role) {
   if (path === '/api/customer/provider-workflows' && method === 'GET' && role === 'customer') {
     const kind = url.searchParams.get('kind')
     if (kind && !workflowKinds.has(kind)) throw new Error('Unsupported provider workflow.')
-    return clone(kind ? state.providerWorkflows.filter((item) => item.kind === kind) : state.providerWorkflows)
+    const customerWorkflows = state.providerWorkflows.filter((item) =>
+      item.kind !== 'delivery_tracking'
+      || state.orders.some((order) => order.id === item.payload?.order_id && order.customer_uid === 'local-demo-customer'))
+    return clone(kind ? customerWorkflows.filter((item) => item.kind === kind) : customerWorkflows)
   }
   if (path === '/api/store/provider-workflows' && method === 'GET' && role === 'owner') {
     return clone(state.providerWorkflows)
@@ -898,6 +1018,9 @@ async function responseFor(method, url, body, state, role) {
   if (path === '/api/customer/provider-workflows' && method === 'POST' && role === 'customer') {
     if (!workflowKinds.has(body?.kind) || ['subscription', 'compliance'].includes(body.kind)) {
       throw new Error('Choose a supported customer workflow.')
+    }
+    if (body.kind === 'delivery_tracking') {
+      throw new Error('Create mock delivery only from a confirmed order in the pharmacy inbox.')
     }
     if (collectForbiddenKeys(body?.payload).length) {
       throw new Error('Payment credentials and secrets must not be submitted to this demo.')
@@ -930,32 +1053,69 @@ async function responseFor(method, url, body, state, role) {
     return clone(request)
   }
   if (path === '/api/store/provider-workflows' && method === 'POST' && role === 'owner') {
-    if (!['payment_request', 'subscription', 'compliance'].includes(body?.kind)) {
-      throw new Error('Store owners can create only payment, subscription, or compliance mock workflows.')
+    if (!['payment_request', 'subscription', 'compliance', 'delivery_tracking'].includes(body?.kind)) {
+      throw new Error('Store owners can create only payment, subscription, compliance, or order-linked delivery mock workflows.')
     }
     if (collectForbiddenKeys(body?.payload).length) {
       throw new Error('Payment credentials and secrets must not be submitted to this demo.')
     }
     if (body.kind === 'payment_request') validatePaymentPayload(body.payload)
     if (body.provider !== providerNames[body.kind]) throw new Error('Choose the configured synthetic provider for this workflow.')
+    let deliveryOrder = null
+    if (body.kind === 'delivery_tracking') {
+      const payload = body.payload
+      if (!payload || Object.keys(payload).some((key) => !['order_id', 'fulfillment'].includes(key))
+        || !Number.isSafeInteger(payload.order_id) || payload.fulfillment !== 'simulation_only') {
+        throw new Error('Mock delivery requires only a confirmed local order ID and simulation flag.')
+      }
+      deliveryOrder = state.orders.find((item) => item.id === payload.order_id && item.mock_only === true)
+      if (!deliveryOrder) throw new Error('The linked mock pharmacy order was not found.')
+      if (deliveryOrder.store_id !== 'demo-pharmacy-1') {
+        throw new Error('The linked order belongs to a different mock pharmacy.')
+      }
+      const existingDelivery = state.providerWorkflows.find((workflow) =>
+        workflow.kind === 'delivery_tracking' && workflow.payload?.order_id === deliveryOrder.id)
+      if (existingDelivery) return clone(existingDelivery)
+      if (deliveryOrder.status !== 'confirmed' || !deliveryOrder.bill) {
+        throw new Error('Mock delivery can start only after this pharmacy confirms the order and issues a bill.')
+      }
+    }
+    const createdAt = new Date().toISOString()
     const request = {
       id: `DEMO-WORKFLOW-${nextId(state)}`,
       kind: body.kind,
       provider: providerNames[body.kind],
-      reference: String(body.reference || '').trim().slice(0, 128),
+      reference: deliveryOrder ? `DEMO-ORDER-${deliveryOrder.id}` : String(body.reference || '').trim().slice(0, 128),
       status: workflowSequences[body.kind][0],
-      payload: clone(body.payload || {}),
+      payload: deliveryOrder
+        ? { order_id: deliveryOrder.id, fulfillment: 'simulation_only' }
+        : clone(body.payload || {}),
       mock_only: true,
-      created_at: new Date().toISOString(),
+      created_at: createdAt,
     }
     state.providerWorkflows.unshift(request)
+    if (deliveryOrder) {
+      const initialStage = mockDeliveryStages[0]
+      deliveryOrder.mock_delivery = {
+        workflow_id: request.id,
+        status: initialStage.status,
+        status_label: initialStage.label,
+        provider: request.provider,
+        mock_only: true,
+        created_at: createdAt,
+        updated_at: createdAt,
+        events: [{ status: initialStage.status, label: initialStage.label, created_at: createdAt }],
+      }
+      state.workspace.data.online_orders = clone(state.orders)
+    }
     state.providerWorkflowAudit ||= []
     state.providerWorkflowAudit.unshift({
       id: `DEMO-AUDIT-${nextId(state)}`,
       workflow_id: request.id,
       kind: request.kind,
-      action: 'mock_workflow_created',
-      created_at: request.created_at,
+      action: deliveryOrder ? 'mock_order_delivery_created' : 'mock_workflow_created',
+      ...(deliveryOrder ? { order_id: deliveryOrder.id } : {}),
+      created_at: createdAt,
     })
     return clone(request)
   }
@@ -969,21 +1129,79 @@ async function responseFor(method, url, body, state, role) {
     if (workflow.kind === 'payment_request') {
       if (workflow.status === 'checkout_created_mock') {
         expectedStatus = workflow.payload?.outcome === 'failure' ? 'payment_failed_mock' : 'payment_succeeded_mock'
-      } else if (workflow.status === 'payment_failed_mock') {
+      } else if (['payment_failed_mock', 'payment_cancelled_mock'].includes(workflow.status)) {
         expectedStatus = undefined
       }
     }
     if (body?.status !== expectedStatus) {
       throw new Error('Mock workflow status must advance by exactly one valid step.')
     }
+    const orderId = ['payment_request', 'delivery_tracking'].includes(workflow.kind)
+      ? Number(workflow.payload?.order_id)
+      : NaN
+    const linkedOrder = Number.isSafeInteger(orderId)
+      ? state.orders.find((item) => item.id === orderId && item.mock_only === true)
+      : null
+    if (Number.isSafeInteger(orderId) && !linkedOrder) {
+      throw new Error('The linked mock pharmacy order was not found.')
+    }
+    if (workflow.kind === 'delivery_tracking' && linkedOrder) {
+      if (linkedOrder.store_id !== 'demo-pharmacy-1') {
+        throw new Error('The linked order belongs to a different mock pharmacy.')
+      }
+      if (linkedOrder.mock_delivery?.workflow_id !== workflow.id
+        || linkedOrder.mock_delivery?.status !== workflow.status) {
+        throw new Error('The linked mock delivery state is inconsistent with its order.')
+      }
+    }
+    if (workflow.kind === 'payment_request' && linkedOrder) {
+      const expectedAmount = Number(linkedOrder.bill?.total)
+      if (!Number.isFinite(expectedAmount)
+        || Math.round(expectedAmount * 100) !== Math.round(Number(workflow.payload.amount_inr) * 100)) {
+        throw new Error('The linked mock payment does not match the confirmed bill.')
+      }
+      if (body.status === 'payment_succeeded_mock') {
+        if (linkedOrder.status !== 'confirmed' || linkedOrder.payment_status !== 'PENDING_MOCK') {
+          throw new Error('The confirmed mock order is no longer eligible for simulated payment.')
+        }
+        linkedOrder.payment_status = 'PAID_MOCK'
+      } else if (body.status === 'payment_failed_mock') {
+        if (linkedOrder.status !== 'confirmed' || linkedOrder.payment_status !== 'PENDING_MOCK') {
+          throw new Error('The confirmed mock order is no longer eligible for a simulated payment result.')
+        }
+        linkedOrder.payment_status = 'FAILED_MOCK'
+      } else if (body.status === 'refund_issued_mock') {
+        if (linkedOrder.payment_status !== 'PAID_MOCK') {
+          throw new Error('A mock refund can be recorded only after a mock payment succeeds.')
+        }
+        linkedOrder.payment_status = 'REFUNDED_MOCK'
+      }
+    }
     workflow.status = body.status
     workflow.updated_at = new Date().toISOString()
+    if (workflow.kind === 'delivery_tracking' && linkedOrder) {
+      const stage = mockDeliveryStages.find((item) => item.status === workflow.status)
+      if (!stage) throw new Error('The requested mock delivery stage is unavailable.')
+      linkedOrder.mock_delivery.status = stage.status
+      linkedOrder.mock_delivery.status_label = stage.label
+      linkedOrder.mock_delivery.updated_at = workflow.updated_at
+      linkedOrder.mock_delivery.events.push({
+        status: stage.status,
+        label: stage.label,
+        created_at: workflow.updated_at,
+      })
+      state.workspace.data.online_orders = clone(state.orders)
+    }
+    if (workflow.kind === 'payment_request' && linkedOrder) {
+      state.workspace.data.online_orders = clone(state.orders)
+    }
     state.providerWorkflowAudit ||= []
     state.providerWorkflowAudit.unshift({
       id: `DEMO-AUDIT-${nextId(state)}`,
       workflow_id: workflow.id,
       action: 'mock_status_advanced',
       status: workflow.status,
+      ...(workflow.kind === 'delivery_tracking' ? { order_id: orderId } : {}),
       created_at: workflow.updated_at,
     })
     return clone(workflow)
@@ -1037,7 +1255,239 @@ async function responseFor(method, url, body, state, role) {
           : item
       )
     }
+    if (body.purpose === 'health_tracker' && body.granted === false) state.vitals = []
+    if (body.purpose === 'medical_reports' && body.granted === false) state.reports = []
+    if (body.purpose === 'health_records' && body.granted === false) state.healthRecordSharePreviews = []
     return { purpose: body.purpose, granted: body.granted, offline_demo: true }
+  }
+  if (path === '/api/health/vitals-history' && method === 'GET' && role === 'customer') {
+    requireDemoConsent(state, 'health_tracker')
+    return { items: clone(state.vitals), mock_only: true }
+  }
+  if (path === '/api/health/log-device-reading' && method === 'POST' && role === 'customer') {
+    requireDemoConsent(state, 'health_tracker')
+    if (!body || Object.keys(body).some((key) => ![
+      'device_type', 'source', 'blood_glucose_mg_dl', 'fasting_or_postprandial',
+      'systolic_mmhg', 'diastolic_mmhg', 'pulse_bpm', 'spo2_pct',
+    ].includes(key))) {
+      throw new Error('Use only the supported synthetic health reading fields.')
+    }
+    const deviceTypes = ['glucometer', 'bp_monitor', 'pulse_oximeter']
+    if (!deviceTypes.includes(body.device_type) || !['manual', 'synthetic_ocr'].includes(body.source)) {
+      throw new Error('Choose a supported device type and local synthetic entry source.')
+    }
+    const fixtureByDevice = {
+      glucometer: { blood_glucose_mg_dl: 96, fasting_or_postprandial: 'fasting' },
+      bp_monitor: { systolic_mmhg: 118, diastolic_mmhg: 76, pulse_bpm: 72 },
+      pulse_oximeter: { spo2_pct: 98 },
+    }
+    const fieldsByDevice = {
+      glucometer: ['blood_glucose_mg_dl', 'fasting_or_postprandial'],
+      bp_monitor: ['systolic_mmhg', 'diastolic_mmhg', 'pulse_bpm'],
+      pulse_oximeter: ['spo2_pct'],
+    }
+    const allowedFields = new Set(['device_type', 'source', ...fieldsByDevice[body.device_type]])
+    if (Object.keys(body).some((key) => !allowedFields.has(key))) {
+      throw new Error("Use only the selected device's supported reading fields.")
+    }
+    const readings = body.source === 'synthetic_ocr'
+      ? fixtureByDevice[body.device_type]
+      : Object.fromEntries(fieldsByDevice[body.device_type]
+        .filter((field) => Object.hasOwn(body, field))
+        .map((field) => [field, body[field]]))
+    if (fieldsByDevice[body.device_type].some((field) => !Object.hasOwn(readings, field))) {
+      throw new Error('Enter every required reading for the selected device.')
+    }
+    const ranges = {
+      blood_glucose_mg_dl: [20, 1000],
+      systolic_mmhg: [40, 300],
+      diastolic_mmhg: [20, 200],
+      pulse_bpm: [20, 250],
+      spo2_pct: [0, 100],
+    }
+    for (const [field, value] of Object.entries(readings)) {
+      if (field === 'fasting_or_postprandial') {
+        if (!['fasting', 'postprandial'].includes(value)) throw new Error('Choose fasting or postprandial context.')
+        continue
+      }
+      const [minimum, maximum] = ranges[field]
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < minimum || value > maximum) {
+        throw new Error(`Enter a valid ${field.replaceAll('_', ' ')} value.`)
+      }
+    }
+    const emergencyWarning = readings.systolic_mmhg >= 180
+      || readings.diastolic_mmhg >= 120
+      || readings.spo2_pct < 90
+      || readings.blood_glucose_mg_dl < 55
+    const record = {
+      id: `DEMO-VITAL-${nextId(state)}`,
+      device_type: body.device_type,
+      source: body.source === 'synthetic_ocr' ? 'synthetic_ocr' : 'manual_mock',
+      recorded_at: new Date().toISOString(),
+      readings: clone(readings),
+      emergency_warning: emergencyWarning,
+      emergency_message: emergencyWarning
+        ? 'Synthetic threshold example only. If a real reading concerns you, contact emergency services or a licensed clinician.'
+        : null,
+      disclaimer: body.source === 'synthetic_ocr'
+        ? 'Synthetic device-screen fixture only. No image was read or stored.'
+        : 'Mock-only manual entry stored in this browser; it is not medical advice.',
+      mock_only: true,
+    }
+    state.vitals.unshift(record)
+    return clone(record)
+  }
+  if (path === '/api/caregiver/invitations' && role === 'customer') {
+    if (method === 'GET') return clone(state.caregiverInvites)
+    if (method === 'POST') {
+      if (Object.keys(body || {}).some((key) => key !== 'caregiver_uid')
+        || body?.caregiver_uid !== mockCaregiverUid) {
+        throw new Error('Choose the clearly labeled synthetic caregiver account DEMO-CAREGIVER-001.')
+      }
+      if (state.caregiverLinks.some((link) =>
+        link.patient_uid === mockPatientUid
+        && link.caregiver_uid === mockCaregiverUid
+        && link.status !== 'revoked'
+      )) {
+        throw new Error('This synthetic caregiver is already linked or has a pending invitation.')
+      }
+      const invite = {
+        id: `DEMO-INVITE-${nextId(state)}`,
+        patient_uid: mockPatientUid,
+        caregiver_uid: mockCaregiverUid,
+        status: 'invited',
+        created_at: new Date().toISOString(),
+        mock_only: true,
+      }
+      state.caregiverInvites.unshift(invite)
+      const link = {
+        id: `DEMO-LINK-${nextId(state)}`,
+        patient_uid: mockPatientUid,
+        caregiver_uid: mockCaregiverUid,
+        relationship_label: 'Family',
+        status: 'pending_caregiver',
+        consent_scopes: [],
+        created_at: invite.created_at,
+        mock_only: true,
+      }
+      state.caregiverLinks.unshift(link)
+      return clone(invite)
+    }
+  }
+  if (path === '/api/caregiver/links' && method === 'POST' && role === 'customer') {
+    if (Object.keys(body || {}).some((key) => !['patient_uid', 'relationship_label'].includes(key))
+      || body?.patient_uid !== mockPatientUid
+      || typeof body?.relationship_label !== 'string'
+      || !body.relationship_label.trim()
+      || body.relationship_label.trim().length > 64) {
+      throw new Error('Accept only the pending invitation for DEMO ONLY - local demo customer.')
+    }
+    const link = state.caregiverLinks.find((item) =>
+      item.patient_uid === mockPatientUid
+      && item.caregiver_uid === mockCaregiverUid
+      && item.status === 'pending_caregiver'
+    )
+    const invite = state.caregiverInvites.find((item) =>
+      item.patient_uid === mockPatientUid
+      && item.caregiver_uid === mockCaregiverUid
+      && item.status === 'invited'
+    )
+    if (!link || !invite) throw new Error('No active synthetic invitation is available to accept.')
+    link.relationship_label = body.relationship_label.trim()
+    link.status = 'active'
+    link.accepted_at = new Date().toISOString()
+    invite.status = 'accepted'
+    invite.accepted_at = link.accepted_at
+    return { id: link.id, consent_status: 'ACTIVE', relationship_label: link.relationship_label, mock_only: true }
+  }
+  const caregiverRevokeMatch = path.match(/^\/api\/caregiver\/invitations\/(DEMO-INVITE-\d+)\/revoke$/)
+  if (caregiverRevokeMatch && method === 'PATCH' && role === 'customer') {
+    const invite = state.caregiverInvites.find((item) => item.id === caregiverRevokeMatch[1])
+    if (!invite || invite.patient_uid !== mockPatientUid) throw new Error('The synthetic invitation was not found.')
+    invite.status = 'revoked'
+    invite.revoked_at = new Date().toISOString()
+    const link = state.caregiverLinks.find((item) => item.patient_uid === invite.patient_uid && item.caregiver_uid === invite.caregiver_uid)
+    if (link) {
+      link.status = 'revoked'
+      link.consent_scopes = []
+      link.revoked_at = invite.revoked_at
+    }
+    state.caregiverAlerts = state.caregiverAlerts.filter((alert) => alert.link_id !== link?.id)
+    return { id: invite.id, status: invite.status, mock_only: true }
+  }
+  const caregiverLinkConsentMatch = path.match(/^\/api\/caregiver\/links\/(DEMO-LINK-\d+)\/consent$/)
+  if (caregiverLinkConsentMatch && method === 'PUT' && role === 'customer') {
+    const allowedScopes = new Set(['reminder_summary', 'cabinet_summary'])
+    if (!Array.isArray(body?.scopes) || body.scopes.some((scope) => !allowedScopes.has(scope))
+      || new Set(body.scopes).size !== body.scopes.length) {
+      throw new Error('Choose only the optional reminder summary or medicine cabinet summary scopes.')
+    }
+    const link = state.caregiverLinks.find((item) =>
+      item.id === caregiverLinkConsentMatch[1]
+      && item.patient_uid === mockPatientUid
+      && item.status === 'active'
+    )
+    if (!link) throw new Error('An active synthetic caregiver link is required to change sharing consent.')
+    link.consent_scopes = [...body.scopes]
+    link.consent_updated_at = new Date().toISOString()
+    return { link_id: link.id, scopes: clone(link.consent_scopes), mock_only: true }
+  }
+  const caregiverAlertMatch = path.match(/^\/api\/caregiver\/links\/(DEMO-LINK-\d+)\/alerts$/)
+  if (caregiverAlertMatch && method === 'POST' && role === 'customer') {
+    requireDemoConsent(state, 'caregiver_alerts')
+    if (Object.keys(body || {}).some((key) => key !== 'kind')
+      || !['reminder_summary', 'check_in'].includes(body?.kind)) {
+      throw new Error('Choose a supported synthetic caregiver alert.')
+    }
+    const link = state.caregiverLinks.find((item) =>
+      item.id === caregiverAlertMatch[1]
+      && item.patient_uid === mockPatientUid
+      && item.status === 'active'
+      && item.consent_scopes.includes('reminder_summary')
+    )
+    if (!link) throw new Error('The patient must activate the reminder summary share before a caregiver alert can be simulated.')
+    const alert = {
+      id: `DEMO-CAREGIVER-ALERT-${nextId(state)}`,
+      link_id: link.id,
+      channel: 'in_app',
+      kind: body.kind,
+      status: 'simulated_not_sent',
+      message: 'DEMO ONLY: a synthetic caregiver update was created in this browser; no message or notification was sent.',
+      created_at: new Date().toISOString(),
+      mock_only: true,
+    }
+    state.caregiverAlerts.unshift(alert)
+    return clone(alert)
+  }
+  if (path === '/api/caregiver/dashboard' && method === 'GET' && role === 'customer') {
+    const activeLinks = state.caregiverLinks.filter((link) =>
+      link.caregiver_uid === mockCaregiverUid && link.status === 'active'
+    )
+    const items = activeLinks.map((link) => ({
+      id: link.id,
+      name: link.consent_scopes.length ? 'DEMO ONLY - Linked family member' : 'DEMO ONLY - Invitation accepted; no health summary shared',
+      relationship: link.relationship_label,
+      city: null,
+      adherencePct: link.consent_scopes.includes('reminder_summary') ? 82 : null,
+      daysOfStockLeft: null,
+      nextRefillTotal: null,
+      cabinetItemCount: link.consent_scopes.includes('cabinet_summary') ? 1 : null,
+      remainingQuantity: null,
+      consent_scopes: clone(link.consent_scopes),
+      mock_only: true,
+    }))
+    const latestAlert = state.caregiverAlerts.find((alert) =>
+      activeLinks.some((link) => link.id === alert.link_id)
+    )
+    return {
+      items,
+      weekly_digest: mockCaregiverDigest(activeLinks),
+      invitations: clone(state.caregiverInvites),
+      links: clone(state.caregiverLinks),
+      alerts: clone(state.caregiverAlerts),
+      last_alert: clone(latestAlert || null),
+      mock_only: true,
+    }
   }
   if (path === '/api/customer/medicine-share' && method === 'GET' && role === 'customer') {
     applyShareDeadlines(state)
@@ -1863,13 +2313,82 @@ async function responseFor(method, url, body, state, role) {
   }
   if (path === '/api/public/orders' && method === 'POST' && role === 'customer') {
     const order = createOrder(state, body)
-    return { order_id: order.id, message: `DEMO request #${order.id} recorded locally.`, notification_status: 'mock only; SMS and push were not sent' }
+    return {
+      order_id: order.id,
+      message: `DEMO request #${order.id} recorded locally.`,
+      notification_status: 'mock only; no email, SMS, or push message was sent',
+      whatsapp_notification_status: 'mock only; no WhatsApp message was sent',
+    }
   }
   if (path === '/api/public/sourcing-requests' && method === 'POST' && role === 'customer') {
     const order = createOrder(state, { ...body, privacy_notice_accepted: body?.privacy_notice_accepted ?? body?.privacy_notice }, 'sourcing')
-    return { request_id: order.id, message: `DEMO sourcing request #${order.id} recorded locally.`, notification_status: 'mock only; SMS and push were not sent' }
+    return {
+      request_id: order.id,
+      message: `DEMO sourcing request #${order.id} recorded locally.`,
+      notification_status: 'mock only; no email, SMS, or push message was sent',
+      whatsapp_notification_status: 'mock only; no WhatsApp message was sent',
+    }
   }
   if (path === '/api/customer/orders' && method === 'GET' && role === 'customer') return clone(state.orders)
+  const mockOrderPaymentMatch = path.match(/^\/api\/customer\/orders\/(\d+)\/mock-payment$/)
+  if (mockOrderPaymentMatch && method === 'POST') {
+    if (role !== 'customer') throw new Error('Only the mock customer can start a mock order payment.')
+    if (Object.keys(body || {}).some((key) => key !== 'outcome')) {
+      throw new Error('A mock order payment accepts only a simulated success or failure outcome.')
+    }
+    if (!['success', 'failure'].includes(body?.outcome)) {
+      throw new Error('Choose a supported mock payment outcome.')
+    }
+    if (!state.consents.some((item) => item.purpose === 'payments' && item.granted === true)) {
+      throw new Error('Accept payments consent before creating a mock order payment.')
+    }
+    const order = state.orders.find((item) =>
+      item.id === Number(mockOrderPaymentMatch[1])
+      && item.customer_uid === 'local-demo-customer'
+      && item.mock_only === true
+    )
+    if (!order) throw new Error('The mock customer order was not found.')
+    if (order.status !== 'confirmed' || !order.bill) {
+      throw new Error('A mock payment can start only after the pharmacy confirms the request and issues a bill.')
+    }
+    if (['PENDING_MOCK', 'PAID_MOCK', 'REFUNDED_MOCK'].includes(order.payment_status)) {
+      throw new Error('This mock order already has an active or completed payment workflow.')
+    }
+    const amount = Number(order.bill.total)
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new Error('The confirmed mock bill does not have a payable total.')
+    }
+    const createdAt = new Date().toISOString()
+    const workflow = {
+      id: `DEMO-WORKFLOW-${nextId(state)}`,
+      kind: 'payment_request',
+      provider: localDemoProviderNames.payment_request,
+      reference: `DEMO-ORDER-${order.id}`,
+      payload: {
+        order_id: order.id,
+        amount_inr: amount,
+        purpose: 'pharmacy_order',
+        test_mode: true,
+        outcome: body.outcome,
+      },
+      status: 'checkout_created_mock',
+      mock_only: true,
+      created_at: createdAt,
+    }
+    order.payment_status = 'PENDING_MOCK'
+    state.workspace.data.online_orders = clone(state.orders)
+    state.providerWorkflows.unshift(workflow)
+    state.providerWorkflowAudit ||= []
+    state.providerWorkflowAudit.unshift({
+      id: `DEMO-AUDIT-${nextId(state)}`,
+      workflow_id: workflow.id,
+      kind: workflow.kind,
+      action: 'mock_order_payment_created',
+      order_id: order.id,
+      created_at: createdAt,
+    })
+    return clone(workflow)
+  }
   if (path === '/api/customer/activate' && method === 'POST' && role === 'customer') return { active: true, mock_only: true }
   if (path === '/api/orders' && method === 'GET' && ['owner', 'staff'].includes(role)) return clone(state.orders)
   const orderMatch = path.match(/^\/api\/orders\/(\d+)$/)
@@ -1936,6 +2455,27 @@ async function responseFor(method, url, body, state, role) {
         payment_note: 'Mock only. No online payment was collected.',
       }
     }
+    if (['declined', 'completed'].includes(body.status) && order.payment_status === 'PENDING_MOCK') {
+      const cancelledAt = new Date().toISOString()
+      for (const workflow of state.providerWorkflows.filter((item) =>
+        item.kind === 'payment_request'
+        && item.payload?.order_id === order.id
+        && item.status === 'checkout_created_mock'
+      )) {
+        workflow.status = 'payment_cancelled_mock'
+        workflow.updated_at = cancelledAt
+        state.providerWorkflowAudit ||= []
+        state.providerWorkflowAudit.unshift({
+          id: `DEMO-AUDIT-${nextId(state)}`,
+          workflow_id: workflow.id,
+          kind: workflow.kind,
+          action: 'mock_payment_cancelled_with_order',
+          order_id: order.id,
+          created_at: cancelledAt,
+        })
+      }
+      order.payment_status = 'CANCELLED_MOCK'
+    }
     order.status = body.status
     state.workspace.data.online_orders = clone(state.orders)
     return { ...clone(order), notification_status: 'mock only; no message sent' }
@@ -1972,7 +2512,10 @@ async function responseFor(method, url, body, state, role) {
     reminder.last_taken_at = new Date().toISOString()
     return clone(reminder)
   }
-  if (path === '/api/medical-reports' && method === 'GET' && role === 'customer') return clone(state.reports)
+  if (path === '/api/medical-reports' && method === 'GET' && role === 'customer') {
+    requireDemoConsent(state, 'medical_reports')
+    return clone(state.reports)
+  }
   if (path === '/api/medical-reports/capture' && method === 'POST' && role === 'customer') {
     requireDemoConsent(state, 'medical_reports')
     return {
@@ -1987,11 +2530,81 @@ async function responseFor(method, url, body, state, role) {
   }
   if (path === '/api/medical-reports/confirm' && method === 'POST' && role === 'customer') {
     requireDemoConsent(state, 'medical_reports')
+    const allowedKeys = new Set(['file_data', 'report_date', 'lab_name', 'report_type', 'patient_name', 'consent_confirmed', 'tests'])
+    const expectedTests = [{
+      section_name: 'Synthetic panel',
+      name: 'Sample field',
+      value: 'Fixture only',
+      unit: '',
+      reference_range: 'Not a clinical range',
+      confidence: 1,
+    }]
+    if (!body || Object.keys(body).some((key) => !allowedKeys.has(key))
+      || body.patient_name !== 'DEMO patient'
+      || body.lab_name !== 'DEMO laboratory'
+      || body.report_type !== 'Synthetic sample'
+      || !/^\d{4}-\d{2}-\d{2}$/.test(body.report_date)
+      || body.consent_confirmed !== true
+      || JSON.stringify(body.tests) !== JSON.stringify(expectedTests)) {
+      throw new Error('Only the fixed synthetic report fixture can be confirmed in this local demo.')
+    }
     const id = `DEMO-REPORT-${nextId(state)}`
     const report = clone(body)
     delete report.file_data
     state.reports.unshift({ id, report_id: id, ...report, mock_only: true, saved_at: new Date().toISOString(), status: 'Mock only' })
     return { report_id: id, mock_only: true }
+  }
+  if (path === '/api/customer/health-record-share-previews' && method === 'GET' && role === 'customer') {
+    requireDemoConsent(state, 'health_records')
+    return clone(state.healthRecordSharePreviews || [])
+  }
+  if (path === '/api/customer/health-record-share-previews' && method === 'POST' && role === 'customer') {
+    requireDemoConsent(state, 'health_records')
+    const recordTypes = body?.record_types
+    const allowedTypes = Object.keys(syntheticHealthRecordFixtures)
+    if (!Array.isArray(recordTypes) || recordTypes.length < 1
+      || recordTypes.length > allowedTypes.length
+      || recordTypes.some((type) => !allowedTypes.includes(type))
+      || new Set(recordTypes).size !== recordTypes.length
+      || Object.keys(body).some((key) => key !== 'record_types')) {
+      throw new Error('Select one or more allowlisted synthetic record types only.')
+    }
+    state.healthRecordSharePreviews ||= []
+    const createdAt = new Date().toISOString()
+    const preview = {
+      id: `DEMO-HEALTH-SHARE-${nextId(state)}`,
+      status: 'preview_created_mock',
+      mock_only: true,
+      created_at: createdAt,
+      handoff_at: null,
+      package: {
+        schema: 'local-demo-health-record-package-v1',
+        mock_only: true,
+        created_at: createdAt,
+        records: recordTypes.map((type) => clone(syntheticHealthRecordFixtures[type])),
+      },
+    }
+    state.healthRecordSharePreviews.unshift(preview)
+    return clone(preview)
+  }
+  const healthRecordHandoffMatch = path.match(/^\/api\/customer\/health-record-share-previews\/([^/]+)\/handoff$/)
+  if (healthRecordHandoffMatch && method === 'POST' && role === 'customer') {
+    requireDemoConsent(state, 'health_records')
+    const preview = (state.healthRecordSharePreviews || []).find((item) => item.id === decodeURIComponent(healthRecordHandoffMatch[1]))
+    if (!preview) throw new Error('The local mock record package was not found.')
+    if (preview.status !== 'preview_created_mock') throw new Error('This mock hand-off has already been completed.')
+    preview.status = 'simulated_not_sent'
+    preview.handoff_at = new Date().toISOString()
+    return clone(preview)
+  }
+  const healthRecordPreviewMatch = path.match(/^\/api\/customer\/health-record-share-previews\/([^/]+)$/)
+  if (healthRecordPreviewMatch && method === 'DELETE' && role === 'customer') {
+    const previewId = decodeURIComponent(healthRecordPreviewMatch[1])
+    const previews = state.healthRecordSharePreviews || []
+    const index = previews.findIndex((item) => item.id === previewId)
+    if (index < 0) throw new Error('The local mock record package was not found.')
+    previews.splice(index, 1)
+    return { deleted: true, mock_only: true }
   }
   if (path === '/api/symptom-check/config' && method === 'GET') {
     return {
@@ -2008,12 +2621,32 @@ async function responseFor(method, url, body, state, role) {
   if (path === '/api/symptom-check' && method === 'POST') {
     return { outcome: 'mock_only', reply: 'This demo does not assess symptoms or provide medical advice. Contact a licensed healthcare professional.', emergency_stop: false, mock_only: true }
   }
-  if (path === '/api/interaction-check' && method === 'POST') {
+  if (path === '/api/interaction-check' && method === 'POST' && role === 'customer') {
     requireDemoConsent(state, 'interaction_checker')
+    const itemIds = body?.item_ids
+    const allowedItemIds = new Set(['DEMO-ITEM-A', 'DEMO-ITEM-B', 'DEMO-ITEM-C'])
+    if (
+      !Array.isArray(itemIds)
+      || itemIds.length !== 2
+      || itemIds.some((itemId) => !allowedItemIds.has(itemId))
+      || itemIds[0] === itemIds[1]
+      || Object.keys(body).some((key) => key !== 'item_ids')
+    ) {
+      throw new Error('Only two distinct synthetic item IDs are accepted; real medication or health details are not allowed.')
+    }
+
+    const fixturePair = [...itemIds].sort().join(':')
+    const hasReviewFixture = fixturePair === 'DEMO-ITEM-A:DEMO-ITEM-B'
     return {
-      status: 'unavailable',
-      message: 'No interaction database is connected in this mock demo. Ask a pharmacist.',
-      pairs: [{ left: 'DEMO item A', right: 'DEMO item B', status: 'not assessed', message: 'Mock result only; no interaction assessment was performed.' }],
+      check_id: `DEMO-INTERACTION-${nextId(state)}`,
+      item_ids: [...itemIds],
+      dataset_version: 'synthetic-workflow-fixture-v1',
+      outcome: hasReviewFixture ? 'synthetic_review_fixture' : 'no_matching_fixture',
+      result_label: hasReviewFixture ? 'Synthetic review-state fixture' : 'No matching demo fixture',
+      clinical_assessment: 'not_performed',
+      message: hasReviewFixture
+        ? 'A synthetic flag is shown only to test the review UI. It is not a real interaction result.'
+        : 'No canned demo flag matched this pair. This is not a clinical negative result.',
       mock_only: true,
     }
   }

@@ -1,0 +1,190 @@
+.medical-report-demo {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--line, #dce5dd);
+  border-radius: 18px;
+  background: var(--surface, #fff);
+  color: var(--ink, #263b30);
+}
+
+.medical-report-demo header {
+  display: grid;
+  gap: 7px;
+}
+
+.medical-report-demo h3,
+.medical-report-demo header p,
+.medical-report-demo-review h4,
+.medical-report-demo-review p,
+.medical-report-demo-list h4,
+.medical-report-demo-list p {
+  margin: 0;
+}
+
+.medical-report-demo h3 {
+  font-size: clamp(19px, 3vw, 24px);
+}
+
+.medical-report-demo-eyebrow {
+  color: var(--accent, #1d7653);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.medical-report-demo header > p:last-child,
+.medical-report-demo-note,
+.medical-report-demo-footnote,
+.medical-report-demo-list > p {
+  color: var(--muted, #66756a);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.medical-report-demo-consent,
+.medical-report-demo-review,
+.medical-report-demo-list article {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line, #dce5dd);
+  border-radius: 14px;
+}
+
+.medical-report-demo-consent,
+.medical-report-demo-confirm {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  cursor: pointer;
+}
+
+.medical-report-demo-consent input,
+.medical-report-demo-confirm input {
+  accent-color: var(--accent, #1d7653);
+}
+
+.medical-report-demo-consent span {
+  display: grid;
+  gap: 4px;
+}
+
+.medical-report-demo-consent small,
+.medical-report-demo-list article small {
+  color: var(--muted, #66756a);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.medical-report-demo button {
+  justify-self: start;
+  min-height: 40px;
+  padding: 8px 13px;
+  border: 1px solid var(--line, #cbd8ce);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  color: var(--ink, #263b30);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.medical-report-demo button:hover:not(:disabled) {
+  border-color: var(--accent, #1d7653);
+}
+
+.medical-report-demo button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.medical-report-demo-review > div {
+  display: grid;
+  gap: 6px;
+}
+
+.medical-report-demo-review > div p,
+.medical-report-demo-review dd {
+  color: var(--muted, #66756a);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.medical-report-demo-review dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.medical-report-demo-review dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line, #dce5dd);
+}
+
+.medical-report-demo-review dt {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.medical-report-demo-review dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.medical-report-demo-confirm {
+  display: grid;
+  gap: 9px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.medical-report-demo-list {
+  display: grid;
+  gap: 9px;
+}
+
+.medical-report-demo-list article {
+  gap: 4px;
+  background: color-mix(in srgb, var(--surface, #fff) 88%, var(--page, #f4f7f4));
+}
+
+.medical-report-demo-list article strong {
+  font-size: 13px;
+}
+
+.medical-report-demo-list article span {
+  color: var(--muted, #66756a);
+  font-size: 12px;
+}
+
+.medical-report-demo-error,
+.medical-report-demo-message,
+.medical-report-demo-footnote {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.medical-report-demo-error {
+  color: #a4262c;
+}
+
+.medical-report-demo-message {
+  color: var(--accent, #1d7653);
+}
+
+@media (max-width: 520px) {
+  .medical-report-demo-review dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+
+  .medical-report-demo button {
+    width: 100%;
+  }
+}
