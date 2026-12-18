@@ -15,6 +15,7 @@ import PageGuideDialog from './PageGuide'
 import { StoreFeatureAvailability } from './FeatureAvailability'
 import ProviderMockWorkspace from './ProviderMockWorkspace'
 import PlatformAdmin from './PlatformAdmin'
+import FeedbackModal from './components/feedback/FeedbackModal'
 import OutbreakSignals from './components/OutbreakSignals'
 import StoreComplianceAudit from './components/StoreComplianceAudit'
 import StoreOperationsWorkbench from './components/StoreOperationsWorkbench'
@@ -26,7 +27,7 @@ import ReadAloudButton from './ReadAloudButton'
 import { StorefrontAdmin, StorefrontChatInbox, StorefrontProfile } from './Storefront'
 import VoiceInputButton from './VoiceInputButton'
 import { getUrlTab, pushAppView, replaceAppView, isAppHistoryEntry } from './utils/platformNavigation'
-import { storeWorkspaceGroups } from './lib/providerFeatureNavigation'
+import { storeFeedbackWorkspaceGroup, storeStagingWorkspaceGroup, storeWorkspaceGroups } from './lib/providerFeatureNavigation'
 import ModernSubTabs from './components/ui/ModernSubTabs'
 import { EmptyStatePanel, KpiStatCard } from './components/ui/DashboardPrimitives'
 import PharmacyCommandCenter from './pages/PharmacyCommandCenter'
@@ -64,9 +65,15 @@ function supplierSearchUrl(supplier, medicine) {
   return `https://www.google.com/search?q=${encodeURIComponent(search)}`
 }
 
-const navGroups = storeWorkspaceGroups
+const stagingWorkspaceEnabled = import.meta.env.VITE_APP_ENV !== 'production'
+const navGroups = stagingWorkspaceEnabled
+  ? [...storeWorkspaceGroups, storeFeedbackWorkspaceGroup, storeStagingWorkspaceGroup]
+  : [...storeWorkspaceGroups, storeFeedbackWorkspaceGroup]
+const stagingWorkspacePage = 'Pharmacy services & operations'
+const feedbackWorkspacePage = 'Share feedback'
 
 function workspaceForPage(page) {
+  if (page === 'Pharmacy OS' && stagingWorkspaceEnabled) return storeStagingWorkspaceGroup.id
   return navGroups.find(({ items }) => items.some(([label]) => label === page))?.id || 'orders'
 }
 
@@ -228,6 +235,8 @@ function FilterSelect({ label, value, options, onChange, className = '', suggest
 }
 
 function staffCanAccessPage(page, permissions) {
+  if (page === feedbackWorkspacePage) return true
+  if (page === stagingWorkspacePage || page === 'Pharmacy OS') return stagingWorkspaceEnabled
   return staffNavigation.has(page) && permissions.includes(staffSectionPermission[page])
 }
 
@@ -248,7 +257,7 @@ const tourSteps = [
   { page: 'Bills', icon: 'receipt', description: 'Review saved sales and purchases, and print customer-ready sales receipts.' },
   { page: 'Purchases', icon: 'cart', description: 'Store supplier, medicine, quantity, unit cost, and purchase totals.' },
   { page: 'Online orders', icon: 'globe', description: 'Manage storefront requests; prescription review and completion are test simulations only and cannot authorize dispensing.' },
-  { page: 'Pharmacy OS', icon: 'grid', description: 'Explore mock teleconsultation, lab, payment, subscription, delivery, compliance, mobile, and AI workflows without contacting providers.' },
+  { page: stagingWorkspacePage, icon: 'grid', description: 'Explore mock teleconsultation, lab, payment, subscription, delivery, compliance, mobile, and AI workflows without contacting providers.' },
   { page: 'Profile', icon: 'store', description: 'Manage the public store details, customer contact information, and nearby-search location.' },
   { page: 'Calendar', icon: 'calendar', description: 'Browse recorded sales, purchases, and orders received from connected providers.' },
   { page: 'Notifications', icon: 'inbox', description: 'Review saved stock alerts and sale, purchase, and order activity in one place.' },
@@ -1947,7 +1956,8 @@ function App() {
         {active === 'Bills' && authRole === 'owner' && <Bills sales={sales} purchases={purchases} onPrintBill={printBill} onRecordSale={() => openTransaction('sale')} onRecordPurchase={() => openTransaction('purchase')} />}
         {active === 'Purchases' && authRole === 'owner' && <Transactions kind="Purchases" records={purchases} onRecord={() => openTransaction('purchase')} />}
         {active === 'Online orders' && authRole === 'owner' && <StorefrontAdmin />}
-        {active === 'Pharmacy OS' && authRole === 'owner' && <ProviderMockWorkspace audience="store" onNavigate={navigateToSection} />}
+        {stagingWorkspaceEnabled && (active === 'Pharmacy OS' || active === stagingWorkspacePage) && (authRole === 'owner' || authRole === 'staff') && <ProviderMockWorkspace audience="store" onNavigate={navigateToSection} mockPreviewOnly={authRole === 'staff'} />}
+        {active === feedbackWorkspacePage && <FeedbackModal open inline onClose={goBackInWorkspace} appVariant="pharmacy_pos" />}
         {active === 'Smart import' && authRole === 'owner' && <>
           <StoreOperationsWorkbench
             medicines={medicines}

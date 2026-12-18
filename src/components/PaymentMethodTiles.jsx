@@ -4,7 +4,7 @@ import './PaymentMethodTiles.css'
 
 const paymentMethods = [
   { id: 'upi', label: 'UPI / QR', Icon: QrCode, note: 'Scan only after the pharmacy confirms the bill' },
-  { id: 'cards', label: 'Cards', Icon: CreditCard, note: 'Visa, Mastercard, RuPay and other cards' },
+  { id: 'cards', label: 'Cards', Icon: CreditCard, note: 'Supported card options depend on the payment provider' },
   { id: 'wallet', label: 'Wallets', Icon: WalletCards, note: 'Confirm available wallet options with the pharmacy' },
   { id: 'netbanking', label: 'Net Banking', Icon: Landmark, note: 'Bank transfer options shown by the provider' },
   { id: 'counter', label: 'Pay at Pharmacy Counter', Icon: Store, note: 'Confirm directly at the store' },

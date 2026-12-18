@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest } from './lib/api'
 import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
 import { localDemoProviderNames, localDemoReadinessChecks } from './lib/localDemoData'
@@ -101,7 +101,7 @@ function workflowPath(audience) {
     : '/api/customer/provider-workflows'
 }
 
-function SyntheticRuleLab({ phase }) {
+function SyntheticRuleLab({ phase, mockPreviewOnly = false }) {
   const scenarios = {
     p1: [
       { id: 'schedule', label: 'Prohibited schedule', rule: 'schedule', payload: { schedule: 'NDPS' } },
@@ -131,6 +131,7 @@ function SyntheticRuleLab({ phase }) {
   const selected = scenarios[phase].find((item) => item.id === scenarioId) || scenarios[phase][0]
 
   async function runScenario() {
+    if (mockPreviewOnly) return
     setBusy(true)
     setError('')
     setResult(null)
@@ -162,8 +163,9 @@ function SyntheticRuleLab({ phase }) {
           {scenarios[phase].map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
         </select>
       </label>
-      <button type="button" className="storefront-button" onClick={() => void runScenario()} disabled={busy}>{busy ? 'Running…' : 'Run mock rule'}</button>
+      <button type="button" className="storefront-button" onClick={() => void runScenario()} disabled={busy || mockPreviewOnly}>{busy ? 'Running…' : mockPreviewOnly ? 'Preview only' : 'Run mock rule'}</button>
     </div>
+    {mockPreviewOnly && <p className="provider-mock-muted" role="note">Server-backed rule evaluations are disabled in staff preview.</p>}
     {error && <p className="provider-mock-alert is-error" role="alert">{error}</p>}
     {result && <article className="provider-rule-result" role="status">
       <strong>{result.outcome}</strong>
@@ -277,6 +279,7 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
   const [activeTab, setActiveTab] = useState(audience === 'store' ? 'pharmacy_os' : 'teleconsultation')
   const [records, setRecords] = useState([])
   const [auditEvents, setAuditEvents] = useState([])
+  const categoryTabRefs = useRef([])
   const [consents, setConsents] = useState({})
   const [formValue, setFormValue] = useState(initialForm)
   const [paymentOutcome, setPaymentOutcome] = useState('success')
@@ -300,6 +303,29 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
   const visibleRecords = useMemo(() => records.filter((record) => record.kind === activeTab), [records, activeTab])
   const consentKey = consentPurpose[activeTab]
   const consentGranted = Boolean(consents[consentKey])
+
+  function selectCategory(category) {
+    if (!category.tabs.includes(activeTab)) setActiveTab(category.tabs[0])
+    setError('')
+    setNotice('')
+  }
+
+  function handleCategoryKeyDown(event, index) {
+    const lastIndex = availableCategories.length - 1
+    const nextIndex = event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? lastIndex
+        : event.key === 'ArrowRight'
+          ? (index + 1) % availableCategories.length
+          : event.key === 'ArrowLeft'
+            ? (index - 1 + availableCategories.length) % availableCategories.length
+            : null
+    if (nextIndex === null) return
+    event.preventDefault()
+    selectCategory(availableCategories[nextIndex])
+    categoryTabRefs.current[nextIndex]?.focus()
+  }
 
   useEffect(() => {
     function selectTabFromHash() {
@@ -482,6 +508,11 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
     setError('')
     setNotice('')
     try {
+      if (mockPreviewOnly) {
+        setReadinessChecks((current) => ({ ...current, [checkId]: status }))
+        setNotice(t('Readiness preview updated in memory only. It does not update the server or verify launch readiness.'))
+        return
+      }
       const response = await apiRequest('/api/store/readiness-lab', {
         method: 'PUT',
         body: { check_id: checkId, status },
@@ -509,50 +540,61 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
       <span className="provider-mock-badge">{t('MOCK DATA ONLY')}</span>
     </header>
 
-    <nav className="provider-mock-categories" aria-label={t('Feature categories')}>
-      {availableCategories.map((category) => <button
+    <div className="provider-mock-categories" role="tablist" aria-label={t('Feature categories')}>
+      {availableCategories.map((category, index) => <button
         key={category.id}
         type="button"
-        aria-current={activeCategory?.id === category.id ? 'page' : undefined}
-        className={activeCategory?.id === category.id ? 'is-active' : ''}
-        onClick={() => {
-          if (!category.tabs.includes(activeTab)) setActiveTab(category.tabs[0])
-          setError('')
-          setNotice('')
-        }}
-      >{t(category.label)} <span>{category.tabs.length}</span></button>)}
-    </nav>
-
-    <div className="provider-mock-tabs items-stretch" role="tablist" aria-label={t('{category} features').replace('{category}', t(activeCategory?.label || 'Features'))}>
-      {visibleTabs.map(([id, label]) => <button
-        key={id}
-        type="button"
         role="tab"
-        id={`provider-tab-${audience}-${id}`}
-        aria-selected={activeTab === id}
-        aria-controls={`provider-panel-${audience}`}
-        className={activeTab === id ? 'is-active' : ''}
-        onClick={() => { setActiveTab(id); setError(''); setNotice('') }}
-      >{t(label)}</button>)}
+        id={`provider-category-tab-${audience}-${category.id}`}
+        aria-selected={activeCategory?.id === category.id}
+        aria-controls={`provider-category-panel-${audience}`}
+        tabIndex={activeCategory?.id === category.id ? 0 : -1}
+        className={activeCategory?.id === category.id ? 'is-active' : ''}
+        ref={(element) => { categoryTabRefs.current[index] = element }}
+        onKeyDown={(event) => handleCategoryKeyDown(event, index)}
+        onClick={() => selectCategory(category)}
+      >{t(category.label)} <span aria-hidden="true">{category.tabs.length}</span></button>)}
     </div>
-    <p className="provider-mock-tabs-hint">{t('Choose a category, then select a feature. All features remain available.')}</p>
 
-    {error && <p className="provider-mock-alert is-error" role="alert">{error}</p>}
-    {notice && <p className="provider-mock-alert" role="status">{notice}</p>}
+    <div
+      className="provider-mock-category-panel"
+      role="tabpanel"
+      id={`provider-category-panel-${audience}`}
+      aria-labelledby={`provider-category-tab-${audience}-${activeCategory?.id}`}
+      tabIndex={0}
+    >
+      <div className="provider-mock-tabs items-stretch" role="tablist" aria-label={t('{category} features').replace('{category}', t(activeCategory?.label || 'Features'))}>
+        {visibleTabs.map(([id, label]) => <button
+          key={id}
+          type="button"
+          role="tab"
+          id={`provider-tab-${audience}-${id}`}
+          aria-selected={activeTab === id}
+          aria-controls={`provider-panel-${audience}`}
+          className={activeTab === id ? 'is-active' : ''}
+          onClick={() => { setActiveTab(id); setError(''); setNotice('') }}
+        >{t(label)}</button>)}
+      </div>
+      <p className="provider-mock-tabs-hint">{t('Choose a category, then select a feature. All features remain available.')}</p>
 
-    <div className="provider-mock-panel" role="tabpanel" id={`provider-panel-${audience}`} aria-labelledby={`provider-tab-${audience}-${activeTab}`}>
+      {error && <p className="provider-mock-alert is-error" role="alert">{error}</p>}
+      {notice && <p className="provider-mock-alert" role="status">{notice}</p>}
+
+      <div className="provider-mock-panel" role="tabpanel" id={`provider-panel-${audience}`} aria-labelledby={`provider-tab-${audience}-${activeTab}`}>
       {activeTab !== 'roadmap_coverage' && <div className="provider-mock-replacement-note" role="note">
         <strong>MOCK DATA · REPLACE BEFORE REAL USE</strong>
         <span> This screen uses synthetic fixtures only. Replace the labeled mock source/provider with approved real data and integrations.</span>
       </div>}
       {activeTab === 'roadmap_coverage' && <FullFeatureRoadmap />}
-      {activeTab === 'p1_rule_lab' && <SyntheticRuleLab phase="p1" />}
-      {activeTab === 'p2_rule_lab' && <SyntheticRuleLab phase="p2" />}
-      {activeTab === 'p3_rule_lab' && <SyntheticRuleLab phase="p3" />}
+      {activeTab === 'p1_rule_lab' && <SyntheticRuleLab phase="p1" mockPreviewOnly={mockPreviewOnly} />}
+      {activeTab === 'p2_rule_lab' && <SyntheticRuleLab phase="p2" mockPreviewOnly={mockPreviewOnly} />}
+      {activeTab === 'p3_rule_lab' && <SyntheticRuleLab phase="p3" mockPreviewOnly={mockPreviewOnly} />}
       {!localDemo && <div className="provider-mock-info"><strong>{t('Local demo mode required')}</strong><p>{t('Interactive samples are available with the local mock owner/customer sign-in. No production service has been activated.')}</p></div>}
       {!mockPreviewOnly && !isStore && !signedIn && <div className="provider-mock-info"><strong>{t('Sign in to test these mock workflows')}</strong><p>{t('Use the mock customer account. Keep all test entries synthetic.')}</p><a className="storefront-button secondary" href="#customer-account">{t('Customer sign in')}</a></div>}
 
-      {activeTab === 'medicine_share' && <MedicineShareOperations />}
+      {activeTab === 'medicine_share' && (mockPreviewOnly
+        ? <div className="provider-mock-info"><strong>{t('Staff preview only')}</strong><p>{t('This operations lab uses store API data, so it is unavailable in the in-memory staff preview.')}</p></div>
+        : <MedicineShareOperations />)}
 
       {activeTab === 'marketplace_demo' && (localDemo
         ? <MarketplacePrototype />
@@ -682,6 +724,7 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
           </article>) : <p className="provider-mock-muted">{t('No mock workflow changes recorded yet.')}</p>}
         </section>}
       </>}
+      </div>
     </div>
     <p className="provider-mock-footnote">{t('These screens are for local acceptance testing only. Do not enter real health, identity, payment, or licensing data. Mock completion is not evidence of payment, fulfillment, clinical review, verification, or legal compliance.')}</p>
   </section>

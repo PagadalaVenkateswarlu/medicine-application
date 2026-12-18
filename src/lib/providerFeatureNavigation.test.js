@@ -4,6 +4,8 @@ import {
   customerTabs,
   featureCategories,
   getFeatureCategories,
+  storeFeedbackWorkspaceGroup,
+  storeStagingWorkspaceGroup,
   storeWorkspaceGroups,
   storeTabs,
 } from './providerFeatureNavigation.js'
@@ -42,4 +44,16 @@ test('store workspace groups cover dashboard sections once', () => {
   const primaryLabels = storeWorkspaceGroups.flatMap(({ items }) => items.map(([label]) => label))
   assert.ok(!primaryLabels.includes('Pharmacy OS'))
   assert.ok(primaryLabels.includes('Feature status'))
+})
+
+test('pharmacy OS is an organized single-page test workspace for the main dashboard', () => {
+  assert.equal(storeStagingWorkspaceGroup.id, 'pharmacy_os')
+  assert.equal(storeStagingWorkspaceGroup.label, 'Staging & AI Lab')
+  assert.deepEqual(storeStagingWorkspaceGroup.items, [['Pharmacy services & operations', 'spark']])
+})
+
+test('feedback is available as a dedicated dashboard workspace tab', () => {
+  assert.equal(storeFeedbackWorkspaceGroup.id, 'feedback')
+  assert.equal(storeFeedbackWorkspaceGroup.label, 'Feedback')
+  assert.deepEqual(storeFeedbackWorkspaceGroup.items, [['Share feedback', 'chat']])
 })

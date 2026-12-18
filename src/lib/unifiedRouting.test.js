@@ -8,17 +8,18 @@ import {
   pushAppView,
 } from '../utils/platformNavigation.js'
 
-test('main route wiring preserves storefront and adds unified routes', async () => {
-  const [main, routes, shell] = await Promise.all([
+test('main route wiring preserves storefront and dashboard workflow routes', async () => {
+  const [main, routes, shell, app] = await Promise.all([
     readFile(new URL('../main.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../ApplicationRoutes.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../components/layout/AppShell.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../App.jsx', import.meta.url), 'utf8'),
   ])
   assert.match(routes, /MedicineAwarenessHub/)
   assert.match(routes, /HealthHubDashboard/)
   assert.match(routes, /PlatformAdmin/)
-  assert.match(routes, /ProviderMockWorkspace/)
-  assert.match(routes, /showDevSandbox/)
+  assert.doesNotMatch(routes, /sandboxContent|showDevSandbox/)
+  assert.match(app, /ProviderMockWorkspace audience="store"/)
   assert.match(routes, /\/store/)
   assert.match(routes, /\/admin/)
   assert.match(shell, /resolveAppShellVariant\(role/)

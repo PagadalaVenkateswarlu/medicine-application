@@ -53,6 +53,22 @@ export const storeWorkspaceGroups = [
   },
 ]
 
+export const storeStagingWorkspaceGroup = {
+  id: 'pharmacy_os',
+  label: 'Staging & AI Lab',
+  description: 'Explore synthetic pharmacy, marketplace, safety, and AI workflows without contacting providers.',
+  icon: 'spark',
+  items: [['Pharmacy services & operations', 'spark']],
+}
+
+export const storeFeedbackWorkspaceGroup = {
+  id: 'feedback',
+  label: 'Feedback',
+  description: 'Share feedback about this pharmacy workspace',
+  icon: 'chat',
+  items: [['Share feedback', 'chat']],
+}
+
 export const storeTabs = [
   ['roadmap_coverage', 'Full feature roadmap'],
   ['p1_rule_lab', 'P1 safety lab'],

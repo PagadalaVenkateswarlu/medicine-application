@@ -26,18 +26,12 @@ export function resolveAppShellVariant(role = '') {
   return window.location.pathname === '/' ? 'pharmacy_pos' : 'consumer_web'
 }
 
-export function isStagingAvailable() {
-  return import.meta.env.VITE_APP_ENV !== 'production'
-}
-
 export default function AppShell({
   variant,
   children,
   hideConsumerHeader = false,
   onOpenFeedback,
   onOpenSos,
-  showDevSandbox,
-  sandboxContent,
 }) {
   const resolvedVariant = variant || resolveAppShellVariant()
   const [theme, setTheme] = useState(() =>
@@ -45,12 +39,10 @@ export default function AppShell({
       ? 'dark'
       : getInitialTheme())
   const [palette, setPalette] = useState(() => window.localStorage.getItem('vm-palette') || 'sage')
-  const [stagingOpen, setStagingOpen] = useState(false)
   const [railCollapsed, setRailCollapsed] = useState(false)
   const [sosOpen, setSosOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const scanInputRef = useRef(null)
-  const stagingEnabled = showDevSandbox ?? isStagingAvailable()
 
   function openFeedback() {
     if (typeof onOpenFeedback === 'function') {
@@ -113,11 +105,6 @@ export default function AppShell({
 
   function openNativeScan() {
     scanInputRef.current?.click()
-  }
-
-  function openStagingTab(tab) {
-    pushAppView({ tab, workspace: null, searchParams: { staging: '1' } })
-    setStagingOpen(false)
   }
 
   return (
@@ -249,46 +236,6 @@ export default function AppShell({
           >
             {railCollapsed ? '»' : '«'}
           </button>
-          {stagingEnabled && (
-            <button
-              type="button"
-              className="unified-pos-staging-trigger"
-              aria-expanded={stagingOpen}
-              onClick={() => setStagingOpen(true)}
-            >
-              Staging &amp; AI Lab
-            </button>
-          )}
-          <button
-            type="button"
-            className="unified-pos-feedback-trigger"
-            onClick={openFeedback}
-          >
-            Feedback
-          </button>
-          {stagingOpen && (
-            <div className="unified-staging-backdrop" role="presentation" onMouseDown={(event) => {
-              if (event.target === event.currentTarget) setStagingOpen(false)
-            }}>
-              <aside className="unified-staging-drawer" role="dialog" aria-modal="true" aria-label="Staging and AI Lab">
-                <div className="unified-staging-heading">
-                  <div>
-                    <span>NON-PRODUCTION ONLY</span>
-                    <h2>Staging &amp; AI Lab</h2>
-                  </div>
-                  <button type="button" onClick={() => setStagingOpen(false)} aria-label="Close staging drawer">Close</button>
-                </div>
-                {sandboxContent || (
-                  <nav aria-label="Staging tools">
-                    <button type="button" onClick={() => openStagingTab('Smart import')}>Readiness Lab</button>
-                    <button type="button" onClick={() => openStagingTab('Pharmacy OS')}>AI Module Lab M1–M16</button>
-                    <button type="button" onClick={() => openStagingTab('Pharmacy OS')}>Marketplace Safety Tests</button>
-                    <button type="button" onClick={() => openStagingTab('Feature status')}>Synthetic Fixtures</button>
-                  </nav>
-                )}
-              </aside>
-            </div>
-          )}
         </>
       )}
 

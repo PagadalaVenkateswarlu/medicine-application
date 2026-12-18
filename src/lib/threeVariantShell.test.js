@@ -146,8 +146,9 @@ test('consumer website footer shows honest mobile app store badges', async () =>
   assert.match(footer, /disabled aria-label=\{t\('App Store download coming soon'\)\}/)
   assert.match(footer, /Mobile app downloads are coming soon/)
   assert.match(footerCss, /\.app-site-footer-store-badges \{[\s\S]*?display: flex;[\s\S]*?flex-wrap: wrap;/)
-  assert.match(footerCss, /\.app-site-footer-apple-badge \{\s*height: 44px;/)
-  assert.match(footerCss, /\.app-site-footer-google-badge \{\s*height: 52px;/)
+  assert.match(footerCss, /\.app-site-footer-store-badges button \{[\s\S]*?width: 200px;\s*height: 78px;/)
+  assert.match(footerCss, /\.app-site-footer-apple-badge \{\s*height: 52px;/)
+  assert.match(footerCss, /\.app-site-footer-google-badge \{\s*width: 200px;\s*height: auto;/)
 })
 
 test('pharmacy directory filters align with the left edge of the results column', async () => {
@@ -191,16 +192,28 @@ test('pharmacy chat overlays sticky tabs without a duplicate close control', asy
   assert.match(visualPolish, /#root \.storefront-page:not\(\.storefront-theme-dark\) \.storefront-directory-summary \{\s*padding: 14px clamp\(16px, 2\.4vw, 24px\);/)
 })
 
-test('POS shell hides staging in production and defaults to dark mode', async () => {
-  const shell = await readFile(new URL('../components/layout/AppShell.jsx', import.meta.url), 'utf8')
-  assert.match(shell, /VITE_APP_ENV !== 'production'/)
-  assert.match(shell, /showDevSandbox \?\? isStagingAvailable\(\)/)
+test('POS shell exposes the non-production workflow workspace in the main dashboard', async () => {
+  const [shell, app, workspace, workspaceCss] = await Promise.all([
+    readFile(new URL('../components/layout/AppShell.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../App.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../ProviderMockWorkspace.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../ProviderMockWorkspace.css', import.meta.url), 'utf8'),
+  ])
+  assert.match(app, /VITE_APP_ENV !== 'production'/)
+  assert.match(app, /storeStagingWorkspaceGroup/)
+  assert.match(app, /stagingWorkspaceEnabled && \(active === 'Pharmacy OS' \|\| active === stagingWorkspacePage\)/)
+  assert.match(app, /mockPreviewOnly=\{authRole === 'staff'\}/)
   assert.match(shell, /resolvedVariant === 'pharmacy_pos' && !window\.localStorage\.getItem\('vm-theme'\)\s+\? 'dark'/)
-  assert.match(shell, /Staging &amp; AI Lab/)
   assert.match(shell, /onOpenFeedback/)
   assert.match(shell, /onOpenSos/)
-  assert.match(shell, /showDevSandbox/)
-  assert.match(shell, /sandboxContent/)
+  assert.doesNotMatch(shell, /unified-staging-drawer|unified-pos-staging-trigger|unified-pos-feedback-trigger/)
+  assert.match(workspace, /role="tablist" aria-label=\{t\('Feature categories'\)\}/)
+  assert.match(workspace, /handleCategoryKeyDown/)
+  assert.match(workspace, /if \(mockPreviewOnly\) return/)
+  assert.match(workspace, /if \(mockPreviewOnly\) \{\s*setReadinessChecks/)
+  assert.match(workspace, /disabled=\{busy \|\| mockPreviewOnly\}/)
+  assert.match(workspace, /activeTab === 'medicine_share' && \(mockPreviewOnly/)
+  assert.match(workspaceCss, /\.provider-mock-categories \{\s*display: flex;[\s\S]*?overflow-x: auto;/)
 })
 
 test('mobile global search suggestions stay in flow instead of covering header actions', async () => {

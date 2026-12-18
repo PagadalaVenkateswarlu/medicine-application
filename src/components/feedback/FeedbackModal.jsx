@@ -23,7 +23,7 @@ function stripFeedbackRoute(pathname, search = '') {
   return `${pathname || '/'}${search ? '' : ''}`.replace(/\?.*$/, '')
 }
 
-export default function FeedbackModal({ open, onClose, appVariant }) {
+export default function FeedbackModal({ open, onClose, appVariant, inline = false }) {
   const { language } = useLocalization()
   const [topic, setTopic] = useState(topics[0][0])
   const [rating, setRating] = useState(5)
@@ -67,66 +67,74 @@ export default function FeedbackModal({ open, onClose, appVariant }) {
     }
   }
 
+  const content = <>
+    <header>
+      <div>
+        <span>COMMUNITY FEEDBACK</span>
+        <h2 id="feedback-modal-title">Share a suggestion</h2>
+      </div>
+      <button type="button" onClick={onClose} aria-label="Close feedback"><X size={18} /></button>
+    </header>
+    {sent ? (
+      <div className="feedback-success" role="status">
+        <strong>Thank you.</strong>
+        <p>Your feedback was submitted for human triage.</p>
+        <button type="button" className="primary-button" onClick={onClose}>Close</button>
+      </div>
+    ) : (
+      <form onSubmit={submit}>
+        <label>
+          Topic
+          <select value={topic} onChange={(event) => setTopic(event.target.value)}>
+            {topics.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
+        <fieldset className="feedback-rating">
+          <legend>Screen rating</legend>
+          <div>
+            {[1, 2, 3, 4, 5].map((value) => (
+              <button
+                key={value}
+                type="button"
+                className={rating === value ? 'is-active' : ''}
+                aria-pressed={rating === value}
+                onClick={() => setRating(value)}
+              >{value}</button>
+            ))}
+          </div>
+        </fieldset>
+        <label>
+          Message
+          <textarea
+            required
+            minLength={8}
+            maxLength={1000}
+            rows={5}
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+            placeholder="Describe what could be clearer or safer."
+          />
+          <small>{message.trim().length} / 1000</small>
+        </label>
+        <p className="feedback-privacy-note" role="note">
+          Do not enter personal medical details, prescriptions, patient names, phone numbers, or email addresses. The current page path is stored without query parameters.
+        </p>
+        {error && <p className="feedback-error" role="alert">{error}</p>}
+        <button type="submit" className="primary-button" disabled={busy}>{busy ? 'Submitting…' : 'Submit feedback'}</button>
+      </form>
+    )}
+  </>
+
+  if (inline) {
+    return <section className="feedback-modal feedback-page" role="region" aria-labelledby="feedback-modal-title">{content}</section>
+  }
+
   return (
     <div className="feedback-modal-backdrop" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose()
     }}>
       <section className="feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title">
-        <header>
-          <div>
-            <span>COMMUNITY FEEDBACK</span>
-            <h2 id="feedback-modal-title">Share a suggestion</h2>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Close feedback"><X size={18} /></button>
-        </header>
-        {sent ? (
-          <div className="feedback-success" role="status">
-            <strong>Thank you.</strong>
-            <p>Your feedback was submitted for human triage.</p>
-            <button type="button" className="primary-button" onClick={onClose}>Close</button>
-          </div>
-        ) : (
-          <form onSubmit={submit}>
-            <label>
-              Topic
-              <select value={topic} onChange={(event) => setTopic(event.target.value)}>
-                {topics.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-              </select>
-            </label>
-            <fieldset className="feedback-rating">
-              <legend>Screen rating</legend>
-              <div>
-                {[1, 2, 3, 4, 5].map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={rating === value ? 'is-active' : ''}
-                    aria-pressed={rating === value}
-                    onClick={() => setRating(value)}
-                  >{value}</button>
-                ))}
-              </div>
-            </fieldset>
-            <label>
-              Message
-              <textarea
-                required
-                minLength={8}
-                maxLength={1000}
-                rows={5}
-                value={message}
-                onChange={(event) => setMessage(event.target.value)}
-                placeholder="Describe what could be clearer or safer."
-              />
-              <small>{message.trim().length} / 1000</small>
-            </label>
-            <p className="feedback-privacy-note" role="note">
-              Do not enter personal medical details, prescriptions, patient names, phone numbers, or email addresses. The current page path is stored without query parameters.
-            </p>
-            {error && <p className="feedback-error" role="alert">{error}</p>}
-            <button type="submit" className="primary-button" disabled={busy}>{busy ? 'Submitting…' : 'Submit feedback'}</button>
-          </form>
-        )}
+        {content}
       </section>
     </div>
   )

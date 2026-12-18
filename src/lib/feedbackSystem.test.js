@@ -3,9 +3,10 @@ import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 
 test('feedback modal captures guarded fields and strips route query parameters', async () => {
-  const [modal, appShell] = await Promise.all([
+  const [modal, appShell, app] = await Promise.all([
     readFile(new URL('../components/feedback/FeedbackModal.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../components/layout/AppShell.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../App.jsx', import.meta.url), 'utf8'),
   ])
   assert.match(modal, /medicine_info/)
   assert.match(modal, /stock_accuracy/)
@@ -18,4 +19,9 @@ test('feedback modal captures guarded fields and strips route query parameters',
   assert.match(modal, /Do not enter personal medical details/)
   assert.match(appShell, /FeedbackModal/)
   assert.match(appShell, /setFeedbackOpen/)
+  assert.doesNotMatch(appShell, /unified-pos-feedback-trigger/)
+  assert.match(modal, /inline = false/)
+  assert.match(modal, /feedback-page/)
+  assert.match(app, /storeFeedbackWorkspaceGroup/)
+  assert.match(app, /active === feedbackWorkspacePage/)
 })

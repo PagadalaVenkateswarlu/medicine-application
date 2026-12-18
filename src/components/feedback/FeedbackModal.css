@@ -21,6 +21,14 @@
   box-shadow: 0 24px 60px rgb(15 23 42 / 24%);
 }
 
+.feedback-page {
+  width: min(760px, 100%);
+  max-height: none;
+  margin: 0 auto;
+  padding: clamp(20px, 3vw, 32px);
+  border-radius: 20px;
+}
+
 .feedback-modal header,
 .feedback-success {
   display: flex;
