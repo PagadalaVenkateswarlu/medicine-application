@@ -2,11 +2,11 @@
   position: fixed;
   z-index: 40;
   inset: 0 10px auto;
-  height: 5px;
+  height: 2px;
   overflow: hidden;
   border-radius: 999px;
-  background: #dbe7e5;
-  box-shadow: 0 1px 3px rgb(15 23 42 / 14%);
+  background: linear-gradient(90deg, rgb(15 118 110 / 12%), rgb(42 157 143 / 12%), rgb(245 158 11 / 12%), rgb(231 111 81 / 12%));
+  box-shadow: 0 1px 2px rgb(15 23 42 / 10%);
   pointer-events: none;
 }
 
@@ -24,7 +24,7 @@
 
 html:has(.storefront-theme-dark) .page-scroll-progress,
 html:has(.dark-theme) .page-scroll-progress {
-  background: #344a40;
+  background: linear-gradient(90deg, rgb(15 118 110 / 22%), rgb(94 234 212 / 22%), rgb(251 191 36 / 22%), rgb(251 113 133 / 22%));
 }
 
 html:has(.storefront-theme-dark) .page-scroll-progress > span,
@@ -44,7 +44,7 @@ html[data-theme="high-contrast"] .page-scroll-progress > span {
 @media (max-width: 600px) {
   .page-scroll-progress {
     inset-inline: 8px;
-    height: 4px;
+    height: 2px;
   }
 }
 

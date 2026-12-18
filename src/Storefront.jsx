@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowUpRight, BadgePercent, Camera, MapPin, QrCode, Search } from 'lucide-react'
 import {
   applyActionCode,
@@ -458,9 +459,41 @@ function getDirectionsUrl(store) {
     : ''
 }
 
-function CustomerThemeControls({ theme, palette, paletteOpen, paletteRef, onToggleTheme, onTogglePalette, onChoosePalette, showTheme = true }) {
+function CustomerThemeControls({ theme, palette, paletteOpen, paletteRef, paletteMenuRef, onToggleTheme, onTogglePalette, onChoosePalette, showTheme = true }) {
   const { t } = useLocalization()
   const themeAction = t(theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode')
+  const [paletteMenuPosition, setPaletteMenuPosition] = useState(null)
+
+  useLayoutEffect(() => {
+    if (!paletteOpen) return undefined
+
+    function updatePaletteMenuPosition() {
+      const toggle = paletteRef.current?.querySelector('.storefront-palette-toggle')
+      const menu = paletteMenuRef.current
+      if (!toggle || !menu) return
+
+      const toggleRect = toggle.getBoundingClientRect()
+      const menuRect = menu.getBoundingClientRect()
+      const left = Math.max(8, Math.min(window.innerWidth - menuRect.width - 8, toggleRect.right - menuRect.width))
+      const belowTop = toggleRect.bottom + 8
+      const top = belowTop + menuRect.height <= window.innerHeight - 8
+        ? belowTop
+        : Math.max(8, toggleRect.top - menuRect.height - 8)
+
+      setPaletteMenuPosition((current) => (
+        current?.left === left && current?.top === top ? current : { left, top }
+      ))
+    }
+
+    updatePaletteMenuPosition()
+    window.addEventListener('resize', updatePaletteMenuPosition)
+    document.addEventListener('scroll', updatePaletteMenuPosition, true)
+    return () => {
+      window.removeEventListener('resize', updatePaletteMenuPosition)
+      document.removeEventListener('scroll', updatePaletteMenuPosition, true)
+    }
+  }, [paletteOpen, paletteMenuRef, paletteRef])
+
   return <>
     {showTheme && <button
       type="button"
@@ -490,20 +523,29 @@ function CustomerThemeControls({ theme, palette, paletteOpen, paletteRef, onTogg
           <circle cx="7.5" cy="11.5" r="1" /><circle cx="10" cy="7.5" r="1" /><circle cx="14.5" cy="7.5" r="1" />
         </svg>
       </button>
-      {paletteOpen && <div className="storefront-palette-menu">
-        <strong>{t('Customer colors')}</strong>
-        <span>{t('Choose an accent palette')}</span>
-        {paletteOptions.map(([value, label, color]) => <button
-          key={value}
-          type="button"
-          className={palette === value ? 'selected' : ''}
-          aria-pressed={palette === value}
-          onClick={() => onChoosePalette(value)}
-        >
-          <i style={{ background: color }} />{label}{palette === value && <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></svg>}
-        </button>)}
-      </div>}
     </div>
+      {paletteOpen && createPortal(
+        <div
+          ref={paletteMenuRef}
+          className={`storefront-palette-menu${theme === 'dark' ? ' storefront-theme-dark' : ''}`}
+          style={paletteMenuPosition
+            ? { left: `${paletteMenuPosition.left}px`, top: `${paletteMenuPosition.top}px` }
+            : { visibility: 'hidden' }}
+        >
+          <strong>{t('Customer colors')}</strong>
+          <span>{t('Choose an accent palette')}</span>
+          {paletteOptions.map(([value, label, color]) => <button
+            key={value}
+            type="button"
+            className={palette === value ? 'selected' : ''}
+            aria-pressed={palette === value}
+            onClick={() => onChoosePalette(value)}
+          >
+            <i style={{ background: color }} />{label}{palette === value && <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></svg>}
+          </button>)}
+        </div>,
+        document.body,
+      )}
   </>
 }
 
@@ -530,97 +572,123 @@ function StorefrontCategoryIcon({ category }) {
 }
 
 function StorefrontWelcomeIllustrationCreative() {
-  return <svg className="storefront-welcome-illustration" viewBox="0 0 620 520" role="img" aria-label="Creative illustration of a connected neighborhood pharmacy experience">
+  return <svg className="storefront-welcome-illustration" viewBox="0 0 900 300" role="img" aria-label="Creative illustration of a connected neighborhood pharmacy experience">
     <defs>
       <linearGradient id="creative-welcome-bg" x1="0" y1="0" x2="1" y2="1">
-        <stop stopColor="#e7f8f2" />
-        <stop offset=".55" stopColor="#f8f2ee" />
-        <stop offset="1" stopColor="#dde9fb" />
+        <stop stopColor="#e8f7f1" />
+        <stop offset=".58" stopColor="#f6f5ee" />
+        <stop offset="1" stopColor="#e8eefb" />
       </linearGradient>
-      <linearGradient id="creative-welcome-green" x1="0" y1="0" x2="1" y2="1">
-        <stop stopColor="#2f9b78" />
-        <stop offset="1" stopColor="#0f5e52" />
+      <linearGradient id="creative-welcome-store" x1="0" y1="0" x2="1" y2="1">
+        <stop stopColor="#38a889" />
+        <stop offset="1" stopColor="#126b5c" />
       </linearGradient>
-      <linearGradient id="creative-welcome-orange" x1="0" y1="0" x2="1" y2="1">
-        <stop stopColor="#ffc583" />
-        <stop offset="1" stopColor="#df7d55" />
+      <linearGradient id="creative-welcome-route" x1="0" y1="0" x2="1" y2="0">
+        <stop stopColor="#76b69b" />
+        <stop offset="1" stopColor="#8e9dc9" />
       </linearGradient>
       <filter id="creative-welcome-shadow" x="-40%" y="-40%" width="180%" height="180%">
-        <feDropShadow dx="0" dy="18" stdDeviation="16" floodColor="#315846" floodOpacity=".18" />
+        <feDropShadow dx="0" dy="9" stdDeviation="9" floodColor="#315846" floodOpacity=".16" />
       </filter>
     </defs>
-    <rect x="12" y="12" width="596" height="496" rx="48" fill="url(#creative-welcome-bg)" />
-    <circle cx="492" cy="110" r="74" fill="#fff" opacity=".48" />
-    <circle cx="116" cy="414" r="92" fill="#fff" opacity=".38" />
-    <path d="M54 368C126 302 199 284 279 309c76 24 124 18 242-42" fill="none" stroke="#93bfa9" strokeDasharray="8 12" strokeLinecap="round" strokeWidth="3" opacity=".7" />
-    <g filter="url(#creative-welcome-shadow)">
-      <path d="m138 356 160-92 158 92-158 92Z" fill="#f8fcfa" stroke="#c6dad0" strokeWidth="3" />
-      <path d="m298 264 158 92v32l-158 90Z" fill="#d6e6de" />
-      <path d="m138 356 160 92v30l-160-90Z" fill="#eaf3ee" />
-      <path d="M172 352h250v118H172Z" fill="#fff" stroke="#bed7cb" strokeWidth="3" />
-      <path d="M172 352h250l-34-48H206Z" fill="#1d7562" />
-      <path d="M206 304h182l-24-34H230Z" fill="#2f9b78" />
-      <rect x="227" y="330" width="140" height="70" rx="12" fill="#edf7f2" />
-      <path d="M297 344v42m-21-21h42" stroke="#1d7562" strokeLinecap="round" strokeWidth="8" />
-      <rect x="213" y="405" width="58" height="45" rx="9" fill="#dfece6" />
-      <rect x="323" y="405" width="58" height="45" rx="9" fill="#dfece6" />
-      <path d="M213 424h58m52 0h58" stroke="#87a697" strokeLinecap="round" strokeWidth="4" />
+    <rect x="8" y="8" width="884" height="284" rx="34" fill="url(#creative-welcome-bg)" />
+    <circle cx="745" cy="66" r="94" fill="#fff" opacity=".38" />
+    <circle cx="120" cy="265" r="76" fill="#fff" opacity=".36" />
+    <path d="M381 225c88 7 110-88 206-68 60 12 70 68 148 53" fill="none" stroke="url(#creative-welcome-route)" strokeDasharray="8 12" strokeLinecap="round" strokeWidth="5" />
+    <g opacity=".62" fill="#fff">
+      <path d="M494 85h48v98h-48zM548 110h57v73h-57zM773 105h38v78h-38z" />
+      <path d="M504 99h10v13h-10zm20 0h10v13h-10zm-20 23h10v13h-10zm20 0h10v13h-10zm35 2h10v13h-10zm21 0h10v13h-10zm-21 22h10v13h-10zm21 0h10v13h-10z" fill="#b5cec2" />
     </g>
     <g filter="url(#creative-welcome-shadow)">
-      <circle cx="304" cy="182" r="48" fill="url(#creative-welcome-orange)" />
-      <path d="M267 177c8-46 31-65 67-50 23 10 32 31 24 54-24-14-54-15-91-4Z" fill="#253d35" />
-      <path d="M279 196c13 32 53 40 76 17 10-10 15-24 13-39-28 10-57 17-89 22Z" fill="#efc5a7" />
-      <path d="M242 268c19-43 104-43 123 0l14 116H228Z" fill="url(#creative-welcome-green)" />
-      <path d="M272 262h64l13 122h-90Z" fill="#f8fcfa" />
-      <path d="M304 262v122" stroke="#bcd5c8" strokeWidth="4" />
-      <circle cx="304" cy="292" r="10" fill="#b88871" />
-      <path d="M304 302v37" stroke="#2f9b78" strokeLinecap="round" strokeWidth="6" />
-      <circle cx="304" cy="343" r="7" fill="#2f9b78" />
-      <g transform="translate(250 286) rotate(-8 42 58)">
-        <rect width="84" height="118" rx="16" fill="#fff" stroke="#a8c6ba" strokeWidth="4" />
-        <rect x="14" y="17" width="56" height="57" rx="10" fill="#e5f4ed" />
-        <path d="M42 27v37m-18-18h36" stroke="#2f9b78" strokeLinecap="round" strokeWidth="7" />
-        <rect x="19" y="88" width="46" height="7" rx="3.5" fill="#bed4c8" />
-      </g>
+      <rect x="86" y="88" width="285" height="155" rx="20" fill="#fff" />
+      <path d="M86 129h285v20H86z" fill="#f1bc72" />
+      <path d="M86 129h47v20H86zm95 0h47v20h-47zm95 0h48v20h-48z" fill="#fff6e8" />
+      <path d="M111 104h235l-21-30H132z" fill="url(#creative-welcome-store)" />
+      <rect x="112" y="149" width="233" height="94" rx="5" fill="#f4faf6" />
+      <rect x="136" y="167" width="82" height="76" rx="8" fill="#dcefe6" />
+      <path d="M171 180v49m-24-24h48" stroke="#16836e" strokeLinecap="round" strokeWidth="9" />
+      <rect x="235" y="165" width="86" height="78" rx="7" fill="#d7e5ef" />
+      <path d="M235 178h86m-86 12h86" stroke="#fff" strokeWidth="6" />
+      <path d="M253 225v-20m20 20v-28m20 28v-15" stroke="#7195b4" strokeLinecap="round" strokeWidth="8" />
+      <rect x="180" y="51" width="100" height="26" rx="13" fill="#fff" />
+      <path d="M198 58v12m-6-6h12" stroke="#21836d" strokeLinecap="round" strokeWidth="3" />
+      <path d="M220 60h42m-42 7h30" stroke="#8ba99a" strokeLinecap="round" strokeWidth="3" />
     </g>
     <g filter="url(#creative-welcome-shadow)">
-      <g transform="translate(86 136)">
-        <rect width="118" height="92" rx="24" fill="#fff" />
-        <circle cx="30" cy="30" r="20" fill="#eef7f3" />
-        <path d="M30 18v24m-12-12h24" stroke="#e77869" strokeLinecap="round" strokeWidth="6" />
-        <rect x="64" y="21" width="36" height="9" rx="4.5" fill="#7ea394" />
-        <rect x="64" y="39" width="27" height="7" rx="3.5" fill="#d1ded8" />
-        <path d="M18 68c25-14 53-14 82 0" fill="none" stroke="#b9d3c7" strokeLinecap="round" strokeWidth="6" />
-      </g>
-      <g transform="translate(438 120)">
-        <rect width="118" height="94" rx="24" fill="#fff" />
-        <rect x="16" y="16" width="86" height="62" rx="14" fill="#eaf3fb" />
-        <path d="M29 62V42m16 20V32m16 30V46m16 16V36" stroke="#4d719e" strokeLinecap="round" strokeWidth="8" />
-      </g>
-      <g transform="translate(90 282)">
-        <rect width="126" height="88" rx="24" fill="#fff" />
-        <circle cx="32" cy="44" r="22" fill="#f7e9df" />
-        <path d="M32 30c-10 9-13 18-6 28m6-28c10 9 13 18 6 28" fill="none" stroke="#d78758" strokeLinecap="round" strokeWidth="5" />
-        <rect x="68" y="28" width="40" height="9" rx="4.5" fill="#7ea394" />
-        <rect x="68" y="47" width="30" height="7" rx="3.5" fill="#d1ded8" />
-      </g>
-      <g transform="translate(424 278)">
-        <rect width="126" height="90" rx="24" fill="#fff" />
-        <circle cx="32" cy="45" r="22" fill="#edf7f2" />
-        <path d="M32 32v26m-13-13h26" stroke="#2f9b78" strokeLinecap="round" strokeWidth="6" />
-        <rect x="68" y="29" width="40" height="9" rx="4.5" fill="#7ea394" />
-        <rect x="68" y="48" width="32" height="7" rx="3.5" fill="#d1ded8" />
-      </g>
+      <circle cx="582" cy="124" r="28" fill="#fff" stroke="#8bbba4" strokeWidth="5" />
+      <path d="M582 110v28m-14-14h28" stroke="#e77e6e" strokeLinecap="round" strokeWidth="6" />
+      <path d="M582 152c0 23 26 34 26 54a26 26 0 1 1-52 0c0-20 26-31 26-54Z" fill="#287d69" />
+      <circle cx="582" cy="205" r="8" fill="#fff" />
     </g>
-    <g fill="#fff" stroke="#70a58e" strokeWidth="3">
-      <circle cx="92" cy="96" r="16" /><path d="M92 86v20m-10-10h20" />
-      <circle cx="532" cy="92" r="16" /><path d="M532 82v20m-10-10h20" />
+    <g filter="url(#creative-welcome-shadow)">
+      <rect x="663" y="133" width="163" height="102" rx="18" fill="#fff" />
+      <rect x="679" y="149" width="52" height="68" rx="12" fill="#eaf5ee" />
+      <rect x="745" y="149" width="65" height="8" rx="4" fill="#719786" />
+      <rect x="745" y="166" width="49" height="7" rx="3.5" fill="#d2dfd8" />
+      <rect x="745" y="185" width="57" height="7" rx="3.5" fill="#d2dfd8" />
+      <path d="M705 164v38m-19-19h38" stroke="#21836d" strokeLinecap="round" strokeWidth="7" />
+      <path d="M756 207h46" stroke="#edb46f" strokeLinecap="round" strokeWidth="7" />
+    </g>
+    <g fill="#fff" stroke="#8bbba4" strokeWidth="3">
+      <circle cx="410" cy="83" r="16" /><path d="M410 74v18m-9-9h18" />
+      <circle cx="851" cy="86" r="14" /><path d="M851 78v16m-8-8h16" />
     </g>
   </svg>
 }
 
 function StorefrontWelcomeIllustration() {
   return <StorefrontWelcomeIllustrationCreative />
+}
+
+function StorefrontLocationCareIllustration() {
+  return <svg className="storefront-location-care-illustration" viewBox="0 0 720 230" aria-hidden="true">
+    <defs>
+      <linearGradient id="location-care-bg" x1="0" y1="0" x2="1" y2="1">
+        <stop stopColor="#e4f4eb" />
+        <stop offset=".58" stopColor="#f7f1e8" />
+        <stop offset="1" stopColor="#e8eef8" />
+      </linearGradient>
+      <linearGradient id="location-care-awning" x1="0" y1="0" x2="1" y2="1">
+        <stop stopColor="#54b394" />
+        <stop offset="1" stopColor="#167664" />
+      </linearGradient>
+      <filter id="location-care-shadow" x="-30%" y="-30%" width="160%" height="170%">
+        <feDropShadow dx="0" dy="8" stdDeviation="8" floodColor="#315846" floodOpacity=".14" />
+      </filter>
+    </defs>
+    <rect width="720" height="230" rx="24" fill="url(#location-care-bg)" />
+    <circle cx="605" cy="48" r="52" fill="#fff" opacity=".58" />
+    <path d="M0 176c100-40 176 8 268-7 93-15 143-43 240-20 87 20 141 1 212-18v99H0Z" fill="#d5eadc" opacity=".72" />
+    <path d="M126 174c61-42 121-42 190 0s112 38 178-4" fill="none" stroke="#81b7a0" strokeDasharray="7 11" strokeLinecap="round" strokeWidth="4" />
+    <g filter="url(#location-care-shadow)">
+      <rect x="454" y="75" width="184" height="105" rx="13" fill="#fff" />
+      <path d="M444 83h204l-17-31H461Z" fill="url(#location-care-awning)" />
+      <path d="M462 83h36v19h-36zm72 0h36v19h-36zm72 0h32v19h-32z" fill="#fff4e3" />
+      <rect x="475" y="110" width="49" height="70" rx="7" fill="#e5f3eb" />
+      <path d="M500 122v34m-17-17h34" stroke="#16836e" strokeLinecap="round" strokeWidth="7" />
+      <rect x="543" y="111" width="72" height="8" rx="4" fill="#87a99a" />
+      <rect x="543" y="129" width="57" height="7" rx="3.5" fill="#d5e1da" />
+      <rect x="543" y="146" width="64" height="7" rx="3.5" fill="#d5e1da" />
+    </g>
+    <g filter="url(#location-care-shadow)">
+      <circle cx="192" cy="111" r="22" fill="#f3c9a8" />
+      <path d="M168 109c0-20 11-32 26-32 12 0 22 9 23 25-8-4-15-10-19-17-6 10-17 17-30 18Z" fill="#354d43" />
+      <path d="M154 174c2-29 17-44 38-44s36 15 38 44Z" fill="#d98670" />
+      <path d="M182 142h19v32h-19z" fill="#fff" />
+      <path d="M192 149v18m-9-9h18" stroke="#30846d" strokeLinecap="round" strokeWidth="4" />
+    </g>
+    <g filter="url(#location-care-shadow)">
+      <circle cx="358" cy="106" r="25" fill="#fff" stroke="#89bba3" strokeWidth="5" />
+      <path d="M358 93v26m-13-13h26" stroke="#e77e6e" strokeLinecap="round" strokeWidth="5" />
+      <path d="M358 132c0 20 22 29 22 46a22 22 0 1 1-44 0c0-17 22-26 22-46Z" fill="#287d69" />
+      <circle cx="358" cy="178" r="6" fill="#fff" />
+    </g>
+    <g fill="#fff" stroke="#8bbba4" strokeWidth="3">
+      <circle cx="83" cy="70" r="13" /><path d="M83 63v14m-7-7h14" />
+      <circle cx="674" cy="120" r="11" /><path d="M674 114v12m-6-6h12" />
+    </g>
+    <path d="M91 196c7-18 17-26 30-26m-9 28c6-11 13-16 23-17m500 13c-5-17-14-25-27-27m10 30c-5-10-11-15-20-17" fill="none" stroke="#78a88a" strokeLinecap="round" strokeWidth="4" />
+  </svg>
 }
 
 export function StorefrontWelcomeIllustrationLegacy() {
@@ -1320,6 +1388,7 @@ export function CustomerStorefront() {
   })
   const [paletteOpen, setPaletteOpen] = useState(false)
   const paletteRef = useRef(null)
+  const paletteMenuRef = useRef(null)
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [authPanelOpen, setAuthPanelOpen] = useState(() => window.location.hash === '#customer-account')
   const pendingMedicineShareNavigation = useRef(false)
@@ -1790,7 +1859,9 @@ export function CustomerStorefront() {
     if (!paletteOpen) return undefined
 
     function dismissOutside(event) {
-      if (!paletteRef.current?.contains(event.target)) setPaletteOpen(false)
+      if (!paletteRef.current?.contains(event.target) && !paletteMenuRef.current?.contains(event.target)) {
+        setPaletteOpen(false)
+      }
     }
 
     function dismissOnEscape(event) {
@@ -3071,6 +3142,7 @@ export function CustomerStorefront() {
             palette={palette}
             paletteOpen={paletteOpen}
             paletteRef={paletteRef}
+            paletteMenuRef={paletteMenuRef}
             onToggleTheme={switchTheme}
             onTogglePalette={() => setPaletteOpen((open) => !open)}
             onChoosePalette={choosePalette}
@@ -3078,10 +3150,10 @@ export function CustomerStorefront() {
           />
         </div>
         <div className="storefront-header-customer-actions">
-          <CustomerRequestCartButton
+          {account && <CustomerRequestCartButton
             count={Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}
             onClick={openCustomerRequestCart}
-          />
+          />}
           {account
             ? <CustomerSessionActions customerName={customerName} onSignOut={customerSignOut} />
             : <CustomerSignInButton onClick={openCustomerAccount} />}
@@ -3106,29 +3178,35 @@ export function CustomerStorefront() {
           <span className="storefront-location-welcome-note">{t('Illustrated care experience')}</span>
         </div>
       </div>
-      <section className="storefront-location-select" aria-label={t('Choose your search location')}>
-        <p className="storefront-eyebrow">{t('START WITH YOUR AREA')}</p>
-        <div className="storefront-location-actions">
-          <button type="button" className="storefront-button storefront-location-action" onClick={useCurrentLocation} disabled={busy}>
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-12a7 7 0 0 0-14 0c0 5.9 7 12 7 12Z" /><circle cx="12" cy="9" r="2.4" /></svg>
-            <span>{busy ? t('Getting location…') : t('Use my current location')}</span>
-          </button>
-          <button type="button" className="storefront-button secondary storefront-location-action" onClick={() => { setShowMap(true); setError('') }} disabled={busy}>
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z" /><path d="M9 3v15m6-12v15" /></svg>
-            <span>{t('Search or pin a map location')}</span>
-          </button>
-        </div>
-        <form className="storefront-area-search" onSubmit={chooseArea}>
-          <label htmlFor="storefront-region">{t('Or enter a city or locality')}</label>
-          <div className="storefront-area-search-fields">
-            <div className="storefront-inline-voice-field"><input id="storefront-region" aria-label={t('City or locality')} value={region} onChange={(event) => setRegion(event.target.value)} placeholder={t('City, town, or locality')} minLength="2" maxLength="120" required /></div>
-            <input aria-label={t('Pincode')} value={postalCode} onChange={(event) => setPostalCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder={t('Pincode')} inputMode="numeric" pattern="[0-9]{6}" maxLength="6" />
-            <button className="storefront-button secondary storefront-area-submit" disabled={busy}><span>{t('Use this area')}</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></button>
+      <div className="storefront-location-panel">
+        <section className="storefront-location-select" aria-label={t('Choose your search location')}>
+          <p className="storefront-eyebrow">{t('START WITH YOUR AREA')}</p>
+          <div className="storefront-location-actions">
+            <button type="button" className="storefront-button storefront-location-action" onClick={useCurrentLocation} disabled={busy}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-12a7 7 0 0 0-14 0c0 5.9 7 12 7 12Z" /><circle cx="12" cy="9" r="2.4" /></svg>
+              <span>{busy ? t('Getting location…') : t('Use my current location')}</span>
+            </button>
+            <button type="button" className="storefront-button secondary storefront-location-action" onClick={() => { setShowMap(true); setError('') }} disabled={busy}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z" /><path d="M9 3v15m6-12v15" /></svg>
+              <span>{t('Search or pin a map location')}</span>
+            </button>
           </div>
-        </form>
-        <p className="storefront-location-privacy">{t('Location access is optional. Coordinates selected from your device or map are used only for this search and are not saved to your account. Google Maps may process place searches.')}</p>
-        {showMap && <GoogleLocationPicker selectedLocation={nearbyMode ? nearbyLocation : null} stores={catalog} onLocationSelect={chooseMapLocation} />}
-      </section>
+          <form className="storefront-area-search" onSubmit={chooseArea}>
+            <label htmlFor="storefront-region">{t('Or enter a city or locality')}</label>
+            <div className="storefront-area-search-fields">
+              <div className="storefront-inline-voice-field"><input id="storefront-region" aria-label={t('City or locality')} value={region} onChange={(event) => setRegion(event.target.value)} placeholder={t('City, town, or locality')} minLength="2" maxLength="120" required /></div>
+              <input aria-label={t('Pincode')} value={postalCode} onChange={(event) => setPostalCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder={t('Pincode')} inputMode="numeric" pattern="[0-9]{6}" maxLength="6" />
+              <button className="storefront-button secondary storefront-area-submit" disabled={busy}><span>{t('Use this area')}</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></button>
+            </div>
+          </form>
+          <p className="storefront-location-privacy">{t('Location access is optional. Coordinates selected from your device or map are used only for this search and are not saved to your account. Google Maps may process place searches.')}</p>
+          {showMap && <GoogleLocationPicker selectedLocation={nearbyMode ? nearbyLocation : null} stores={catalog} onLocationSelect={chooseMapLocation} />}
+        </section>
+        <div className="storefront-location-care-art" role="img" aria-label={t('Find a pharmacy near you.')}>
+          <span>{t('Find a pharmacy near you.')}</span>
+          <StorefrontLocationCareIllustration />
+        </div>
+      </div>
       <div className="storefront-location-benefits" aria-label={t('How the marketplace works')}>
         <article><span>01</span><div><h2>{t('Choose your area')}</h2><p>{t('Search a city or locality, use your current location, or pin a map area.')}</p></div></article>
         <article><span>02</span><div><h2>{t('Explore listed products')}</h2><p>{t('Listings, availability, and prices are supplied by participating pharmacies and can change.')}</p></div></article>
@@ -3260,6 +3338,7 @@ export function CustomerStorefront() {
             palette={palette}
             paletteOpen={paletteOpen}
             paletteRef={paletteRef}
+            paletteMenuRef={paletteMenuRef}
             onToggleTheme={switchTheme}
             onTogglePalette={() => setPaletteOpen((open) => !open)}
             onChoosePalette={choosePalette}
@@ -3274,10 +3353,6 @@ export function CustomerStorefront() {
           <CustomerSessionActions customerName={customerName} onSignOut={customerSignOut} />
         </div>}
         {!account && <div className="storefront-header-customer-actions">
-          <CustomerRequestCartButton
-            count={Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}
-            onClick={openCustomerRequestCart}
-          />
           <CustomerSignInButton onClick={openCustomerAccount} />
         </div>}
       </div>

@@ -438,6 +438,7 @@ strong, b { font-weight: 700; }
 .auth-page { position: relative; min-height: 100vh; display: grid; grid-template-columns: minmax(400px, 1.08fr) minmax(420px, .92fr); background: #fff; color: #34423a; }
 .auth-story { position: relative; min-height: 100vh; overflow: hidden; padding: 16px 8.5% 22px; background: radial-gradient(ellipse at 12% 18%, #d7eddf, transparent 56%), radial-gradient(ellipse at 86% 76%, #e8def755, transparent 52%), radial-gradient(ellipse at 72% 18%, #f6e5d555, transparent 48%), #eff4ed; background-size: 200% 200%; animation: ambient-color-drift 32s ease-in-out infinite; display: flex; flex-direction: column; }
 .auth-top { display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 2; }
+.auth-top:has(.auth-palette-wrap > button[aria-expanded="true"]) { z-index: 6; }
 .auth-global-actions { position: absolute; z-index: 5; top: 10px; right: 24px; display: flex; align-items: center; gap: 12px; }
 .auth-global-actions .theme-toggle { color: var(--accent); }
 .auth-top .medv-brand-mark { width: 44px; height: 44px; flex-basis: 44px; }
