@@ -605,8 +605,14 @@
   #root .app-shell .topbar-actions {
     flex-wrap: nowrap;
     gap: 4px;
-    overflow-x: auto;
-    scrollbar-width: none;
+    overflow: visible;
+  }
+
+  #root .app-shell .palette-menu {
+    top: 54px;
+    left: -10px;
+    right: auto;
+    width: min(194px, calc(100vw - 16px));
   }
 
   #root .app-shell .tour-button {
@@ -640,6 +646,15 @@
 
   #root .auth-page .auth-form-wrap {
     border-radius: 18px;
+  }
+}
+
+@media (min-width: 621px) and (max-width: 633px) {
+  #root .app-shell .palette-menu {
+    position: fixed;
+    top: 72px;
+    left: auto;
+    right: 8px;
   }
 }
 
@@ -5903,23 +5918,44 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
 
 @media (max-width: 680px) {
   #root .storefront-page:has(.storefront-location-landing) .storefront-header.storefront-header-location-only {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    overflow: visible;
   }
 
-  #root .storefront-page:has(.storefront-location-landing) .storefront-header.storefront-header-location-only > .storefront-brand,
-  #root .storefront-page:has(.storefront-location-landing) .storefront-header.storefront-header-location-only .storefront-header-actions {
-    flex: 0 0 auto;
-    flex-wrap: nowrap;
+  #root .storefront-page:has(.storefront-location-landing) .storefront-header.storefront-header-location-only > .storefront-brand {
+    min-width: 0;
+    justify-self: start;
   }
 
   #root .storefront-page:has(.storefront-location-landing) .storefront-header.storefront-header-location-only .storefront-header-actions {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    overflow: visible;
+  }
+
+  #root .storefront-page:has(.storefront-location-landing) .storefront-header.storefront-header-location-only .storefront-header-preferences {
+    width: 100%;
+    min-width: 0;
     flex-wrap: nowrap;
-    overflow-x: auto;
+    justify-content: space-between;
+  }
+
+  #root .storefront-page:has(.storefront-location-landing) .storefront-header.storefront-header-location-only .storefront-header-customer-actions {
+    width: 100%;
+    min-width: 0;
+    justify-content: stretch;
+  }
+
+  #root .storefront-page:has(.storefront-location-landing) .storefront-header.storefront-header-location-only .storefront-customer-signin {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
   }
 
   #root .storefront-page:has(.storefront-location-landing) .storefront-header.storefront-header-location-only .app-language-selector {
@@ -5937,5 +5973,182 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
     grid-column: auto;
     min-width: 104px;
     padding-inline: 8px;
+  }
+}
+
+@media (max-width: 680px) {
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 10px 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "brand"
+      "location"
+      "search"
+      "actions";
+    gap: 8px;
+    overflow: visible;
+  }
+
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search > .storefront-brand {
+    grid-area: brand;
+    width: max-content;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-location-wrap {
+    grid-area: location;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-location {
+    width: 100%;
+    min-width: 0;
+  }
+
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-search-bar {
+    grid-area: search;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
+  }
+
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-actions {
+    grid-area: actions;
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+  }
+
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-preferences {
+    width: 100%;
+    min-width: 0;
+    flex: 0 1 auto;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-customer-actions {
+    width: 100%;
+    min-width: 0;
+    flex: 0 1 auto;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search .accessibility-controls.accessibility-controls-compact {
+    width: 111px;
+    min-width: 111px;
+    flex: 0 0 111px;
+  }
+
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search .app-language-selector {
+    width: 76px;
+    min-width: 76px;
+    flex: 0 0 76px;
+  }
+
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search .storefront-theme-toggle,
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search .storefront-palette-wrap {
+    width: 42px;
+    min-width: 42px;
+    flex: 0 0 42px;
+  }
+
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search .storefront-customer-signin {
+    width: max-content;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 360px) {
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-preferences {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+
+@media (min-width: 681px) and (max-width: 980px) {
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search .storefront-header-search-bar {
+    flex: 0 1 auto;
+  }
+}
+
+@media (min-width: 681px) and (max-width: 980px) {
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search {
+    overflow: visible;
+  }
+}
+
+@media (max-width: 340px) {
+  #root .storefront-page.storefront-customer-marketplace .storefront-palette-menu {
+    right: auto;
+    left: 0;
+    width: min(194px, calc(100vw - 26px));
+  }
+}
+
+@media (min-width: 681px) and (max-width: 980px) {
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search.storefront-header-location-only {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-areas:
+      "brand location"
+      "search search"
+      "actions actions";
+    align-items: center;
+    gap: 8px 12px;
+    overflow: visible;
+  }
+
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search.storefront-header-location-only > .storefront-brand {
+    grid-area: brand;
+    min-width: 0;
+  }
+
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search.storefront-header-location-only .storefront-header-location-wrap {
+    grid-area: location;
+    min-width: 0;
+  }
+
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search.storefront-header-location-only .storefront-header-search-bar {
+    grid-area: search;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-has-global-search.storefront-header-location-only .storefront-header-actions {
+    grid-area: actions;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    justify-self: stretch;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 980px) {
+  #root .storefront-page.storefront-customer-marketplace .storefront-header-search-bar {
+    z-index: 30;
   }
 }

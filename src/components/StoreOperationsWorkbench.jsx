@@ -185,6 +185,7 @@ export default function StoreOperationsWorkbench({ medicines = [], demoMode = fa
         label="Store operations tools"
         value={activeTab}
         onChange={selectTab}
+        className="specialized-workbench-tabs"
         tabs={tabs.map(([id, label]) => ({ id, label }))}
       />
 

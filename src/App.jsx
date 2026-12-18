@@ -1851,7 +1851,7 @@ function App() {
       <div className="sidebar-nav">
         {authRole === 'platform_admin' ? <div className="nav-group">
           <div className="nav-group-label">{t('ADMINISTRATION')}</div>
-          <button className={`nav-item ${active === 'Recall registry' ? 'active' : ''}`} onClick={() => navigateToSection('Recall registry')}>
+          <button className={`nav-item ${active === 'Recall registry' ? 'active' : ''}`} aria-label={t('Recall registry')} title={t('Recall registry')} onClick={() => navigateToSection('Recall registry')}>
             <Icon name="alert" size={17} /><span>{t('Recall registry')}</span>
           </button>
         </div> : <>
@@ -1864,6 +1864,7 @@ function App() {
                 role="tab"
                 aria-selected={activeWorkspaceId === group.id}
                 aria-controls="owner-workspace-panel"
+                aria-label={t(group.label)}
                 title={t(group.description)}
                 className={activeWorkspaceId === group.id ? 'is-active' : ''}
                 onClick={() => navigateToWorkspace(group.id)}
@@ -1889,7 +1890,7 @@ function App() {
             <div className="nav-group-label">{t(activeWorkspace.label)}</div>
             {activeWorkspace.items
               .filter(([label]) => authRole === 'owner' || staffCanAccessPage(label, staffPermissions))
-              .map(([label, icon]) => <button key={label} className={`nav-item ${active === label ? 'active' : ''}`} aria-current={active === label ? 'page' : undefined} onClick={() => navigateToSection(label)}>
+              .map(([label, icon]) => <button key={label} className={`nav-item ${active === label ? 'active' : ''}`} aria-label={t(label)} title={t(label)} aria-current={active === label ? 'page' : undefined} onClick={() => navigateToSection(label)}>
                 <Icon name={icon} size={17} /><span>{t(label)}</span>
                 {label === 'Out of stock' && outOfStock.length > 0 && <span className="nav-count">{outOfStock.length}</span>}
                 {label === 'Online orders' && <span className="nav-count nav-count-green">{onlineOrders.length}</span>}

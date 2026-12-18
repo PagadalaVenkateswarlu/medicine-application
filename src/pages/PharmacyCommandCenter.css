@@ -1,8 +1,7 @@
 .pharmacy-command-center {
-  min-height: calc(100dvh - 72px);
   display: grid;
   align-content: start;
-  gap: 14px;
+  gap: 16px;
 }
 
 .pharmacy-command-heading {
@@ -32,29 +31,29 @@
 .pharmacy-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .pharmacy-command-toolbar {
   display: grid;
-  grid-template-columns: minmax(260px, 420px) minmax(180px, 1fr) auto;
+  grid-template-columns: minmax(0, 1.25fr) minmax(180px, .8fr) auto;
   align-items: center;
-  gap: 10px;
-  padding: 8px;
+  gap: 12px;
+  padding: 10px;
   border: 1px solid var(--color-line);
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
   background: var(--color-paper);
   box-shadow: var(--shadow-card);
 }
 
 .pharmacy-command-search {
-  min-height: 36px;
+  min-height: 42px;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 9px;
+  gap: 9px;
+  padding: 0 12px;
   border: 1px solid var(--color-line);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   color: var(--color-muted);
   background: var(--color-page);
 }
@@ -66,11 +65,12 @@
   outline: 0;
   color: var(--color-ink);
   background: transparent;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .pharmacy-counter-sale {
-  min-height: 36px;
+  min-height: 42px;
+  padding-inline: 14px;
   white-space: nowrap;
 }
 
@@ -168,8 +168,19 @@
   .pharmacy-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
   .pharmacy-command-toolbar {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1180px) {
+  .pharmacy-command-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .pharmacy-command-toolbar .ui-modern-subtabs {
+    grid-column: 1 / -1;
   }
 }
 
@@ -177,9 +188,11 @@
   .pharmacy-kpi-grid {
     grid-template-columns: 1fr;
   }
+
   .pharmacy-command-heading {
     flex-direction: column;
   }
+
   .pharmacy-inspection-details div {
     grid-template-columns: 1fr;
   }
