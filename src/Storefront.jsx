@@ -3386,9 +3386,9 @@ export function CustomerStorefront() {
     <section className="storefront-hero storefront-home-hero" id="storefront-home">
       <div className="storefront-home-hero-content">
         <div className="storefront-home-hero-copy">
-          <p className="storefront-eyebrow">{t('YOUR NEIGHBOURHOOD PHARMACY DIRECTORY')}</p>
-          <h1>{t('Good health starts close to home.')}{account ? ` ${t('Welcome back')}, ${customerName}.` : ''}</h1>
-          <p className="storefront-home-hero-description">{t('Search nearby pharmacy listings, compare reported availability, and contact the store to confirm what you need.')}</p>
+          <p className="storefront-eyebrow">{t('Find care nearby')}</p>
+          <h1>{t('What do you need today?')}{account ? ` ${t('Welcome back')}, ${customerName}.` : ''}</h1>
+          <p className="storefront-home-hero-description">{t('Search medicines, check nearby pharmacy listings, and confirm availability directly with the store.')}</p>
           <form className="storefront-search" onSubmit={search}>
             <div className="storefront-search-input-wrap">
               <input
@@ -3439,7 +3439,6 @@ export function CustomerStorefront() {
     </section>
     <section className="storefront-quick-actions" aria-labelledby="storefront-quick-actions-title">
       <div className="storefront-quick-actions-heading">
-        <p className="storefront-eyebrow">QUICK ACTIONS</p>
         <h2 id="storefront-quick-actions-title">How can we help today?</h2>
       </div>
       <div className="storefront-quick-actions-grid">
