@@ -3150,12 +3150,14 @@ export function CustomerStorefront() {
           />
         </div>
         <div className="storefront-header-customer-actions">
-          {account && <CustomerRequestCartButton
-            count={Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}
-            onClick={openCustomerRequestCart}
-          />}
           {account
-            ? <CustomerSessionActions customerName={customerName} onSignOut={customerSignOut} />
+            ? <>
+                <CustomerRequestCartButton
+                  count={Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}
+                  onClick={openCustomerRequestCart}
+                />
+                <CustomerSessionActions customerName={customerName} onSignOut={customerSignOut} />
+              </>
             : <CustomerSignInButton onClick={openCustomerAccount} />}
         </div>
       </div>
@@ -3345,16 +3347,15 @@ export function CustomerStorefront() {
             showTheme
           />
         </div>
-        {account && <div className="storefront-header-customer-actions">
-          <CustomerRequestCartButton
-            count={Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}
-            onClick={openCustomerRequestCart}
-          />
-          <CustomerSessionActions customerName={customerName} onSignOut={customerSignOut} />
-        </div>}
-        {!account && <div className="storefront-header-customer-actions">
-          <CustomerSignInButton onClick={openCustomerAccount} />
-        </div>}
+        <div className="storefront-header-customer-actions">
+          {account ? <>
+            <CustomerRequestCartButton
+              count={Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}
+              onClick={openCustomerRequestCart}
+            />
+            <CustomerSessionActions customerName={customerName} onSignOut={customerSignOut} />
+          </> : <CustomerSignInButton onClick={openCustomerAccount} />}
+        </div>
       </div>
     </header>
     {activeStorefrontPage !== 'home' && <div className="storefront-header-home-row">

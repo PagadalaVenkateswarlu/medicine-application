@@ -59,6 +59,20 @@
 .specialized-workbench-tabs { display: flex; gap: 7px; overflow-x: auto; padding: 2px 0 7px; }
 .specialized-workbench-tabs button { flex: 0 0 auto; border: 1px solid #cbd6ce; border-radius: 999px; background: #fff; color: #43534a; padding: 8px 11px; font: inherit; font-size: 13px; font-weight: 700; }
 .specialized-workbench-tabs button.is-active { border-color: #397c64; background: #edf6ef; color: #285d44; }
+@media (max-width: 900px) {
+  #root .specialized-workbench .specialized-workbench-tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+    overflow: visible;
+  }
+  #root .specialized-workbench .specialized-workbench-tabs button {
+    min-width: 0;
+    height: auto;
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+  }
+}
 .specialized-workbench-panel, .specialized-feature-form { align-items: start; }
 .specialized-workbench-panel { display: grid; gap: 11px; }
 .specialized-workbench-panel > label:not(.specialized-workbench-consent), .specialized-workbench-file { display: grid; gap: 5px; font-size: 13px; font-weight: 700; }

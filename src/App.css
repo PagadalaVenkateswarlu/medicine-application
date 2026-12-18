@@ -2256,3 +2256,25 @@ body {
     min-height: calc(100dvh - 104px);
   }
 }
+
+@media (max-width: 980px) {
+  .inventory-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .inventory-search {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .toolbar-filters {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .new-medicine-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
