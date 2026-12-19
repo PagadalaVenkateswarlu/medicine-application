@@ -74,6 +74,65 @@ class Store(Base):
     )
 
 
+class MasterMedicineCatalog(Base):
+    __tablename__ = "medicine_master_catalog"
+    __table_args__ = (
+        UniqueConstraint("catalog_key", name="uq_medicine_master_catalog_key"),
+        CheckConstraint(
+            "gst_slab IN (0, 5, 12, 18)",
+            name="ck_medicine_master_catalog_gst_slab",
+        ),
+        CheckConstraint(
+            "schedule_type IN ('OTC','H','H1','OTHER','UNKNOWN')",
+            name="ck_medicine_master_catalog_schedule_type",
+        ),
+        Index(
+            "ix_medicine_master_catalog_salt_strength",
+            "generic_salt",
+            "strength",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    catalog_key: Mapped[str] = mapped_column(String(512), nullable=False)
+    canonical_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    generic_salt: Mapped[str] = mapped_column(String(240), nullable=False)
+    strength: Mapped[str] = mapped_column(String(80), nullable=False)
+    hsn_code: Mapped[str] = mapped_column(String(8), nullable=False)
+    gst_slab: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
+    schedule_type: Mapped[str] = mapped_column(String(12), nullable=False)
+    source_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class MasterMedicineCatalogQuarantine(Base):
+    __tablename__ = "medicine_master_catalog_quarantine"
+    __table_args__ = (
+        UniqueConstraint("catalog_key", name="uq_medicine_master_catalog_quarantine_key"),
+        CheckConstraint(
+            "schedule_type = 'X'",
+            name="ck_medicine_master_catalog_quarantine_schedule_x",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    catalog_key: Mapped[str] = mapped_column(String(512), nullable=False)
+    schedule_type: Mapped[str] = mapped_column(String(12), nullable=False)
+    source_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    record_payload: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    quarantined_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
 class PrivacySettings(Base):
     __tablename__ = "privacy_settings"
 
@@ -195,6 +254,10 @@ class Medicine(Base):
     __table_args__ = (
         UniqueConstraint("owner_id", "id", name="uq_medicines_owner_id"),
         Index("ix_medicines_owner_name", "owner_id", "name"),
+        CheckConstraint(
+            "storage_type IS NULL OR storage_type IN ('AMBIENT','COLD_CHAIN')",
+            name="ck_medicines_storage_type",
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -207,6 +270,7 @@ class Medicine(Base):
     strength: Mapped[str | None] = mapped_column(String(80))
     dosage_form: Mapped[str | None] = mapped_column(String(80))
     route: Mapped[str | None] = mapped_column(String(80))
+    storage_type: Mapped[str | None] = mapped_column(String(20))
     company: Mapped[str] = mapped_column(String(160), nullable=False, default="", server_default="")
     category: Mapped[str] = mapped_column(String(80), nullable=False, default="Other", server_default="Other")
     stock: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
@@ -246,6 +310,7 @@ class MedicineBatch(Base):
             "batch_number",
             name="uq_medicine_batches_store_medicine_number",
         ),
+        UniqueConstraint("store_id", "id", name="uq_medicine_batches_store_id"),
         CheckConstraint(
             "length(trim(batch_number)) > 0",
             name="ck_medicine_batches_batch_number_nonempty",
@@ -344,8 +409,33 @@ class Sale(Base):
             ["customers.owner_id", "customers.id"],
             name="fk_sales_customer_same_owner",
         ),
+        ForeignKeyConstraint(
+            ["owner_id", "batch_id"],
+            ["medicine_batches.store_id", "medicine_batches.id"],
+            name="fk_sales_batch_same_store",
+            ondelete="RESTRICT",
+        ),
         Index("ix_sales_owner_created", "owner_id", "created_at"),
         Index("ix_sales_owner_customer", "owner_id", "customer_id"),
+        Index("ix_sales_owner_batch_created", "owner_id", "batch_id", "created_at"),
+        CheckConstraint(
+            "gst_slab IS NULL OR gst_slab IN (0, 5, 12, 18)",
+            name="ck_sales_gst_slab_supported",
+        ),
+        CheckConstraint(
+            "schedule_type IS NULL OR schedule_type IN ('OTC','H','H1','OTHER','UNKNOWN')",
+            name="ck_sales_schedule_type",
+        ),
+        CheckConstraint(
+            "schedule_type IS NULL OR schedule_type NOT IN ('H','H1') OR "
+            "(length(trim(coalesce(prescriber_name, ''))) > 0 AND "
+            "length(trim(coalesce(prescriber_registration_number, ''))) > 0)",
+            name="ck_sales_controlled_prescriber_details",
+        ),
+        CheckConstraint(
+            "quantity_unit IS NULL OR quantity_unit IN ('tablet','strip')",
+            name="ck_sales_quantity_unit",
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -357,8 +447,19 @@ class Sale(Base):
     medicine_name: Mapped[str] = mapped_column(String(160), nullable=False)
     company: Mapped[str] = mapped_column(String(160), nullable=False, default="", server_default="")
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
-    unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 6), nullable=False)
+    quantity_unit: Mapped[str | None] = mapped_column(String(12))
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    gst_slab: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    batch_id: Mapped[int | None] = mapped_column(Integer)
+    batch_number_snapshot: Mapped[str | None] = mapped_column(String(80))
+    batch_expiry_snapshot: Mapped[date | None] = mapped_column(Date)
+    schedule_type: Mapped[str | None] = mapped_column(String(12))
+    prescriber_name: Mapped[str | None] = mapped_column(String(160))
+    prescriber_registration_number: Mapped[str | None] = mapped_column(String(80))
+    taxable_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    cgst_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    sgst_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     customer_id: Mapped[int | None] = mapped_column(BigInteger, index=True)
     customer_data_anonymized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
@@ -369,7 +470,13 @@ class Sale(Base):
 
 class Purchase(Base):
     __tablename__ = "purchases"
-    __table_args__ = (Index("ix_purchases_owner_created", "owner_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_purchases_owner_created", "owner_id", "created_at"),
+        CheckConstraint(
+            "quantity_unit IS NULL OR quantity_unit IN ('tablet','strip')",
+            name="ck_purchases_quantity_unit",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     owner_id: Mapped[str] = mapped_column(
@@ -380,8 +487,9 @@ class Purchase(Base):
     medicine_name: Mapped[str] = mapped_column(String(160), nullable=False)
     company: Mapped[str] = mapped_column(String(160), nullable=False, default="", server_default="")
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
-    unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 6), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    quantity_unit: Mapped[str | None] = mapped_column(String(12))
     batch_number: Mapped[str | None] = mapped_column(Text)
     batch_expiry_date: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(
@@ -556,6 +664,10 @@ class OnlineOrder(Base):
         Index("ix_online_orders_owner_created", "owner_id", "created_at"),
         Index("ix_online_orders_customer_created", "customer_uid", "created_at"),
         Index("ix_online_orders_owner_status", "owner_id", "status"),
+        CheckConstraint(
+            "fulfillment_preference IN ('home_delivery','store_pickup')",
+            name="ck_online_orders_fulfillment_preference",
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -572,7 +684,11 @@ class OnlineOrder(Base):
     region: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     customer_name: Mapped[str] = mapped_column(String(100), nullable=False)
     customer_phone: Mapped[str] = mapped_column(String(32), nullable=False)
-    delivery_address: Mapped[str] = mapped_column(String(600), nullable=False)
+    delivery_address: Mapped[str | None] = mapped_column(String(600))
+    fulfillment_preference: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="home_delivery", server_default="home_delivery"
+    )
+    requested_fulfillment_window: Mapped[str | None] = mapped_column(String(120))
     customer_name_enc: Mapped[str | None] = mapped_column(Text)
     customer_phone_enc: Mapped[str | None] = mapped_column(Text)
     delivery_address_enc: Mapped[str | None] = mapped_column(Text)

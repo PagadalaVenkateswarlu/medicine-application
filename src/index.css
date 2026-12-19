@@ -182,15 +182,15 @@ html:has(.dark-theme)::-webkit-scrollbar-thumb {
   background: #849b8c;
 }
 
-html[data-theme="high-contrast"] {
+html[data-contrast="high"] {
   scrollbar-color: #000 #fff;
 }
 
-html[data-theme="high-contrast"]::-webkit-scrollbar-track {
+html[data-contrast="high"]::-webkit-scrollbar-track {
   background: #fff;
 }
 
-html[data-theme="high-contrast"]::-webkit-scrollbar-thumb {
+html[data-contrast="high"]::-webkit-scrollbar-thumb {
   border-color: #fff;
   background: #000;
 }
@@ -261,7 +261,7 @@ textarea:focus-visible {
   color: #134e4a;
 }
 
-html[data-theme="high-contrast"] {
+html[data-contrast="high"] {
   --ink: #000;
   --muted: #262626;
   --line: #4d4d4d;

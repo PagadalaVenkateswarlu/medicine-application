@@ -19,7 +19,7 @@ import { followSystemTheme, getInitialTheme, savePalettePreference, saveThemePre
 import AccessibilityControls from './AccessibilityControls'
 import MedicineCabinet from './MedicineCabinet'
 import CaregiverAndSosPanel from './components/CaregiverAndSosPanel'
-import CheckoutPaymentPanel from './components/CheckoutPaymentPanel'
+import CheckoutPaymentPanel, { getDeliveryWindows } from './components/CheckoutPaymentPanel'
 import HealthcareIllustration from './components/HealthcareIllustrations'
 import VisionPillScanner from './components/VisionPillScanner'
 import LongitudinalHealthCard from './components/LongitudinalHealthCard'
@@ -33,8 +33,8 @@ import PreCheckoutClinicalShield from './components/PreCheckoutClinicalShield'
 import ModernSubTabs from './components/ui/ModernSubTabs'
 import SlideOverDrawer from './components/ui/SlideOverDrawer'
 import CustomerFeatureWorkbench from './components/CustomerFeatureWorkbench'
-import BottomNav from './components/BottomNav'
 import MedicineProductImage from './MedicineProductImage'
+import ExactSaltSavingsBar from './components/ExactSaltSavingsBar'
 import { DiagnosticServiceArtwork, HealthCategoryIllustration } from './HealthIllustration'
 import { paletteOptions } from './lib/themePalettes'
 import MedVBrand from './MedVBrand'
@@ -50,7 +50,6 @@ import { FEATURE_PHOTOS, QUICK_ORDER_PHOTOS } from './lib/featurePhotoCatalog'
 import { getWhatsAppSupportUrl } from './lib/supportContact'
 import {
   customerNavigationPageIds,
-  getCustomerCategoryForPage,
 } from './lib/customerFeatureNavigation'
 import { goBackInApp } from './utils/platformNavigation'
 import './Storefront.css'
@@ -292,7 +291,24 @@ function getOrderItemSummary(order) {
   if (order.sourcing_medicine_name) {
     return `${order.sourcing_quantity} × ${order.sourcing_medicine_name}`
   }
-  return order.items.map((item) => `${item.quantity} × ${item.name}`).join(', ')
+  return order.items.map((item) => {
+    const preferences = [
+      item.requested_days_supply === 90 ? '90-day supply review requested' : '',
+      item.refill_reminder_days_before === 5 ? '5-day refill reminder requested' : '',
+      item.storage_type === 'COLD_CHAIN' ? 'cold-chain handling required' : '',
+    ].filter(Boolean)
+    return `${item.quantity} × ${item.name}${preferences.length ? ` (${preferences.join(', ')})` : ''}`
+  }).join(', ')
+}
+
+function getFulfillmentSummary(order) {
+  if (order.fulfillment_preference === 'store_pickup') {
+    return `Counter pickup requested · ${order.requested_fulfillment_window || '15-minute preparation requested'} · pharmacy confirmation required`
+  }
+  if (order.fulfillment_preference === 'home_delivery') {
+    return `Home delivery requested${order.requested_fulfillment_window ? ` · ${order.requested_fulfillment_window}` : ''} · pharmacy confirmation required`
+  }
+  return ''
 }
 
 function isLocationPermissionDenied(error) {
@@ -321,7 +337,10 @@ function downloadInvoice(order) {
   if (!order.bill) return
   const bill = order.bill
   const rows = bill.items.map((item) => `<tr><td>${escapeHtml(item.name)}</td><td>${item.quantity}</td><td>₹${escapeHtml(item.unit_price)}</td><td>₹${escapeHtml(item.amount)}</td></tr>`).join('')
-  const documentText = `<!doctype html><html><meta charset="utf-8"><title>Invoice ${order.id}</title><body><h1>Electronic bill · Request #${order.id}</h1><h2>${escapeHtml(bill.store.name)}</h2><p>${escapeHtml(bill.store.address)}<br>${escapeHtml(bill.store.region)}<br>${escapeHtml(bill.store.phone)} · ${escapeHtml(bill.store.email)}</p><p>Customer: ${escapeHtml(order.customer_name)} · ${escapeHtml(order.customer_email)}<br>Delivery address: ${escapeHtml(order.delivery_address)}</p><table border="1" cellpadding="8" cellspacing="0"><thead><tr><th>Medicine</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table><p>Subtotal: ₹${escapeHtml(bill.subtotal)}<br>Delivery: ₹${escapeHtml(bill.delivery_fee)}<br>Tax: ₹${escapeHtml(bill.tax_amount)}<br><strong>Total: ₹${escapeHtml(bill.total)}</strong></p><h3>Payment details</h3><p>${escapeHtml(bill.payment_details).replace(/\n/g, '<br>')}</p><p>${escapeHtml(bill.payment_note)}</p><small>Issued ${escapeHtml(new Date(bill.issued_at).toLocaleString('en-IN'))}. Prescription medicines require pharmacist approval.</small></body></html>`
+  const fulfillmentText = order.fulfillment_preference === 'store_pickup'
+    ? `Counter pickup requested; ${order.requested_fulfillment_window || '15-minute preparation requested'}; timing requires pharmacy confirmation.`
+    : `${order.delivery_address || 'Delivery address not supplied'}${order.requested_fulfillment_window ? ` · Preferred window: ${order.requested_fulfillment_window}` : ''}`
+  const documentText = `<!doctype html><html><meta charset="utf-8"><title>Invoice ${order.id}</title><body><h1>Electronic bill · Request #${order.id}</h1><h2>${escapeHtml(bill.store.name)}</h2><p>${escapeHtml(bill.store.address)}<br>${escapeHtml(bill.store.region)}<br>${escapeHtml(bill.store.phone)} · ${escapeHtml(bill.store.email)}</p><p>Customer: ${escapeHtml(order.customer_name)} · ${escapeHtml(order.customer_email)}<br>Fulfillment: ${escapeHtml(fulfillmentText)}</p><table border="1" cellpadding="8" cellspacing="0"><thead><tr><th>Medicine</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table><p>Subtotal: ₹${escapeHtml(bill.subtotal)}<br>Delivery: ₹${escapeHtml(bill.delivery_fee)}<br>Tax: ₹${escapeHtml(bill.tax_amount)}<br><strong>Total: ₹${escapeHtml(bill.total)}</strong></p><h3>Payment details</h3><p>${escapeHtml(bill.payment_details).replace(/\n/g, '<br>')}</p><p>${escapeHtml(bill.payment_note)}</p><small>Issued ${escapeHtml(new Date(bill.issued_at).toLocaleString('en-IN'))}. Prescription medicines require pharmacist approval.</small></body></html>`
   const url = URL.createObjectURL(new Blob([documentText], { type: 'text/html;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = url
@@ -848,24 +867,6 @@ function StorefrontHeroIllustration() {
   </svg>
 }
 
-function CustomerSignInButton({ onClick }) {
-  const { t } = useLocalization()
-  return <button
-    type="button"
-    className="storefront-button secondary storefront-customer-signin"
-    onClick={onClick}
-    aria-label={t('Sign in or create a customer account')}
-    aria-haspopup="dialog"
-  >
-    <span className="storefront-customer-signin-copy">
-      <strong>{t('Login')}</strong>
-    </span>
-    <span className="storefront-customer-signin-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2" /><path d="M5.2 20.5a6.8 6.8 0 0 1 13.6 0v.5H5.2z" /></svg>
-    </span>
-  </button>
-}
-
 function CustomerSessionActions({ customerName, onSignOut }) {
   const { t } = useLocalization()
   return <div className="storefront-customer-session">
@@ -913,6 +914,8 @@ function CustomerAccountPanel({
 function MedicineDetailPage({
   store,
   medicine,
+  comparisonCatalog = [],
+  checkoutOptions = {},
   account,
   cart,
   cartStore,
@@ -926,6 +929,8 @@ function MedicineDetailPage({
 }) {
   const { t } = useLocalization()
   const item = {
+    ...medicine,
+    store_id: store.id,
     name: medicine.name,
     quantity: 1,
     amount: Number(medicine.price || 0),
@@ -960,9 +965,11 @@ function MedicineDetailPage({
           {medicine.generic && <div><dt>{t('Generic name')}</dt><dd>{medicine.generic}</dd></div>}
           {medicine.company && <div><dt>{t('Manufacturer')}</dt><dd>{medicine.company}</dd></div>}
           {medicine.category && <div><dt>{t('Category')}</dt><dd>{medicine.category}</dd></div>}
+          {medicine.storage_type && <div><dt>Storage handling</dt><dd>{medicine.storage_type === 'COLD_CHAIN' ? 'Cold chain · insulated handling required' : medicine.storage_type === 'AMBIENT' ? 'Ambient' : 'Not recorded'}</dd></div>}
           <div><dt>{t('Availability')}</dt><dd>{medicine.available ? t('Availability reported') : t('Currently out of stock')}</dd></div>
           {medicine.prescription_required && <div><dt>{t('Prescription')}</dt><dd>{t('Pharmacist review is required')}</dd></div>}
         </dl>
+        <ExactSaltSavingsBar medicine={item} stores={comparisonCatalog} />
         <MedicineLabelInformation information={medicine.label_information} medicineName={medicine.name} />
         <p className="storefront-medicine-detail-disclaimer">{t('Confirm the exact product name, strength, form, availability, price, and prescription requirements with the pharmacy before requesting.')}</p>
         <div className="storefront-medicine-detail-actions">
@@ -982,6 +989,7 @@ function MedicineDetailPage({
         subtotal={Number(medicine.price || 0)}
         hasCart={Boolean(account && cart[medicine.id])}
         localMockDelivery={localMockOrderMode}
+        {...checkoutOptions}
       />
     </div>
   </section>
@@ -989,6 +997,8 @@ function MedicineDetailPage({
 
 function PharmacyDetailsPage({
   store,
+  comparisonCatalog = [],
+  checkoutOptions = {},
   account,
   cart,
   cartStore,
@@ -1051,6 +1061,8 @@ function PharmacyDetailsPage({
     return <MedicineDetailPage
       store={store}
       medicine={selectedMedicine}
+      comparisonCatalog={comparisonCatalog}
+      checkoutOptions={checkoutOptions}
       account={account}
       cart={cart}
       cartStore={cartStore}
@@ -1152,10 +1164,12 @@ function PharmacyDetailsPage({
               {medicine.brand && <span>{t('Brand')}: {medicine.brand}</span>}
               {medicine.company && <span>{t('Manufacturer')}: {medicine.company}</span>}
               {medicine.category && <span>{t('Category')}: {medicine.category}</span>}
+              {medicine.storage_type === 'COLD_CHAIN' && <span className="storefront-cold-chain-badge">Insulated cold-chain pack required</span>}
               {medicine.ai_assisted && <small className="storefront-ai-match">{t('Possible listing match · check the exact product name, strength, and form with the pharmacy before requesting.')}</small>}
               <small>{medicine.available ? t('Availability reported') : t('Currently out of stock')}</small>
               {medicine.image_available && <small>{t('Confirm the exact product and strength with the pharmacy; this image is store-supplied.')}</small>}
               {medicine.prescription_required && <small className="prescription-note">{syntheticTestMode ? t('Prescription test · review simulation only') : t('Prescription required · pharmacist review')}</small>}
+              <ExactSaltSavingsBar medicine={{ ...medicine, store_id: store.id }} stores={comparisonCatalog} />
               <MedicineLabelInformation information={medicine.label_information} medicineName={medicine.name} />
             </div>
             <div className="storefront-medicine-actions">
@@ -1417,6 +1431,11 @@ export function CustomerStorefront() {
   const [mockPaymentConsent, setMockPaymentConsent] = useState(false)
   const [cart, setCart] = useState({})
   const [cartStore, setCartStore] = useState('')
+  const [fulfillmentPreference, setFulfillmentPreference] = useState('home_delivery')
+  const [requestedDeliveryWindow, setRequestedDeliveryWindow] = useState(() => getDeliveryWindows()[0] || '')
+  const [request90DayPack, setRequest90DayPack] = useState(false)
+  const [requestRefillReminder, setRequestRefillReminder] = useState(false)
+  const [coldChainHandlingAcknowledged, setColdChainHandlingAcknowledged] = useState(false)
   const [checkoutPreview, setCheckoutPreview] = useState(null)
   const [chatStore, setChatStore] = useState('')
   const [chatMessages, setChatMessages] = useState([])
@@ -1593,18 +1612,6 @@ export function CustomerStorefront() {
     window.dispatchEvent(new PopStateEvent('popstate'))
   }
 
-  function navigateDestination(destination) {
-    const pageByDestination = {
-      discover: 'home',
-      orders: 'requests',
-      cabinet: 'cabinet',
-      care: 'care',
-      account: 'account',
-    }
-    const page = pageByDestination[destination]
-    if (page) navigateStorefrontPage(page)
-  }
-
   function focusGlobalMedicineSearch() {
     navigateStorefrontPage('pharmacies')
     window.setTimeout(() => document.getElementById('storefront-global-medicine-search')?.focus(), 0)
@@ -1672,6 +1679,7 @@ export function CustomerStorefront() {
         },
       }
     } else {
+      resetCheckoutOptions()
       setCartStore(storeId)
       setCart({ [medicineId]: 1 })
     }
@@ -1883,6 +1891,83 @@ export function CustomerStorefront() {
       if (cause?.name !== 'AbortError') setError(cause instanceof Error ? cause.message : 'Could not refresh customer order status.')
     } finally {
       if (orderRefreshController.current === controller) orderRefreshController.current = null
+    }
+  }
+
+  async function reorderCompletedOrder(order) {
+    if (!account || order?.status !== 'completed') return
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      const result = await apiRequest(`/api/customer/orders/${order.id}/reorder-check`, {
+        method: 'POST',
+        body: {},
+      })
+      if (!result?.store?.id || !Array.isArray(result.items)) {
+        throw new Error('The pharmacy returned an invalid stock recheck response.')
+      }
+
+      const recheckedMedicines = result.items
+        .filter((item) => Number.isSafeInteger(Number(item.medicine_id)) && item.price !== undefined)
+        .map((item) => ({
+          id: Number(item.medicine_id),
+          name: item.name,
+          generic: item.generic || '',
+          brand: item.brand || '',
+          strength: item.strength || '',
+          dosage_form: item.dosage_form || '',
+          route: item.route || '',
+          storage_type: item.storage_type || null,
+          company: item.company || '',
+          category: item.category || 'Other',
+          price: item.price,
+          available: item.available === true,
+          prescription_required: item.prescription_required === true,
+          image_url: null,
+          image_available: false,
+          ai_assisted: false,
+        }))
+      const medicineIds = new Set(recheckedMedicines.map((item) => item.id))
+      const existingStore = catalog.find((store) => String(store.id) === String(result.store.id))
+      const updatedStore = {
+        ...(existingStore || {}),
+        ...result.store,
+        name: result.store.name || existingStore?.name || order.store_name,
+        medicines: [
+          ...(existingStore?.medicines || []).filter((item) => !medicineIds.has(Number(item.id))),
+          ...recheckedMedicines,
+        ],
+      }
+      setCatalog((current) => [
+        ...current.filter((store) => String(store.id) !== String(updatedStore.id)),
+        updatedStore,
+      ])
+      const availableLines = result.items.filter((item) => item.available === true)
+      const reorderedCart = Object.fromEntries(
+        availableLines.map((item) => [Number(item.medicine_id), Number(item.quantity)]),
+      )
+      resetCheckoutOptions()
+      setCartStore(updatedStore.id)
+      setCart(reorderedCart)
+      setCheckoutPreview(null)
+      setSelectedOrder(null)
+      navigateStorefrontPage('requests')
+
+      const unavailableNames = result.items
+        .filter((item) => item.available !== true)
+        .map((item) => `${item.name}: ${item.reason || 'not currently available'}`)
+      setMessage(availableLines.length
+        ? `Live stock checked. ${availableLines.length} item(s) are in your request cart for review; no order was placed.${unavailableNames.length ? ` Not added: ${unavailableNames.join('; ')}` : ''} Review the clinical safety shield and submit a new request if you wish.`
+        : `Live stock checked. No previous items can be added right now.${unavailableNames.length ? ` ${unavailableNames.join('; ')}` : ''}`)
+      window.setTimeout(() => document.getElementById('customer-cart')?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'start',
+      }), 0)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not recheck stock for this completed request.')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -2482,11 +2567,20 @@ export function CustomerStorefront() {
     }
   }
 
+  function resetCheckoutOptions() {
+    setFulfillmentPreference('home_delivery')
+    setRequestedDeliveryWindow(getDeliveryWindows()[0] || '')
+    setRequest90DayPack(false)
+    setRequestRefillReminder(false)
+    setColdChainHandlingAcknowledged(false)
+  }
+
   function addToCart(storeId, medicineId) {
     if (cartStore !== storeId) {
       setError('Select this pharmacy before adding a medicine. Your cart contains items from only one pharmacy at a time.')
       return
     }
+    resetCheckoutOptions()
     setCheckoutPreview(null)
     setCartStore(storeId)
     setCart((current) => ({ ...current, [medicineId]: (current[medicineId] || 0) + 1 }))
@@ -2496,6 +2590,7 @@ export function CustomerStorefront() {
     setCheckoutPreview(null)
     if (cartStore && cartStore !== storeId && Object.keys(cart).length) {
       if (!window.confirm('Switch to this pharmacy? Your current cart will be cleared.')) return
+      resetCheckoutOptions()
       setCart({})
     }
     setCartStore(storeId)
@@ -2529,6 +2624,14 @@ export function CustomerStorefront() {
       setError('Local mock requests can only be sent to the sample pharmacy linked to the mock owner workspace.')
       return
     }
+    if (fulfillmentPreference === 'home_delivery' && !requestedDeliveryWindow) {
+      setError('Choose a preferred 2-hour delivery window before sending the pharmacy request.')
+      return
+    }
+    if (hasColdChainItems && !coldChainHandlingAcknowledged) {
+      setError('Acknowledge the cold-chain handling requirement before sending this request.')
+      return
+    }
     const form = new FormData(event.currentTarget)
     setBusy(true)
     setError('')
@@ -2541,13 +2644,24 @@ export function CustomerStorefront() {
           region: selectedStore.region,
           customer_name: form.get('name'),
           customer_phone: form.get('phone'),
-          delivery_address: form.get('address'),
+          delivery_address: fulfillmentPreference === 'home_delivery' ? form.get('address') : null,
+          fulfillment_preference: fulfillmentPreference,
+          requested_fulfillment_window: fulfillmentPreference === 'home_delivery'
+            ? requestedDeliveryWindow
+            : '15-minute preparation requested',
+          cold_chain_handling_acknowledged: coldChainHandlingAcknowledged,
           privacy_notice_accepted: form.get('privacy_notice') === 'on',
           ...(offlineDemo && selectedFamilyProfileId ? { family_profile_id: Number(selectedFamilyProfileId) } : {}),
-          items: Object.entries(cart).map(([medicine_id, quantity]) => ({ medicine_id: Number(medicine_id), quantity })),
+          items: Object.entries(cart).map(([medicine_id, quantity]) => ({
+            medicine_id: Number(medicine_id),
+            quantity,
+            ...(request90DayPack ? { requested_days_supply: 90 } : {}),
+            ...(request90DayPack && requestRefillReminder ? { refill_reminder_days_before: 5 } : {}),
+          })),
         },
       })
       setCart({})
+      resetCheckoutOptions()
       const ownOrders = await apiRequest('/api/customer/orders')
       setOrders(ownOrders)
       setMessage(offlineDemo && account?.devRole === 'customer'
@@ -2973,12 +3087,38 @@ export function CustomerStorefront() {
   const cartItems = (catalog.find((store) => store.id === cartStore)?.medicines || [])
     .filter((medicine) => cart[medicine.id])
     .map((medicine) => ({
+      ...medicine,
+      store_id: cartStore,
       name: medicine.name,
       quantity: cart[medicine.id],
       unit_price: Number(medicine.price),
       amount: Number(medicine.price) * cart[medicine.id],
     }))
   const cartTotal = cartItems.reduce((sum, item) => sum + item.amount, 0)
+  const hasColdChainItems = cartItems.some((item) => item.storage_type === 'COLD_CHAIN')
+  const checkoutOptions = {
+    comparisonCatalog: catalog,
+    fulfillmentPreference,
+    onFulfillmentPreferenceChange: (value) => {
+      setFulfillmentPreference(value)
+      if (value === 'store_pickup') {
+        setRequestedDeliveryWindow('15-minute counter pickup requested')
+      } else if (value === 'home_delivery' && requestedDeliveryWindow.includes('pickup')) {
+        setRequestedDeliveryWindow(getDeliveryWindows()[0] || '')
+      }
+    },
+    requestedDeliveryWindow,
+    onRequestedDeliveryWindowChange: setRequestedDeliveryWindow,
+    request90DayPack,
+    onRequest90DayPackChange: (value) => {
+      setRequest90DayPack(value)
+      if (!value) setRequestRefillReminder(false)
+    },
+    requestRefillReminder,
+    onRequestRefillReminderChange: setRequestRefillReminder,
+    coldChainHandlingAcknowledged,
+    onColdChainHandlingAcknowledgedChange: setColdChainHandlingAcknowledged,
+  }
   const hasAvailableMatches = catalog.some((store) => store.medicines.some((medicine) => medicine.available))
   const normalizedPharmacyFilter = pharmacyFilter.trim().toLocaleLowerCase()
   const filteredCatalog = catalog.filter((store) => {
@@ -3059,7 +3199,6 @@ export function CustomerStorefront() {
   const customerName = account?.displayName?.trim()
     || orders.find((order) => order.customer_name?.trim())?.customer_name?.trim()
     || (isDevAuthUser(account) ? 'Venkat' : 'Customer')
-  const activeCustomerCategory = getCustomerCategoryForPage(activeStorefrontPage)
   const popupStore = catalog.find((store) => store.id === popupStoreId)
   const reminderConsentActive = Boolean(account && reminderConsent && reminderConsentSubject === account.uid)
   const reminderEnabled = Boolean(featureFlags?.medication_reminders)
@@ -3221,10 +3360,10 @@ export function CustomerStorefront() {
   />
 
   if (!locationSelected && window.location.pathname === '/shop') return <main className={`${storefrontClassName} storefront-customer-marketplace`}>
-    <header className="storefront-header storefront-header-location-only">
-      {activeStorefrontPage === 'home'
+    {account && <header className="storefront-header storefront-header-location-only">
+      {account && activeStorefrontPage === 'home'
         ? <a className="storefront-brand" href="/shop"><MedVBrand /></a>
-        : <span className="storefront-brand" aria-label="MedVaidya"><MedVBrand /></span>}
+        : account && <span className="storefront-brand" aria-label="MedVaidya"><MedVBrand /></span>}
       <div className="storefront-header-actions is-signed-out">
         <div className="storefront-header-preferences">
           <CustomerThemeControls
@@ -3239,19 +3378,15 @@ export function CustomerStorefront() {
             showTheme
           />
         </div>
-        <div className="storefront-header-customer-actions">
-          {account
-            ? <>
-                <CustomerRequestCartButton
-                  count={Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}
-                  onClick={openCustomerRequestCart}
-                />
-                <CustomerSessionActions customerName={customerName} onSignOut={customerSignOut} />
-              </>
-            : <CustomerSignInButton onClick={openCustomerAccount} />}
-        </div>
+        {account && <div className="storefront-header-customer-actions">
+          <CustomerRequestCartButton
+            count={Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}
+            onClick={openCustomerRequestCart}
+          />
+          <CustomerSessionActions customerName={customerName} onSignOut={customerSignOut} />
+        </div>}
       </div>
-    </header>
+    </header>}
     {activeStorefrontPage !== 'home' && <div className="storefront-header-home-row">
       <button type="button" className="storefront-header-back" onClick={goBackFromCurrentPage} aria-label={t('Back')}>
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></svg>
@@ -3312,10 +3447,10 @@ export function CustomerStorefront() {
   </main>
 
   return <main className={`${storefrontClassName} storefront-customer-marketplace`}>
-    <header className={`storefront-header ${!account && activeCustomerCategory.id === 'discover' ? 'storefront-header-location-only' : ''}${activeStorefrontPage !== 'home' ? ' storefront-header-has-global-search' : ''}`}>
-      {activeStorefrontPage === 'home'
+    <header className={`storefront-header ${!account && activeStorefrontPage === 'home' ? 'storefront-header-location-only' : ''}${activeStorefrontPage !== 'home' ? ' storefront-header-has-global-search' : ''}`}>
+      {account && activeStorefrontPage === 'home'
         ? <a className="storefront-brand" href="/shop"><MedVBrand /></a>
-        : <span className="storefront-brand" aria-label="MedVaidya"><MedVBrand /></span>}
+        : account && <span className="storefront-brand" aria-label="MedVaidya"><MedVBrand /></span>}
       {activeStorefrontPage !== 'home' && <div className="storefront-header-location-wrap" ref={locationControlRef}>
         <button
           type="button"
@@ -3435,15 +3570,13 @@ export function CustomerStorefront() {
             showTheme
           />
         </div>
-        <div className="storefront-header-customer-actions">
-          {account ? <>
-            <CustomerRequestCartButton
-              count={Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}
-              onClick={openCustomerRequestCart}
-            />
-            <CustomerSessionActions customerName={customerName} onSignOut={customerSignOut} />
-          </> : <CustomerSignInButton onClick={openCustomerAccount} />}
-        </div>
+        {account && <div className="storefront-header-customer-actions">
+          <CustomerRequestCartButton
+            count={Object.values(cart).reduce((sum, quantity) => sum + quantity, 0)}
+            onClick={openCustomerRequestCart}
+          />
+          <CustomerSessionActions customerName={customerName} onSignOut={customerSignOut} />
+        </div>}
       </div>
     </header>
     {activeStorefrontPage !== 'home' && <div className="storefront-header-home-row">
@@ -3463,7 +3596,6 @@ export function CustomerStorefront() {
         <span>{t('Back')}</span>
       </button>
     </div>}
-    <BottomNav activeId={activeCustomerCategory.id} onNavigate={navigateDestination} />
     {activeStorefrontPage === 'diagnostic-category' && selectedDiagnosticCategory && <DiagnosticCategoryPage
       key={selectedDiagnosticCategory.id}
       category={selectedDiagnosticCategory}
@@ -3682,6 +3814,8 @@ export function CustomerStorefront() {
         ? <PharmacyDetailsPage
           key={pharmacyDetailsId}
           store={catalog.find((store) => store.id === pharmacyDetailsId)}
+          comparisonCatalog={catalog}
+          checkoutOptions={checkoutOptions}
           account={account}
           cart={cart}
           cartStore={cartStore}
@@ -4504,6 +4638,7 @@ export function CustomerStorefront() {
       hasCart={Boolean(!checkoutPreview && account && Object.keys(cart).length)}
       previewStoreName={checkoutPreview?.storeName}
       localMockDelivery={offlineDemo && account?.devRole === 'customer'}
+      {...checkoutOptions}
     />
     {!checkoutPreview && sourcingOpen && account && catalog.length > 0 && <section className="storefront-account storefront-sourcing-request">
       <div><p className="storefront-eyebrow">MEDICINE SOURCING REQUEST</p><h2>Ask a pharmacy to source it</h2><p>Attach a web-search screenshot. The pharmacy will check availability, prescription requirements, delivery, and price. This request is not an accepted order.</p></div>
@@ -4567,10 +4702,20 @@ export function CustomerStorefront() {
       <form onSubmit={submitOrder}>
         <label>Full name<input name="name" required maxLength="100" defaultValue={offlineDemo && account?.devRole === 'customer' ? 'Demo Customer' : undefined} autoComplete={offlineDemo ? 'off' : 'name'} /></label>
         <label>Phone<input name="phone" type="tel" required minLength="7" maxLength="32" defaultValue={offlineDemo && account?.devRole === 'customer' ? '5550100100' : undefined} autoComplete={offlineDemo ? 'off' : 'tel'} /></label>
-        <label>Delivery address<textarea name="address" required minLength="8" maxLength="600" defaultValue={offlineDemo && account?.devRole === 'customer' ? '123 Demo Street, Test City' : undefined} autoComplete={offlineDemo ? 'off' : 'street-address'} /></label>
-        <label className="storefront-consent"><input name="privacy_notice" type="checkbox" required /><span>{offlineDemo && account?.devRole === 'customer' ? 'I understand this is synthetic data used only to test the local demo workflow.' : `I understand my contact, address, and requested items will be shared with this store to respond to my request (${privacyNoticeVersion}).`}</span></label>
-        <button className="storefront-button" disabled={busy}>{busy ? 'Sending…' : offlineDemo && account?.devRole === 'customer' ? 'Create mock request' : 'Submit order request'}</button>
-        <small>{offlineDemo && account?.devRole === 'customer' ? 'Mock request and delivery stages are synthetic. No stock is reserved; no payment, courier, or real fulfillment is involved.' : 'Prescription-required items are never automatically approved. No online payment or delivery is arranged by this request.'}</small>
+        {fulfillmentPreference === 'home_delivery'
+          ? <label>Delivery address<textarea name="address" required minLength="8" maxLength="600" defaultValue={offlineDemo && account?.devRole === 'customer' ? '123 Demo Street, Test City' : undefined} autoComplete={offlineDemo ? 'off' : 'street-address'} /></label>
+          : <p className="storefront-pickup-address-note">Counter pickup requested. No delivery address is collected for this request; the pharmacy must confirm pickup timing and any charges.</p>}
+        {request90DayPack && <p className="storefront-pack-request-note">90-day supply review requested. The pharmacy must confirm the exact product, quantity, and appropriateness. {requestRefillReminder ? 'A 5-day-before reminder preference is included but will not be scheduled until a refill date is confirmed.' : ''}</p>}
+        {hasColdChainItems && <p className="storefront-cold-chain-note" role="status">Cold-chain item(s) require pharmacy confirmation of insulated handling before acceptance.</p>}
+        <label className="storefront-consent"><input name="privacy_notice" type="checkbox" required /><span>{offlineDemo && account?.devRole === 'customer'
+          ? 'I understand this is synthetic data used only to test the local demo workflow.'
+          : fulfillmentPreference === 'home_delivery'
+            ? `I agree to share my contact details, delivery address, and requested items with this store so it can respond (${privacyNoticeVersion}).`
+            : `I agree to share my contact details and requested items with this store so it can respond (${privacyNoticeVersion}). No delivery address is collected.`}</span></label>
+        <button className="storefront-button" disabled={busy || (hasColdChainItems && !coldChainHandlingAcknowledged)}>{busy ? 'Sending…' : offlineDemo && account?.devRole === 'customer' ? 'Create mock request' : 'Submit pharmacy request'}</button>
+        <small>{offlineDemo && account?.devRole === 'customer'
+          ? 'Mock fulfillment preferences are synthetic. No stock is reserved; no payment, courier, delivery, or pickup is scheduled.'
+          : 'Fulfillment timing and fees are pharmacy-confirmed preferences only. No stock is reserved, payment collected, or delivery/pickup scheduled. Prescription-required items still need pharmacist review.'}</small>
       </form>
     </section>}
     {account && <section className="storefront-orders" id="customer-orders"><div className="storefront-store-heading"><div><p className="storefront-eyebrow">YOUR REQUESTS</p><h2>Order status</h2><p className="storefront-refresh-note">Updates every 5 minutes and when you return to this page.</p></div><button type="button" className="storefront-button secondary" onClick={() => void refreshCustomerOrders()}>Refresh</button></div>
@@ -4581,7 +4726,7 @@ export function CustomerStorefront() {
             const statusLabel = order.status.replaceAll('_', ' ')
             return <tr key={order.id}>
               <td><strong>#{order.id}</strong></td>
-              <td><div className="company-cell"><strong>{order.store_name} · {order.region}</strong><span>{getOrderItemSummary(order) || t('Item details unavailable')}</span></div></td>
+              <td><div className="company-cell"><strong>{order.store_name} · {order.region}</strong><span>{getOrderItemSummary(order) || t('Item details unavailable')}</span>{getFulfillmentSummary(order) && <small>{getFulfillmentSummary(order)}</small>}</div></td>
               <td><button type="button" className={`storefront-status storefront-status-button status-${order.status}`} onClick={() => setSelectedOrder(order)} aria-haspopup="dialog" aria-label={`View ${statusLabel} status for request ${order.id}`}>{statusLabel}</button></td>
               <td>{new Date(order.created_at).toLocaleString('en-IN')}</td>
               <td>{order.bill
@@ -4591,6 +4736,7 @@ export function CustomerStorefront() {
               </td>
               <td><div className="responsive-table-actions">
                 <button type="button" className="storefront-button secondary" onClick={() => openChatForOrder(order)}>{t('Message pharmacy')}</button>
+                {order.status === 'completed' && <button type="button" className="storefront-button secondary" disabled={busy} onClick={() => void reorderCompletedOrder(order)}>{busy ? 'Checking stock…' : 'Reorder items'}</button>}
                 {order.bill && <button type="button" className="storefront-button secondary" onClick={() => downloadInvoice(order)}>{t('Download electronic bill')}</button>}
                 {offlineDemo && order.mock_only === true && order.status === 'confirmed' && order.bill
                   && !['PENDING_MOCK', 'PAID_MOCK', 'REFUNDED_MOCK'].includes(order.payment_status)
@@ -4616,6 +4762,8 @@ export function CustomerStorefront() {
     >
       <PharmacyDetailsPage
         store={popupStore}
+        comparisonCatalog={catalog}
+        checkoutOptions={checkoutOptions}
         account={account}
         cart={cart}
         cartStore={cartStore}
@@ -4679,15 +4827,14 @@ export function CustomerStorefront() {
           <p>{t('These are locally simulated status updates only. No courier was booked, no live location was collected, and no payment was processed.')}</p>
         </section>}
         <dl className="storefront-order-details">
-          <div><dt>Requested items</dt><dd>{selectedOrder.sourcing_medicine_name
-            ? `${selectedOrder.sourcing_quantity} × ${selectedOrder.sourcing_medicine_name}`
-            : selectedOrder.items.map((item) => `${item.quantity} × ${item.name}`).join(', ')}</dd></div>
+          <div><dt>Requested items</dt><dd>{getOrderItemSummary(selectedOrder)}</dd></div>
           <div><dt>Pharmacy</dt><dd>{selectedOrder.store_name} · {selectedOrder.region}</dd></div>
+          {getFulfillmentSummary(selectedOrder) && <div><dt>Fulfillment preference</dt><dd>{getFulfillmentSummary(selectedOrder)}</dd></div>}
           {selectedOrder.customer_name && <div><dt>Request contact</dt><dd>{selectedOrder.customer_name}{selectedOrder.customer_phone ? ` · ${selectedOrder.customer_phone}` : ''}</dd></div>}
           {selectedOrder.delivery_address && <div><dt>Delivery address</dt><dd>{selectedOrder.delivery_address}</dd></div>}
           <div><dt>Request number</dt><dd>#{selectedOrder.id}</dd></div>
           <div><dt>Submitted</dt><dd>{new Date(selectedOrder.created_at).toLocaleString('en-IN')}</dd></div>
-          {selectedOrder.bill && <div><dt>Final bill total</dt><dd>₹{selectedOrder.bill.total}</dd></div>}
+          {selectedOrder.bill && <div><dt>Final bill total</dt><dd className="tabular-nums">₹{selectedOrder.bill.total}</dd></div>}
         </dl>
         <p className="storefront-order-dialog-note">{selectedOrder.mock_delivery?.mock_only === true
           ? t('This request does not collect payment. The delivery timeline above is synthetic and does not confirm real fulfillment.')
@@ -5479,9 +5626,9 @@ export function StorefrontAdmin() {
               ? `Received ${Math.floor(ageMinutes / 60)}h ago`
               : `Received ${Math.floor(ageMinutes / 1_440)}d ago`
       return <article className="storefront-admin-order" key={order.id}>
-        <div className="storefront-admin-order-heading"><div><strong>Request #{order.id} · {order.customer_name}</strong><span>{order.customer_email} · {order.customer_phone}</span><span>{order.delivery_address}</span><span>{new Date(order.created_at).toLocaleString('en-IN')} · {ageLabel}</span></div><span className={`storefront-status status-${order.status}`}>{order.status}</span></div>
+        <div className="storefront-admin-order-heading"><div><strong>Request #{order.id} · {order.customer_name}</strong><span>{order.customer_email} · {order.customer_phone}</span>{order.delivery_address && <span>{order.delivery_address}</span>}{getFulfillmentSummary(order) && <span>{getFulfillmentSummary(order)}</span>}<span>{new Date(order.created_at).toLocaleString('en-IN')} · {ageLabel}</span></div><span className={`storefront-status status-${order.status}`}>{order.status}</span></div>
         {order.sourcing_medicine_name ? <div><strong>Sourcing request: {order.sourcing_quantity} × {order.sourcing_medicine_name}</strong><div className="storefront-admin-screenshot"><button type="button" className="storefront-button secondary" onClick={() => void toggleOrderScreenshot(order)}>{orderScreenshots[order.id] ? 'Hide screenshot' : 'View customer screenshot'}</button>{orderScreenshots[order.id] && <><a href={orderScreenshots[order.id]} download={`sourcing-request-${order.id}-screenshot`}>Download customer screenshot</a><img src={orderScreenshots[order.id]} alt={`Customer web-search screenshot for ${order.sourcing_medicine_name}`} /></>}</div></div> : order.prescription_scan_id ? <div className="storefront-prescription-review">
-          <ul>{order.items.map((item) => <li key={item.medicine_id}>{item.quantity} × {item.name} · ₹{item.unit_price}{item.prescription_required ? ' · PRESCRIPTION REQUIRED' : ''}</li>)}</ul>
+          <ul>{order.items.map((item) => <li key={item.medicine_id}>{item.quantity} × {item.name} · <span className="tabular-nums">₹{item.unit_price}</span>{item.prescription_required ? ' · PRESCRIPTION REQUIRED' : ''}{item.storage_type === 'COLD_CHAIN' ? ' · INSULATED COLD-CHAIN PACK REQUIRED' : ''}{item.requested_days_supply === 90 ? ' · 90-DAY PACK REVIEW REQUESTED' : ''}{item.refill_reminder_days_before === 5 ? ' · 5-DAY REFILL REMINDER PREFERENCE' : ''}</li>)}</ul>
           <div className="storefront-prescription-owner-photo">
             <strong>Prescription · {order.prescription_review_status?.replaceAll('_', ' ')}</strong>
             {['submitted', 'in_review'].includes(order.prescription_review_status) && <button type="button" className="storefront-button secondary" onClick={() => void togglePrescriptionPhoto(order)}>{prescriptionPhotos[order.id] ? 'Hide prescription photo' : 'View prescription photo'}</button>}
@@ -5490,7 +5637,7 @@ export function StorefrontAdmin() {
             <button type="button" className="storefront-button secondary" onClick={() => void togglePrescriptionAudit(order)}>{prescriptionAudits[order.id] ? 'Hide audit log' : 'View audit log'}</button>
             {prescriptionAudits[order.id] && <ol className="storefront-prescription-audit">{prescriptionAudits[order.id].map((event, index) => <li key={`${event.event}-${event.created_at}-${index}`}><strong>{event.event.replaceAll('_', ' ')}</strong><span>{event.actor} · {new Date(event.created_at).toLocaleString('en-IN')}</span></li>)}</ol>}
           </div>
-        </div> : <ul>{order.items.map((item) => <li key={item.medicine_id}>{item.quantity} × {item.name} · ₹{item.unit_price}{item.prescription_required ? ' · PRESCRIPTION REQUIRED' : ''}</li>)}</ul>}
+        </div> : <ul>{order.items.map((item) => <li key={item.medicine_id}>{item.quantity} × {item.name} · <span className="tabular-nums">₹{item.unit_price}</span>{item.prescription_required ? ' · PRESCRIPTION REQUIRED' : ''}{item.storage_type === 'COLD_CHAIN' ? ' · INSULATED COLD-CHAIN PACK REQUIRED' : ''}{item.requested_days_supply === 90 ? ' · 90-DAY PACK REVIEW REQUESTED' : ''}{item.refill_reminder_days_before === 5 ? ' · 5-DAY REFILL REMINDER PREFERENCE' : ''}</li>)}</ul>}
         {order.requires_pharmacist_review && <p className="prescription-note">A responsible pharmacist must review prescription requirements and eligibility for sale before confirming this request.</p>}
         {order.prescription_scan_id && order.status === 'reviewing' && ['submitted', 'in_review'].includes(order.prescription_review_status) && <div>
           {editingPrescriptionOrderId === order.id

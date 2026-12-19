@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../lib/api'
+import BiomarkerRangeBars from './BiomarkerRangeBars'
 import './AdvancedAiCards.css'
 
 const demoSummary = {
@@ -36,7 +37,15 @@ function biomarkerValue(record, key) {
   return match ? formatBiomarker(match[1]) : '—'
 }
 
-export default function LongitudinalHealthCard({ isAuthenticated, demoMode = false }) {
+export default function LongitudinalHealthCard({
+  isAuthenticated,
+  demoMode = false,
+  reportedTests = [],
+  reportedTestsLoading = false,
+  reportedTestsError = '',
+  reportedTestsNote = '',
+  userId,
+}) {
   const [summary, setSummary] = useState(demoMode ? demoSummary : null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(isAuthenticated && !demoMode)
@@ -51,7 +60,7 @@ export default function LongitudinalHealthCard({ isAuthenticated, demoMode = fal
       })
       .finally(() => setLoading(false))
     return () => controller.abort()
-  }, [demoMode, isAuthenticated])
+  }, [demoMode, isAuthenticated, userId])
 
   if (!isAuthenticated && !demoMode) return null
   const records = summary?.timeline || []
@@ -70,6 +79,13 @@ export default function LongitudinalHealthCard({ isAuthenticated, demoMode = fal
       {error && <p className="advanced-ai-error" role="alert">{error}</p>}
       {summary && !loading && <>
         <p className="advanced-ai-disclaimer">{summary.disclaimer}</p>
+        <BiomarkerRangeBars
+          tests={reportedTests}
+          targets={['hba1c', 'egfr', 'ldl']}
+          loading={reportedTestsLoading}
+          error={reportedTestsError}
+          note={reportedTestsNote}
+        />
         {records.length > 0 && <div className="health-trend-records">
           <h3>Your stored lab records</h3>
           <div className="table-scroll responsive-table-wrap">

@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+import shutil
+import subprocess
+import re
+from io import BytesIO
 from datetime import date, datetime
 from typing import Annotated, Any
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from PIL import Image, UnidentifiedImageError
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -12,9 +18,193 @@ from app.auth import AuthenticatedUser, require_owner
 from app.database import get_tenant_db
 from app.feature_flags import require_feature
 from app.medicine_safety import normalize_expiry_date
+from app.models import AuditEvent, WorkspaceCollection
 
 router = APIRouter(prefix="/api/store/compliance", tags=["store compliance"])
 _INDIA_TZ = ZoneInfo("Asia/Kolkata")
+_MAX_INVOICE_IMAGE_BYTES = 8 * 1024 * 1024
+_ALLOWED_INVOICE_MEDIA_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
+
+class StoreReceiptSettingsInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    form20_license_number: str | None = Field(default=None, max_length=80)
+    form21_license_number: str | None = Field(default=None, max_length=80)
+    gstin: str | None = Field(default=None, max_length=15)
+    upi_vpa: str | None = Field(default=None, max_length=128)
+    confirm_self_reported: bool
+
+    @field_validator("form20_license_number", "form21_license_number")
+    @classmethod
+    def normalize_license_number(cls, value: str | None) -> str | None:
+        normalized = value.strip() if value else None
+        return normalized or None
+
+    @field_validator("gstin")
+    @classmethod
+    def normalize_gstin(cls, value: str | None) -> str | None:
+        normalized = value.strip().upper() if value else None
+        if normalized and not re.fullmatch(
+            r"[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]",
+            normalized,
+        ):
+            raise ValueError("Enter a GSTIN in the expected 15-character format.")
+        return normalized or None
+
+    @field_validator("upi_vpa")
+    @classmethod
+    def normalize_upi_vpa(cls, value: str | None) -> str | None:
+        normalized = value.strip() if value else None
+        if normalized and not re.fullmatch(
+            r"[A-Za-z0-9][A-Za-z0-9._-]{1,63}@[A-Za-z0-9][A-Za-z0-9.-]{1,63}",
+            normalized,
+        ):
+            raise ValueError("Enter a UPI ID in the expected name@bank format.")
+        return normalized or None
+
+
+def extract_supplier_invoice_text(image_bytes: bytes) -> str:
+    try:
+        with Image.open(BytesIO(image_bytes)) as image:
+            if image.format not in {"JPEG", "PNG", "WEBP"}:
+                raise HTTPException(status_code=415, detail="Use a JPEG, PNG, or WebP invoice image.")
+            if image.width > 4096 or image.height > 4096 or image.width * image.height > 16_000_000:
+                raise HTTPException(status_code=413, detail="Invoice image dimensions are too large.")
+            image.load()
+            normalized = BytesIO()
+            image.convert("RGB").save(normalized, format="PNG")
+            ocr_image = normalized.getvalue()
+    except HTTPException:
+        raise
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
+        raise HTTPException(status_code=422, detail="The supplier invoice image could not be decoded.") from error
+
+    tesseract = shutil.which("tesseract")
+    if not tesseract:
+        raise HTTPException(
+            status_code=503,
+            detail="Local invoice OCR is unavailable. Install Tesseract on the API host or enter invoice details manually.",
+        )
+    try:
+        result = subprocess.run(
+            [tesseract, "stdin", "stdout", "-l", "eng", "--psm", "6"],
+            input=ocr_image,
+            capture_output=True,
+            check=False,
+            timeout=30,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise HTTPException(status_code=504, detail="Local invoice OCR timed out; enter details manually.") from error
+    if result.returncode != 0:
+        raise HTTPException(status_code=422, detail="Local invoice OCR could not read this image; enter details manually.")
+    try:
+        extracted_text = result.stdout.decode("utf-8").strip()[:10000]
+    except UnicodeDecodeError as error:
+        raise HTTPException(status_code=422, detail="Local invoice OCR returned invalid text.") from error
+    if not extracted_text:
+        raise HTTPException(status_code=422, detail="No readable invoice text was found; enter details manually.")
+    return extracted_text
+
+
+@router.get("/receipt-settings")
+def get_store_receipt_settings(
+    user: Annotated[AuthenticatedUser, Depends(require_owner)],
+    db: Session = Depends(get_tenant_db),
+) -> dict[str, object]:
+    require_feature("compliance_workflows")
+    collection = db.get(WorkspaceCollection, (user.uid, "store_receipt"))
+    settings = collection.payload[0] if collection and collection.payload else {}
+    return {
+        "form20_license_number": settings.get("form20_license_number"),
+        "form21_license_number": settings.get("form21_license_number"),
+        "gstin": settings.get("gstin"),
+        "upi_vpa": settings.get("upi_vpa"),
+        "self_reported": True,
+        "independently_verified": False,
+    }
+
+
+@router.put("/receipt-settings")
+def save_store_receipt_settings(
+    body: StoreReceiptSettingsInput,
+    user: Annotated[AuthenticatedUser, Depends(require_owner)],
+    db: Session = Depends(get_tenant_db),
+) -> dict[str, object]:
+    require_feature("compliance_workflows")
+    if not body.confirm_self_reported:
+        raise HTTPException(
+            status_code=422,
+            detail="Confirm that these store identifiers are self-reported before saving.",
+        )
+    settings = {
+        "form20_license_number": body.form20_license_number,
+        "form21_license_number": body.form21_license_number,
+        "gstin": body.gstin,
+        "upi_vpa": body.upi_vpa,
+    }
+    collection = db.get(WorkspaceCollection, (user.uid, "store_receipt"))
+    if collection is None:
+        db.add(
+            WorkspaceCollection(
+                owner_id=user.uid,
+                collection="store_receipt",
+                payload=[settings],
+            )
+        )
+    else:
+        collection.payload = [settings]
+    db.add(
+        AuditEvent(
+            owner_id=user.uid,
+            actor_id=user.uid,
+            subject_uid=user.uid,
+            event_type="store.receipt_settings_updated",
+            collection="store_receipt",
+            record_count=1,
+            verification_method="identity_platform",
+        )
+    )
+    db.commit()
+    return {
+        **settings,
+        "self_reported": True,
+        "independently_verified": False,
+    }
+
+
+@router.post("/supplier-invoice-ocr")
+async def scan_supplier_invoice(
+    file: UploadFile = File(...),
+    user: AuthenticatedUser = Depends(require_owner),
+    db: Session = Depends(get_tenant_db),
+) -> dict[str, object]:
+    require_feature("compliance_workflows")
+    if file.content_type not in _ALLOWED_INVOICE_MEDIA_TYPES:
+        raise HTTPException(status_code=415, detail="Use a JPEG, PNG, or WebP supplier invoice image.")
+    image_bytes = await file.read(_MAX_INVOICE_IMAGE_BYTES + 1)
+    if len(image_bytes) > _MAX_INVOICE_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="Supplier invoice images may not exceed 8 MB.")
+    extracted_text = extract_supplier_invoice_text(image_bytes)
+    db.add(
+        AuditEvent(
+            owner_id=user.uid,
+            actor_id=user.uid,
+            subject_uid=user.uid,
+            event_type="store.supplier_invoice_ocr_requested",
+            collection="supplier_invoice",
+            record_count=1,
+            verification_method="identity_platform",
+        )
+    )
+    db.commit()
+    return {
+        "text": extracted_text,
+        "provider": "local_tesseract",
+        "image_stored": False,
+        "text_stored": False,
+        "requires_manual_confirmation": True,
+    }
 
 
 def _is_schedule_h1(item: dict[str, Any]) -> bool:

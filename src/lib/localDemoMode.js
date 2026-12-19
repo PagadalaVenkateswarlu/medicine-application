@@ -1,8 +1,11 @@
 import { getDevAuthRole } from './devAuth'
 
+export function isLocalDemoEnabled() {
+  return import.meta.env.VITE_DEMO_BUILD === 'true'
+}
+
 export function isLocalDemoBuild() {
-  return import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
-    && (import.meta.env.DEV || import.meta.env.VITE_DEMO_BUILD === 'true')
+  return isLocalDemoEnabled()
 }
 
 export function isLocalDemoMode() {

@@ -56,6 +56,13 @@ _UNRESOLVED_PLACEHOLDER = re.compile(
     r"__REQUIRED_[A-Z0-9_]+__|\bYOUR_[A-Z0-9_]+\b"
 )
 _ENABLED_VALUES = frozenset({"1", "true", "yes", "on"})
+_RELEASE_MIGRATION_START = "20261231_0042"
+_RELEASE_MIGRATION_RUNTIME_TABLES = {
+    "20261231_0042": ("medicines", "online_orders"),
+    "20270101_0043": ("sales",),
+    "20270102_0044": ("sales", "purchases", "medicine_batches"),
+}
+_MIGRATION_REVISION = re.compile(r"""(?m)^revision\s*=\s*['"]([^'"]+)['"]""")
 FORBIDDEN_PAYMENT_BRAND_NAMES = re.compile(
     r"\b(?:PhonePe|GPay|Google Pay|Paytm|Razorpay|Mastercard|Visa|RuPay|BHIM)\b",
     re.I,
@@ -94,6 +101,48 @@ def _community_feedback_migration_errors(root: Path) -> list[str]:
         text = path.read_text(encoding="utf-8")
         if "FORCE ROW LEVEL SECURITY" not in text:
             errors.append(f"{path}: community_feedback must enable FORCE ROW LEVEL SECURITY.")
+    return errors
+
+
+def _release_migration_security_errors(root: Path) -> list[str]:
+    migrations_dir = root / "backend/migrations/versions"
+    if not migrations_dir.is_dir():
+        return [f"Required migration directory is missing: {migrations_dir}."]
+
+    errors: list[str] = []
+    release_migrations = 0
+    for path in sorted(migrations_dir.glob("*.py")):
+        contents = path.read_text(encoding="utf-8")
+        revision_match = _MIGRATION_REVISION.search(contents)
+        if not revision_match or revision_match.group(1) < _RELEASE_MIGRATION_START:
+            continue
+
+        revision = revision_match.group(1)
+        release_migrations += 1
+        if "FORCE ROW LEVEL SECURITY" not in contents:
+            errors.append(f"{path}: migration must force row-level security.")
+        if not re.search(
+            r"\bGRANT\b[^;\n]*\bTO\s+app_runtime\b",
+            contents,
+            flags=re.IGNORECASE,
+        ):
+            errors.append(f"{path}: migration must explicitly grant required access to app_runtime.")
+
+        for table in _RELEASE_MIGRATION_RUNTIME_TABLES.get(revision, ()):
+            grant_pattern = (
+                rf"\bGRANT\b[^;\n]*\bON\s+(?:public\.)?"
+                rf"{re.escape(table)}\s+TO\s+app_runtime\b"
+            )
+            if not re.search(grant_pattern, contents, flags=re.IGNORECASE):
+                errors.append(
+                    f"{path}: app_runtime grant for public.{table} is missing."
+                )
+
+    if release_migrations == 0:
+        errors.append(
+            f"{migrations_dir}: no release migrations at or after "
+            f"{_RELEASE_MIGRATION_START} were found."
+        )
     return errors
 
 
@@ -184,6 +233,7 @@ def check_release_policy(
     errors: list[str] = []
     errors.extend(_frontend_payment_brand_errors(root))
     errors.extend(_community_feedback_migration_errors(root))
+    errors.extend(_release_migration_security_errors(root))
     config_path = root / "deploy/k8s/10-config.yaml"
     if not config_path.is_file():
         return [f"Required deployment config is missing: {config_path}."]
@@ -238,6 +288,12 @@ def check_release_policy(
     for flag in PRODUCTION_FORBIDDEN_FLAGS:
         if _enabled(ci_environment.get(flag, "")):
             errors.append(f"CI environment must not enable {flag}.")
+    if environ is None:
+        for flag in ("VITE_DEMO_BUILD", "DEV_AUTH_BYPASS"):
+            if ci_environment.get(flag, "").strip().casefold() != "false":
+                errors.append(
+                    f"CI environment must set {flag}=false."
+                )
     if ci_environment.get("SYNTHETIC_TEST_USER_IDS", "").strip():
         errors.append("CI environment must not configure synthetic staging user IDs.")
     return errors

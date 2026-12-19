@@ -21,6 +21,60 @@ function parseListedPrice(value) {
   return Number.isFinite(price) && price >= 0 ? price : null
 }
 
+export function findExactGenericPriceComparison(medicine, stores) {
+  const identity = {
+    generic: normalizeIdentityValue(medicine?.generic),
+    strength: normalizeIdentityValue(medicine?.strength),
+    dosageForm: normalizeIdentityValue(medicine?.dosage_form),
+    route: normalizeIdentityValue(medicine?.route),
+  }
+  const sourcePrice = parseListedPrice(medicine?.price)
+  if (!identity.generic || !identity.strength || !identity.dosageForm || sourcePrice === null || sourcePrice <= 0) {
+    return null
+  }
+
+  const sourceStore = (Array.isArray(stores) ? stores : []).find((store) =>
+    store?.medicines?.some((item) => String(item.id) === String(medicine.id)),
+  )
+  const sourceIsDemo = Boolean(sourceStore?.demo_only || medicine.demo_only)
+  const alternatives = []
+
+  for (const store of Array.isArray(stores) ? stores : []) {
+    if (Boolean(store?.demo_only) !== sourceIsDemo || !Array.isArray(store?.medicines)) continue
+    for (const candidate of store.medicines) {
+      if (!candidate || String(candidate.id) === String(medicine.id) || candidate.ai_assisted === true) continue
+      if (
+        normalizeIdentityValue(candidate.generic) !== identity.generic
+        || normalizeIdentityValue(candidate.strength) !== identity.strength
+        || normalizeIdentityValue(candidate.dosage_form) !== identity.dosageForm
+        || normalizeIdentityValue(candidate.route) !== identity.route
+        || candidate.available !== true
+      ) continue
+
+      const price = parseListedPrice(candidate.price)
+      if (price === null || price >= sourcePrice) continue
+      alternatives.push({ store, medicine: candidate, price })
+    }
+  }
+
+  alternatives.sort((left, right) =>
+    left.price - right.price
+    || String(left.medicine.name).localeCompare(String(right.medicine.name), undefined, { sensitivity: 'base' }),
+  )
+  const best = alternatives[0]
+  if (!best) return null
+
+  return {
+    sourcePrice,
+    alternativePrice: best.price,
+    savingsAmount: sourcePrice - best.price,
+    savingsPercent: Math.round(((sourcePrice - best.price) / sourcePrice) * 100),
+    alternativeName: best.medicine.name,
+    alternativeStoreName: best.store.name || 'Pharmacy',
+    demoOnly: sourceIsDemo,
+  }
+}
+
 export function groupExactCatalogListings(stores) {
   const groups = new Map()
 

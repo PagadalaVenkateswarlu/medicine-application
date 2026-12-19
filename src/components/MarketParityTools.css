@@ -105,6 +105,13 @@
   overflow-wrap: anywhere;
 }
 
+.market-parity-score-note {
+  display: block;
+  color: var(--muted, #526a76);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
 .market-parity-speech-controls {
   display: flex;
   align-items: end;

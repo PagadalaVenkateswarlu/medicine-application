@@ -1,35 +1,22 @@
-import { BookOpen, Compass, HeartPulse, Pill, ReceiptText, UserRound } from 'lucide-react'
+import { HeartPulse, Package, ShieldCheck, Store } from 'lucide-react'
 
 const destinations = [
-  { id: 'discover', label: 'Discover', mobileLabel: 'Discover', Icon: Compass },
-  { id: 'awareness', label: 'Medicine Literacy', mobileLabel: 'Literacy', Icon: BookOpen, href: '/awareness' },
-  { id: 'orders', label: 'Orders & Pay', mobileLabel: 'Orders', Icon: ReceiptText },
-  { id: 'cabinet', label: 'My Cabinet', mobileLabel: 'Cabinet', Icon: Pill },
-  { id: 'care', label: 'Care & AI Hub', mobileLabel: 'Care', Icon: HeartPulse },
-  { id: 'account', label: 'Account & Privacy', mobileLabel: 'Account', Icon: UserRound },
+  { label: 'Shop & Compare', href: '/shop', Icon: Store },
+  { label: 'My Orders', href: '/orders', Icon: Package },
+  { label: 'Health Hub', href: '/health-hub', Icon: HeartPulse },
+  { label: 'Account & Privacy', href: '/account', Icon: ShieldCheck },
 ]
 
-export default function BottomNav({ activeId, onNavigate }) {
+export default function BottomNav() {
   return (
-    <nav className="storefront-destination-nav" aria-label="Customer navigation">
-      {destinations.map(({ id, label, mobileLabel, Icon, href }) => {
-        const content = <>
-          <Icon aria-hidden="true" size={20} strokeWidth={1.9} />
-          <span className="storefront-destination-label-desktop">{label}</span>
-          <span className="storefront-destination-label-mobile" aria-hidden="true">{mobileLabel}</span>
-        </>
-        return href
-          ? <a key={id} href={href} aria-label={label}>{content}</a>
-          : <button
-            key={id}
-            type="button"
-            className={activeId === id ? 'is-active' : ''}
-            aria-current={activeId === id ? 'page' : undefined}
-            aria-label={label}
-            onClick={() => onNavigate(id)}
-          >
-            {content}
-          </button>
+    <nav className="unified-mobile-tabbar" aria-label="Customer navigation">
+      {destinations.map(({ label, href, Icon }) => {
+        const active = window.location.pathname === href
+          || (href === '/health-hub' && ['/health-hub', '/cabinet'].includes(window.location.pathname))
+        return <a key={href} href={href} className={active ? 'is-active' : ''} aria-current={active ? 'page' : undefined}>
+          <Icon aria-hidden="true" size={16} />
+          <span>{label}</span>
+        </a>
       })}
     </nav>
   )

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { groupExactCatalogListings } from './catalogPriceComparison.js'
+import { findExactGenericPriceComparison, groupExactCatalogListings } from './catalogPriceComparison.js'
 
 function makeStore(id, medicine, options = {}) {
   return {
@@ -88,4 +88,37 @@ test('preserves listings with missing or invalid prices without treating them as
 
   assert.equal(comparisons.length, 1)
   assert.deepEqual(comparisons[0].listings.map((listing) => listing.price), [null, null])
+})
+
+test('computes savings only from available exact generic, strength, form, and route listings', () => {
+  const branded = makeMedicine({ id: 1, price: '100.00', brand: 'Brand A' })
+  const exactGeneric = makeMedicine({ id: 2, price: '49.00', brand: '', name: 'Paracetamol 500 mg generic' })
+  const stores = [
+    makeStore('store-a', branded),
+    makeStore('store-b', exactGeneric),
+    makeStore('store-c', makeMedicine({ id: 3, price: '20.00', route: 'Topical' })),
+    makeStore('store-d', makeMedicine({ id: 4, price: '10.00', available: false })),
+  ]
+
+  assert.deepEqual(findExactGenericPriceComparison(branded, stores), {
+    sourcePrice: 100,
+    alternativePrice: 49,
+    savingsAmount: 51,
+    savingsPercent: 51,
+    alternativeName: 'Paracetamol 500 mg generic',
+    alternativeStoreName: 'Pharmacy store-b',
+    demoOnly: false,
+  })
+})
+
+test('does not compare mismatched or cross-environment listings', () => {
+  const source = makeMedicine({ id: 1, price: '100.00' })
+  const stores = [
+    makeStore('store-a', source),
+    makeStore('store-b', makeMedicine({ id: 2, strength: '250 mg', price: '1.00' })),
+    makeStore('demo-store', makeMedicine({ id: 3, price: '2.00' }), { demoOnly: true }),
+  ]
+
+  assert.equal(findExactGenericPriceComparison(source, stores), null)
+  assert.equal(findExactGenericPriceComparison(makeMedicine({ strength: '' }), stores), null)
 })

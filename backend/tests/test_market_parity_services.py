@@ -11,7 +11,7 @@ from app.api.orders_and_shipments import (
     _simulated_telemetry,
     _synthetic_drop_coordinates,
 )
-from app.api.store_analytics import build_demand_forecast
+from app.api.store_analytics import build_demand_forecast, build_inventory_velocity
 from app.jobs import cdsco_sync
 from app.jobs.erasure_worker import (
     ErasureExecutionConfigurationError,
@@ -143,6 +143,37 @@ def test_forecast_uses_short_history_baseline_and_unreserved_stock_only():
             "synthetic_baseline": True,
         }
     ]
+
+
+def test_inventory_velocity_uses_recorded_sales_and_marks_short_history_unclassified():
+    rows = build_inventory_velocity(
+        [
+            {"id": 1, "name": "Fast mover", "available_stock": 10},
+            {"id": 2, "name": "Slow mover", "available_stock": 60},
+            {"id": 3, "name": "No movement", "available_stock": 12},
+            {"id": 4, "name": "New SKU", "available_stock": 5},
+        ],
+        units_sold={1: 30, 2: 30},
+        purchase_rates={1: 4.5, 2: 10, 3: 7},
+        observation_days=30,
+        store_age_days=90,
+    )
+    by_id = {row["sku_id"]: row for row in rows}
+
+    assert by_id[1]["classification"] == "fast"
+    assert by_id[2]["classification"] == "slow"
+    assert by_id[3]["classification"] == "dead"
+    assert by_id[3]["estimated_stock_cost"] == 84
+
+    short_history = build_inventory_velocity(
+        [{"id": 4, "name": "New SKU", "available_stock": 5}],
+        units_sold={},
+        purchase_rates={},
+        observation_days=5,
+        store_age_days=5,
+    )
+    assert short_history[0]["classification"] == "unclassified"
+    assert short_history[0]["estimated_stock_cost"] is None
 
 
 def test_simulated_shipment_telemetry_interpolates_and_marks_cold_chain():

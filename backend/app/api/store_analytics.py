@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Any
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -172,6 +172,53 @@ def build_demand_forecast(
     )
 
 
+def build_inventory_velocity(
+    medicines: list[dict[str, Any]],
+    units_sold: dict[int, int],
+    purchase_rates: dict[int, float],
+    observation_days: int,
+    store_age_days: int,
+) -> list[dict[str, object]]:
+    divisor = max(1, observation_days)
+    inventory: list[dict[str, object]] = []
+    for medicine in medicines:
+        medicine_id = int(medicine["id"])
+        available = max(0, int(medicine["available_stock"]))
+        if available == 0:
+            continue
+        daily_rate = max(0, units_sold.get(medicine_id, 0)) / divisor
+        days_of_stock = available / daily_rate if daily_rate > 0 else None
+        if days_of_stock is None and store_age_days < 60:
+            classification = "unclassified"
+        elif days_of_stock is None or days_of_stock > 60:
+            classification = "dead"
+        elif days_of_stock < 15:
+            classification = "fast"
+        else:
+            classification = "slow"
+        unit_cost = purchase_rates.get(medicine_id)
+        inventory.append(
+            {
+                "sku_id": medicine_id,
+                "medicine_name": str(medicine["name"]),
+                "available_stock": available,
+                "units_sold_in_period": max(0, units_sold.get(medicine_id, 0)),
+                "daily_burn_rate": round(daily_rate, 2),
+                "days_of_stock": round(days_of_stock, 1) if days_of_stock is not None else None,
+                "classification": classification,
+                "last_recorded_purchase_rate": unit_cost,
+                "estimated_stock_cost": round(available * unit_cost, 2) if unit_cost is not None else None,
+            }
+        )
+    return sorted(
+        inventory,
+        key=lambda item: (
+            {"fast": 0, "slow": 1, "dead": 2, "unclassified": 3}[str(item["classification"])],
+            str(item["medicine_name"]).casefold(),
+        ),
+    )
+
+
 @router.get("/demand-forecast")
 def get_demand_forecast(
     user: Annotated[AuthenticatedUser, Depends(require_owner)],
@@ -298,6 +345,98 @@ def get_demand_forecast(
             "when the store has less than seven days of history. They are operational estimates, not purchase orders."
             if uses_synthetic_baseline
             else "Forecasts use recorded sales and confirmed or completed online-order quantities; they are not purchase orders."
+        ),
+    }
+
+
+@router.get("/inventory-velocity")
+def get_inventory_velocity(
+    user: Annotated[AuthenticatedUser, Depends(require_owner)],
+    db: Session = Depends(get_tenant_db),
+) -> dict[str, object]:
+    now = datetime.now(timezone.utc)
+    store = db.execute(
+        text("SELECT created_at FROM stores WHERE id = :owner_id"),
+        {"owner_id": user.uid},
+    ).first()
+    if store is None:
+        raise HTTPException(status_code=404, detail="Store profile was not found.")
+    created_at = store.created_at
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+    store_age_days = max(0, (now - created_at).days)
+    observation_days = max(1, min(30, store_age_days))
+    observation_start = now - timedelta(days=observation_days)
+
+    medicines = db.execute(
+        text(
+            """
+            SELECT id, name, GREATEST(stock - reserved_qty, 0) AS available_stock
+            FROM medicines
+            WHERE owner_id = :owner_id
+            ORDER BY id
+            """
+        ),
+        {"owner_id": user.uid},
+    ).mappings().all()
+    sales_rows = db.execute(
+        text(
+            """
+            SELECT medicine_id, SUM(quantity) AS units
+            FROM sales
+            WHERE owner_id = :owner_id
+              AND created_at >= :observation_start
+              AND medicine_id IS NOT NULL
+            GROUP BY medicine_id
+            """
+        ),
+        {"owner_id": user.uid, "observation_start": observation_start},
+    ).mappings().all()
+    purchase_rows = db.execute(
+        text(
+            """
+            SELECT DISTINCT ON (medicine_id) medicine_id, unit_price
+            FROM purchases
+            WHERE owner_id = :owner_id
+              AND medicine_id IS NOT NULL
+            ORDER BY medicine_id, created_at DESC, id DESC
+            """
+        ),
+        {"owner_id": user.uid},
+    ).mappings().all()
+    units_sold = {int(row["medicine_id"]): int(row["units"] or 0) for row in sales_rows}
+    purchase_rates = {
+        int(row["medicine_id"]): float(row["unit_price"])
+        for row in purchase_rows
+        if row["unit_price"] is not None
+    }
+    inventory = build_inventory_velocity(
+        [dict(row) for row in medicines],
+        units_sold,
+        purchase_rates,
+        observation_days,
+        store_age_days,
+    )
+    dead_stock = [item for item in inventory if item["classification"] == "dead"]
+    estimated_cost = sum(
+        float(item["estimated_stock_cost"])
+        for item in dead_stock
+        if item["estimated_stock_cost"] is not None
+    )
+    return {
+        "history_days": observation_days,
+        "inventory": inventory,
+        "summary": {
+            classification: sum(item["classification"] == classification for item in inventory)
+            for classification in ("fast", "slow", "dead", "unclassified")
+        },
+        "estimated_dead_stock_cost": round(estimated_cost, 2),
+        "cost_estimate_complete": all(
+            item["estimated_stock_cost"] is not None for item in dead_stock
+        ),
+        "disclaimer": (
+            "Velocity uses recorded POS sales during the available observation period. Dead-stock cost is an estimate "
+            "based on each SKU's latest recorded purchase rate; it is not batch-level valuation or accounting advice."
         ),
     }
 

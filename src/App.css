@@ -1369,35 +1369,68 @@ strong, b { font-weight: 700; }
 .dark-theme .bill-tabs button.active { background: var(--color-paper); color: var(--accent-hover); }
 .dark-theme .bill-tabs button.active span { background: var(--accent-soft); color: var(--accent-hover); }
 
+.receipt-preview-modal {
+  width: min(100%, 520px);
+  max-height: min(90vh, 760px);
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-card);
+}
+.receipt-preview-heading,
+.receipt-preview-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.receipt-preview-heading h2 { margin: 4px 0 0; }
+.receipt-preview-summary { display: grid; gap: 8px; margin: 18px 0; }
+.receipt-preview-summary div { display: grid; grid-template-columns: minmax(110px, .7fr) minmax(0, 1fr); gap: 10px; }
+.receipt-preview-summary dt { color: var(--color-muted); }
+.receipt-preview-summary dd { min-width: 0; margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.receipt-preview-warning { padding: 10px; border: 1px solid var(--color-warning, #b45309); border-radius: 9px; color: var(--color-ink); font-size: 12px; line-height: 1.5; }
+.receipt-upi-field { display: grid; gap: 6px; margin-top: 12px; color: var(--color-ink); font-size: 12px; font-weight: 700; }
+.receipt-upi-field input { min-height: 40px; border: 1px solid var(--color-line); border-radius: 8px; padding: 8px 10px; color: var(--color-ink); background: var(--color-page); }
+.receipt-upi-preview { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.receipt-upi-preview p { margin: 0; color: var(--color-muted); font-size: 11px; line-height: 1.45; }
+.receipt-preview-actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 18px; }
 .print-bill { display: none; }
 
 @media print {
-  @page { margin: 16mm; }
+  @page { size: 80mm auto; margin: 3mm; }
   html, body, #root { min-width: 0; min-height: 0; margin: 0; background: #fff !important; }
   body * { visibility: hidden !important; }
   .app-shell { display: block !important; width: auto !important; height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff !important; }
   .print-bill, .print-bill * { visibility: visible !important; }
-  .print-bill { display: block !important; position: absolute; top: 0; left: 0; width: 100%; padding: 10px; color: #202820; background: #fff; font: 12px/1.5 Arial, sans-serif; }
-  .print-bill-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 16px; border-bottom: 2px solid #6f9b7c; }
+  .print-bill { display: block !important; position: absolute; top: 0; left: 0; width: 74mm; padding: 0; color: #202820; background: #fff; font: 10px/1.4 Arial, sans-serif; }
+  .print-bill-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 6px; border-bottom: 1px solid #6f9b7c; }
   .print-bill-header .medv-brand-mark { width: 34px; height: 34px; flex-basis: 34px; transform: none; box-shadow: none; }
   .print-bill-header .medv-brand-mark > span { font-size: 23px; text-shadow: none; }
   .print-bill-header .medv-brand-wordmark,
   .print-bill-header .medv-brand-wordmark strong { color: #263c2e; text-shadow: none; }
-  .print-bill-header > span { color: #536b59; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
-  .print-bill-store { padding: 20px 0 14px; }
-  .print-bill-store h1 { margin: 0; color: #263c2e; font-size: 22px; }
-  .print-bill-store p { margin: 4px 0 0; color: #667368; }
-  .print-bill-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 15px; border: 1px solid #e1e8e1; border-radius: 6px; }
+  .print-bill-header > span { color: #536b59; font-size: 9px; font-weight: 700; letter-spacing: 1px; }
+  .print-bill-store { padding: 9px 0 7px; }
+  .print-bill-store h1 { margin: 0; color: #263c2e; font-size: 15px; }
+  .print-bill-store p { margin: 3px 0 0; color: #667368; font-size: 9px; }
+  .print-bill-legal { display: grid; gap: 2px; padding-bottom: 6px; border-bottom: 1px dashed #9ba99e; font-size: 8px; }
+  .print-bill-meta { display: grid; gap: 4px; padding: 7px 0; border-bottom: 1px dashed #9ba99e; }
   .print-bill-meta div { display: flex; flex-direction: column; gap: 3px; }
-  .print-bill-meta span { color: #718074; font-size: 10px; }
-  .print-bill-meta strong { color: #28372d; }
-  .print-bill table { width: 100%; margin-top: 22px; border-collapse: collapse; text-align: left; }
-  .print-bill th, .print-bill td { padding: 10px 8px; border-bottom: 1px solid #e5e9e5; }
-  .print-bill th { color: #59695c; font-size: 10px; text-transform: uppercase; }
+  .print-bill-meta span { color: #718074; font-size: 8px; }
+  .print-bill-meta strong { color: #28372d; font-size: 9px; }
+  .print-bill table { width: 100%; margin-top: 8px; border-collapse: collapse; table-layout: fixed; text-align: left; }
+  .print-bill th, .print-bill td { padding: 4px 2px; border-bottom: 1px solid #e5e9e5; overflow-wrap: anywhere; }
+  .print-bill th { color: #59695c; font-size: 8px; text-transform: uppercase; }
   .print-bill th:not(:first-child), .print-bill td:not(:first-child) { text-align: right; }
-  .print-bill-total { display: flex; justify-content: flex-end; gap: 35px; padding: 16px 8px; color: #263c2e; font-size: 15px; }
-  .print-bill-total strong { font-size: 18px; }
-  .print-bill footer { margin-top: 25px; padding-top: 12px; border-top: 1px solid #e5e9e5; color: #667368; text-align: center; font-size: 10px; }
+  .print-bill-batch { display: block; margin-top: 3px; color: #59695c; font-size: 8px; text-align: left; }
+  .print-bill-tax { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px dashed #9ba99e; font-size: 8px; }
+  .print-bill-total { display: flex; justify-content: space-between; padding: 8px 0; color: #263c2e; font-size: 12px; }
+  .print-bill-total strong { font-size: 14px; }
+  .print-bill-upi { display: grid; justify-items: center; gap: 4px; padding: 7px 0; text-align: center; font-size: 8px; }
+  .print-bill footer { margin-top: 8px; padding-top: 6px; border-top: 1px solid #e5e9e5; color: #667368; text-align: center; font-size: 8px; }
 }
 
 .profile-menu button + button { margin-top: 2px; border-top: 0; padding-top: 8px; }

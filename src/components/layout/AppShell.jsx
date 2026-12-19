@@ -4,7 +4,9 @@ import { onAuthStateChanged } from '@firebase/auth'
 import { BarChart3, ClipboardList, HeartPulse, Package, Pill, ShieldCheck, ShoppingCart, Store, User } from 'lucide-react'
 import AccessibilityControls from '../../AccessibilityControls'
 import LanguageSelector from '../../LanguageSelector'
-import { getDevAuthUser } from '../../lib/devAuth'
+import MedVBrand from '../../MedVBrand'
+import BottomNav from '../BottomNav'
+import { devAuthChangeEvent, getDevAuthUser, isDevAuthUser } from '../../lib/devAuth'
 import { identityPlatformAuth } from '../../lib/identityPlatform'
 import { useLocalization } from '../../lib/localization'
 import {
@@ -17,23 +19,26 @@ import {
 } from '../../lib/themePreference'
 import FeedbackModal from '../feedback/FeedbackModal'
 import GlobalCommandBar from '../ui/GlobalCommandBar'
+import UiAppShell from '../ui/AppShell'
 import SiteFooter from './SiteFooter'
 import { goBackInApp, isConsumerRoot } from '../../utils/platformNavigation'
 import './AppShell.css'
 
+export { UiAppShell }
+
 const customerDestinations = [
-  { label: 'Shop', href: '/shop', Icon: Store },
-  { label: 'Orders', href: '/orders', Icon: Package },
+  { label: 'Shop & Compare', href: '/shop', Icon: Store },
+  { label: 'My Orders', href: '/orders', Icon: Package },
   { label: 'Health Hub', href: '/health-hub', Icon: HeartPulse },
-  { label: 'Profile', href: '/account', Icon: User },
+  { label: 'Account & Privacy', href: '/account', Icon: User },
 ]
 
 const ownerStaffDestinations = [
-  { label: 'Counter POS', page: 'Sales', Icon: ShoppingCart },
-  { label: 'Live Orders', page: 'Online orders', Icon: ClipboardList },
+  { label: 'Counter POS', page: 'Overview', Icon: ShoppingCart },
+  { label: 'Online Orders', page: 'Online orders', Icon: ClipboardList },
   { label: 'Batch Inventory', page: 'Inventory', Icon: Pill },
-  { label: 'Compliance', page: 'Compliance', Icon: ShieldCheck },
-  { label: 'Analytics', page: 'Analytics', Icon: BarChart3 },
+  { label: 'Compliance & GST', page: 'Compliance', Icon: ShieldCheck },
+  { label: 'Store Insights', page: 'Analytics', Icon: BarChart3 },
 ]
 
 export function OwnerStaffNavigation({ role, activePage, canAccessPage, onNavigate, orderCount = 0 }) {
@@ -41,8 +46,6 @@ export function OwnerStaffNavigation({ role, activePage, canAccessPage, onNaviga
   const destinations = role === 'platform_admin'
     ? [{ label: 'Recall registry', page: 'Recall registry', Icon: ShieldCheck }]
     : ownerStaffDestinations
-  const visibleDestinations = destinations.filter(({ page }) =>
-    role === 'owner' || role === 'platform_admin' || (role === 'staff' && canAccessPage?.(page)))
 
   return <nav
     className="app-shell-primary-nav"
@@ -64,15 +67,18 @@ export function OwnerStaffNavigation({ role, activePage, canAccessPage, onNaviga
       whiteSpace: 'nowrap',
     }}
   >
-    {visibleDestinations.map(({ label, page, Icon }) => {
+    {destinations.map(({ label, page, Icon }) => {
       const active = activePage === page
-        || (label === 'Analytics' && activePage === 'Reports')
-        || (page === 'Sales' && activePage === 'Overview')
+        || (label === 'Store Insights' && activePage === 'Reports')
+        || (page === 'Overview' && activePage === 'Sales')
+      const disabled = role === 'staff' && !canAccessPage?.(page)
       return <button
         key={page}
         type="button"
         className={active ? 'is-active' : ''}
         aria-current={active ? 'page' : undefined}
+        aria-disabled={disabled || undefined}
+        disabled={disabled}
         onClick={() => onNavigate(page)}
         style={{
           display: 'inline-flex',
@@ -105,7 +111,7 @@ export function resolveAppShellVariant(role = '') {
     return 'pharmacy_pos'
   }
   const pathname = window.location.pathname
-  if (pathname === '/' || pathname === '/store' || pathname.startsWith('/store/') || pathname === '/admin' || pathname.startsWith('/admin/')) {
+  if (pathname === '/' || pathname === '/store' || pathname.startsWith('/store/') || pathname === '/command-center' || pathname === '/admin' || pathname.startsWith('/admin/')) {
     return 'pharmacy_pos'
   }
   const nativeWindowFlag = typeof window !== 'undefined'
@@ -139,14 +145,21 @@ export default function AppShell({
   const [palette, setPalette] = useState(() => window.localStorage.getItem('vm-palette') || 'sage')
   const [sosOpen, setSosOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
-  const authenticated = Boolean(user)
+  const authenticated = Boolean(user && (user.emailVerified === true || user.phoneNumber || isDevAuthUser(user)))
   const showCustomerNavigation = isConsumerShell && authenticated && (role === undefined || role === 'customer')
 
   useEffect(() => {
-    if (!identityPlatformAuth) return undefined
-    return onAuthStateChanged(identityPlatformAuth, (nextUser) => {
-      setDetectedUser(nextUser || getDevAuthUser())
-    })
+    const syncDevUser = () => setDetectedUser(getDevAuthUser() || identityPlatformAuth?.currentUser || null)
+    window.addEventListener(devAuthChangeEvent, syncDevUser)
+    const unsubscribe = identityPlatformAuth
+      ? onAuthStateChanged(identityPlatformAuth, (nextUser) => {
+        setDetectedUser(nextUser || getDevAuthUser())
+      })
+      : undefined
+    return () => {
+      window.removeEventListener(devAuthChangeEvent, syncDevUser)
+      unsubscribe?.()
+    }
   }, [])
 
   useEffect(() => {
@@ -217,7 +230,7 @@ export default function AppShell({
   }
 
   return (
-    <div
+    <UiAppShell
       className={`unified-app-shell unified-app-shell-${resolvedVariant} ${hideConsumerHeader ? 'hide-consumer-header' : ''}`}
       data-shell-variant={resolvedVariant}
       style={isConsumerShell ? {
@@ -226,7 +239,37 @@ export default function AppShell({
         paddingBottom: showCustomerNavigation && isCompactViewport ? 'calc(76px + env(safe-area-inset-bottom))' : 0,
       } : undefined}
     >
-      {isConsumerShell && (
+      {!authenticated && !hideConsumerHeader && (
+        <header
+          className="unified-consumer-header unified-public-header"
+          aria-label={t('Public navigation')}
+          style={{
+            position: 'sticky',
+            inset: '0 0 auto',
+            zIndex: 50,
+            height: 56,
+            minHeight: 56,
+            gridTemplateColumns: 'auto minmax(0, 1fr)',
+            gap: 8,
+            padding: `6px ${isCompactViewport ? 8 : 12}px`,
+            background: 'var(--color-surface, #fff)',
+          }}
+        >
+          <a className="unified-brand" href="/shop" aria-label="MedVaidya home" style={{ minWidth: 0 }}>
+            <MedVBrand compact={isCompactViewport} />
+          </a>
+          <nav aria-label={t('Public destinations')} style={{ display: 'flex', minWidth: 0, alignItems: 'center', justifyContent: 'flex-end', gap: isCompactViewport ? 5 : 12, overflowX: 'auto', whiteSpace: 'nowrap' }}>
+            <a href="/shop" style={{ color: 'var(--color-primary, #0f766e)', fontSize: isCompactViewport ? 10 : 12, fontWeight: 700, textDecoration: 'none' }}>{t('Find Medicines')}</a>
+            <a href="/awareness" style={{ color: 'var(--color-primary, #0f766e)', fontSize: isCompactViewport ? 10 : 12, fontWeight: 700, textDecoration: 'none' }}>{t('Medicine Guide')}</a>
+            <div className="unified-sos-pill" role="group" aria-label={t('Emergency calls')} style={{ minWidth: 0, gap: 0 }}>
+              <a href="tel:112" aria-label={t('Call emergency services at 112')}>112</a>
+              <a href="tel:108" aria-label={t('Call ambulance at 108')}>108</a>
+            </div>
+            <a href="/account#customer-account" className="unified-sign-in-button" style={{ minHeight: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '0 10px', borderRadius: 9, color: '#fff', background: 'var(--color-primary, #0f766e)', fontSize: 11, fontWeight: 750, textDecoration: 'none' }}>{t('Sign In')}</a>
+          </nav>
+        </header>
+      )}
+      {isConsumerShell && authenticated && !hideConsumerHeader && (
         <>
           <header
             className="unified-consumer-header"
@@ -237,26 +280,13 @@ export default function AppShell({
               zIndex: 50,
               height: 56,
               minHeight: 56,
-              gridTemplateColumns: 'minmax(0, 1fr) auto',
+              gridTemplateColumns: 'auto minmax(0, 1fr)',
               gap: 8,
               padding: `6px ${isCompactViewport ? 8 : 12}px`,
               background: 'var(--color-surface, #fff)',
             }}
           >
-            {!authenticated ? <>
-              <a className="unified-brand" href="/shop" aria-label="MedVaidya home" style={{ minWidth: 0 }}>
-                <span className="unified-brand-mark" style={{ display: 'grid', flex: '0 0 34px' }}>M</span>
-                {!isCompactViewport && <strong>MedVaidya</strong>}
-              </a>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <a href="/shop" style={{ color: 'var(--color-primary, #0f766e)', fontSize: 12, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>{t('Nearby Shops')}</a>
-                <div className="unified-sos-pill" role="group" aria-label={t('Emergency calls')} style={{ minWidth: 0, gap: 0 }}>
-                  <a href="tel:112" aria-label={t('Call emergency services at 112')}>112</a>
-                  <a href="tel:108" aria-label={t('Call ambulance at 108')}>108</a>
-                </div>
-                <a href="/account" className="unified-sign-in-button" style={{ minHeight: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '0 10px', borderRadius: 9, color: '#fff', background: 'var(--color-primary, #0f766e)', fontSize: 12, fontWeight: 750, textDecoration: 'none', whiteSpace: 'nowrap' }}>{t('Sign In')}</a>
-              </div>
-            </> : <>
+            <>
               {!isCompactViewport && <a className="unified-brand" href="/shop" aria-label="MedVaidya home">
                 <span className="unified-brand-mark">M</span>
                 <strong>MedVaidya</strong>
@@ -280,7 +310,7 @@ export default function AppShell({
                   <a href="tel:108" aria-label={t('Call ambulance at 108')}>108</a>
                 </div>
               </div>
-            </>}
+            </>
           </header>
           {showCustomerNavigation && !isCompactViewport && <nav
             aria-label={t('Customer destinations')}
@@ -319,46 +349,7 @@ export default function AppShell({
               </a>
             })}
           </nav>}
-          {showCustomerNavigation && isCompactViewport && <nav
-            className="unified-mobile-tabbar"
-            aria-label={t('Customer destinations')}
-            style={{
-              position: 'fixed',
-              zIndex: 60,
-              inset: 'auto 0 0',
-              display: 'grid',
-              height: 'calc(64px + env(safe-area-inset-bottom))',
-              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-              alignItems: 'start',
-              padding: '6px 6px env(safe-area-inset-bottom)',
-              overflow: 'hidden',
-              borderTop: '1px solid var(--color-border, #e2e8f0)',
-              background: 'var(--color-surface, #fff)',
-            }}
-          >
-            {customerDestinations.map(({ label, href, Icon }) => {
-              const active = window.location.pathname === href
-                || (href === '/health-hub' && ['/health-hub', '/cabinet', '/awareness'].includes(window.location.pathname))
-              return <a key={href} href={href} className={active ? 'is-active' : ''} aria-current={active ? 'page' : undefined} style={{
-                minWidth: 0,
-                minHeight: 48,
-                display: 'grid',
-                alignContent: 'center',
-                justifyItems: 'center',
-                gap: 2,
-                borderRadius: 10,
-                color: active ? 'var(--color-primary, #0f766e)' : 'var(--color-muted, #475569)',
-                background: active ? 'var(--color-primary-soft, #f0fdfa)' : 'transparent',
-                fontSize: 11,
-                fontWeight: 700,
-                textDecoration: 'none',
-                whiteSpace: 'nowrap',
-              }}>
-                <Icon aria-hidden="true" size={16} />
-                <span>{t(label)}</span>
-              </a>
-            })}
-          </nav>}
+          {showCustomerNavigation && isCompactViewport && <BottomNav />}
           {authenticated && !isConsumerRoot() && !['/shop', '/orders', '/account'].includes(window.location.pathname) && <div className="unified-consumer-back-row">
             <button
               type="button"
@@ -387,7 +378,7 @@ export default function AppShell({
       <div className="unified-app-shell-content">{children}</div>
       <SiteFooter showAppDownloads={resolvedVariant === 'consumer_web'} />
       <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} appVariant={resolvedVariant} />
-      <GlobalCommandBar />
-    </div>
+      {authenticated && <GlobalCommandBar />}
+    </UiAppShell>
   )
 }

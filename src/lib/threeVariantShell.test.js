@@ -10,8 +10,12 @@ test('customer dashboard uses one compact tab set and keeps mobile safe-area lay
     readFile(new URL('../Storefront.css', import.meta.url), 'utf8'),
     readFile(new URL('../Storefront.jsx', import.meta.url), 'utf8'),
   ])
-  assert.equal((navigation.match(/href: '\/awareness'/g) || []).length, 1)
-  assert.equal((navigation.match(/<nav className="storefront-destination-nav"/g) || []).length, 1)
+  for (const href of ['/shop', '/orders', '/health-hub', '/account']) {
+    assert.match(navigation, new RegExp(`href: '${href.replaceAll('/', '\\/')}'`))
+  }
+  assert.match(navigation, /className="unified-mobile-tabbar"/)
+  assert.match(shell, /showCustomerNavigation && isCompactViewport && <BottomNav \/>/)
+  assert.doesNotMatch(storefront, /<BottomNav/)
   assert.doesNotMatch(storefront, /ConsumerRouteTabs|storefront-route-nav/)
   assert.match(storefront, /href="\/health-hub\?view=dashboard"/)
   assert.match(shell, /window\.Capacitor\?\.isNativePlatform/)
@@ -26,7 +30,7 @@ test('customer dashboard uses one compact tab set and keeps mobile safe-area lay
   assert.match(shellCss, /app-language-selector/)
   assert.match(shellCss, /env\(safe-area-inset-bottom\)/)
   assert.match(shellCss, /overflow: hidden/)
-  assert.match(navigationCss, /storefront-destination-nav :is\(button, a\)/)
+  assert.match(shellCss, /\.unified-mobile-tabbar a\.is-active/)
   assert.doesNotMatch(navigationCss, /storefront-route-nav/)
 })
 
@@ -39,10 +43,10 @@ test('unified shell provides authenticated role tabs and minimal logged-out cont
     readFile(new URL('../AccessibilityControls.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../AccessibilityControls.css', import.meta.url), 'utf8'),
   ])
-  for (const destination of ['Shop', 'Orders', 'Health Hub', 'Profile']) {
+  for (const destination of ['Shop & Compare', 'My Orders', 'Health Hub', 'Account & Privacy']) {
     assert.match(shell, new RegExp(`label: '${destination}'`))
   }
-  for (const destination of ['Counter POS', 'Live Orders', 'Batch Inventory', 'Compliance', 'Analytics']) {
+  for (const destination of ['Counter POS', 'Online Orders', 'Batch Inventory', 'Compliance & GST', 'Store Insights']) {
     assert.match(shell, new RegExp(`label: '${destination}'`))
   }
   assert.match(shell, /Icon: ShoppingCart/)
@@ -50,12 +54,14 @@ test('unified shell provides authenticated role tabs and minimal logged-out cont
   assert.match(shell, /Icon: Pill/)
   assert.match(shell, /Icon: ShieldCheck/)
   assert.match(shell, /Icon: BarChart3/)
-  assert.match(shell, /authenticated = Boolean\(user\)/)
+  assert.match(shell, /authenticated = Boolean\(user && \(user\.emailVerified === true \|\| user\.phoneNumber \|\| isDevAuthUser\(user\)\)\)/)
   assert.match(shell, /showCustomerNavigation && !isCompactViewport/)
-  assert.match(shell, /showCustomerNavigation && isCompactViewport/)
-  assert.match(shell, /Nearby Shops[\s\S]*href="\/account"[\s\S]*Sign In/)
+  assert.match(shell, /showCustomerNavigation && isCompactViewport && <BottomNav \/>/)
+  assert.match(shell, /gridTemplateColumns: 'auto minmax\(0, 1fr\)'/)
+  assert.match(shell, /!authenticated && !hideConsumerHeader && \([\s\S]*Find Medicines[\s\S]*Medicine Guide[\s\S]*href="\/account#customer-account"[\s\S]*Sign In/)
   assert.match(app, /<OwnerStaffNavigation[\s\S]*?role=\{authRole\}[\s\S]*?canAccessPage=\{\(page\) => staffCanAccessPage\(page, staffPermissions\)\}/)
-  assert.match(app, /if \(!signedIn\) return[\s\S]*auth-minimal-topbar/)
+  assert.match(app, /if \(!signedIn\) return/)
+  assert.doesNotMatch(app, /auth-minimal-topbar/)
   assert.doesNotMatch(app, /<aside className="sidebar">/)
   assert.match(app, /<LanguageSelector compact \/>/)
   assert.match(app, /<AccessibilityControls compact shellControls \/>/)
@@ -66,8 +72,6 @@ test('unified shell provides authenticated role tabs and minimal logged-out cont
   assert.match(accessibilityCss, /\.accessibility-shell-contrast/)
   assert.match(shell, /height: 56/)
   assert.match(shell, /height: 48/)
-  assert.match(app, /height: 56/)
-  assert.match(shell, /height: 'calc\(64px \+ env\(safe-area-inset-bottom\)\)'/)
   assert.match(shellCss, /env\(safe-area-inset-bottom\)/)
   assert.match(appCss, /\.app-shell-primary-nav/)
 })
@@ -124,10 +128,9 @@ test('consumer Back row, language menu, and location landing align across shared
   const shellHeaderEnd = shell.indexOf('</header>')
   const backRowIndex = shell.indexOf('className="unified-consumer-back-row"', shellHeaderEnd)
   assert.ok(shellHeaderEnd >= 0 && backRowIndex > shellHeaderEnd)
-  const mobileShellStart = shell.indexOf('showCustomerNavigation && isCompactViewport')
+  const mobileShellStart = shell.indexOf('showCustomerNavigation && isCompactViewport && <BottomNav />')
   const mobileBackRowIndex = shell.indexOf('className="unified-consumer-back-row"', mobileShellStart)
-  const mobileTabbarIndex = shell.indexOf('className="unified-mobile-tabbar"', mobileShellStart)
-  assert.ok(mobileTabbarIndex > mobileShellStart && mobileBackRowIndex > mobileTabbarIndex)
+  assert.ok(mobileShellStart >= 0 && mobileBackRowIndex > mobileShellStart)
   assert.match(shellCss, /\.unified-consumer-header \.storefront-language-menu \{\s*top: calc\(100% \+ 66px\);/)
   assert.match(languageSelector, /import '\.\/LanguageSelector\.css'/)
   assert.match(languageCss, /\.storefront-language-menu \{\s*position: absolute;[\s\S]*?max-height: min\(320px, 45vh\);[\s\S]*?overflow-y: auto;/)
@@ -149,11 +152,13 @@ test('storefront Back uses history and the signed-out shell offers nearby shops'
   assert.doesNotMatch(backHandler, /navigateStorefrontPage\('care'\)/)
   assert.match(storefront, /appView: true,\s*tab: page,\s*workspace: null/)
   assert.match(storefront, /<span>\{t\('Back'\)\}<\/span>/)
-  assert.match(storefront, /activeStorefrontPage === 'home'\s*\? <a className="storefront-brand"/)
+  assert.match(storefront, /account && activeStorefrontPage === 'home'\s*\? <a className="storefront-brand"/)
+  assert.match(storefront, /\{account && <header className="storefront-header storefront-header-location-only">/)
+  assert.doesNotMatch(storefront, /CustomerSignInButton|storefront-customer-signin/)
   assert.match(storefront, /activeStorefrontPage !== 'home' && <div className="storefront-header-home-row">/)
   assert.match(storefront, /activeStorefrontPage === 'home' \? t\('Good health starts close to home\.'\) : t\('Choose your search location'\)/)
-  assert.match(shell, /!authenticated \? <>[\s\S]*<a className="unified-brand" href="\/shop"/)
-  assert.match(shell, /href="\/account"[\s\S]*Sign In/)
+  assert.match(shell, /!authenticated && !hideConsumerHeader && \([\s\S]*<a className="unified-brand" href="\/shop"/)
+  assert.match(shell, /Find Medicines[\s\S]*Medicine Guide[\s\S]*href="\/account#customer-account"[\s\S]*Sign In/)
 })
 
 test('pharmacy category and subcategory rows scroll horizontally with product imagery', async () => {
@@ -217,6 +222,8 @@ test('storefront scroll progress clears the Back row without a second ribbon', a
   assert.match(storefrontCss, /\.storefront-customer-marketplace \.storefront-destination-nav \{\s*position: sticky;\s*top: 92px;\s*z-index: 35;/)
   assert.match(storefrontCss, /@media \(min-width: 981px\) and \(max-width: 1439px\) \{\s*\.storefront-customer-marketplace \.storefront-destination-nav \{\s*top: 152px;/)
   assert.match(visualPolish, /#root \.storefront-page \.storefront-header \{\s*position: sticky;\s*top: 0;\s*z-index: 50;/)
+  assert.match(visualPolish, /#root \.storefront-page \.storefront-header:has\(\.storefront-header-customer-actions\) \{\s*top: 104px;\s*z-index: 40;/)
+  assert.match(visualPolish, /@media \(max-width: 767px\) \{\s*#root \.storefront-page \.storefront-header:has\(\.storefront-header-customer-actions\) \{\s*top: 64px;/)
 })
 
 test('pharmacy chat overlays sticky tabs without a duplicate close control', async () => {

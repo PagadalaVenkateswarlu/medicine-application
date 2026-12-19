@@ -11,33 +11,52 @@ import MedicalReportDemo from '../components/MedicalReportDemo'
 import InteractionCheckerDemo from '../components/InteractionCheckerDemo'
 import CustomerFeatureWorkbench from '../components/CustomerFeatureWorkbench'
 import VisionPillScanner from '../components/VisionPillScanner'
+import PushNotificationsOptIn from '../components/PushNotificationsOptIn'
 import { apiRequest } from '../lib/api'
 import { identityPlatformAuth } from '../lib/identityPlatform'
 import { getDevAuthUser } from '../lib/devAuth'
-import { isLocalDemoMode } from '../lib/localDemoMode'
+import { isLocalDemoEnabled, isLocalDemoMode } from '../lib/localDemoMode'
 import { pushAppView } from '../utils/platformNavigation'
 import './HealthHubDashboard.css'
 
 const tabs = [
-  { id: 'cabinet', label: 'Cabinet & Schedule' },
-  { id: 'labs', label: 'Prescriptions & Labs' },
-  { id: 'sos', label: 'Caregivers & SOS' },
-  { id: 'privacy', label: 'Privacy & Consent' },
+  { id: 'cabinet', label: 'Cabinet & Daily Doses' },
+  { id: 'labs', label: 'Lab Ranges & Reports' },
+  { id: 'sos', label: 'Family & Emergency SOS' },
+  { id: 'privacy', label: 'AI Care & Privacy' },
 ]
 
 export default function HealthHubDashboard({ childrenSlots = {} }) {
   const devUser = getDevAuthUser()
   const currentUser = identityPlatformAuth?.currentUser
   const isAuthenticated = Boolean(devUser || currentUser)
-  const demoMode = isLocalDemoMode() || Boolean(devUser)
+  const demoMode = isLocalDemoEnabled()
+  const localDemo = isLocalDemoMode()
   const userId = devUser?.uid || currentUser?.uid
   const [activeTab, setActiveTab] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('tab')
     return tabs.some((tab) => tab.id === requested) ? requested : 'cabinet'
   })
   const [cabinetItems, setCabinetItems] = useState([])
-  const [caregiverLinks, setCaregiverLinks] = useState([])
+  const [caregiverLinks, setCaregiverLinks] = useState(0)
+  const [caregiverInvitations, setCaregiverInvitations] = useState([])
   const [reminderLog, setReminderLog] = useState([])
+  const [overviewLoading, setOverviewLoading] = useState(isAuthenticated)
+  const [overviewError, setOverviewError] = useState('')
+  const [familyProfiles, setFamilyProfiles] = useState([])
+  const [familyProfilesLoading, setFamilyProfilesLoading] = useState(false)
+  const [familyProfilesError, setFamilyProfilesError] = useState('')
+  const [refillReview, setRefillReview] = useState(null)
+  const [reportedTests, setReportedTests] = useState([])
+  const [reportedTestsLoading, setReportedTestsLoading] = useState(false)
+  const [reportedTestsError, setReportedTestsError] = useState('')
+  const [reportedTestsNote, setReportedTestsNote] = useState('')
+  const [auditEvents, setAuditEvents] = useState([])
+  const [auditLoading, setAuditLoading] = useState(false)
+  const [auditError, setAuditError] = useState('')
+  const [auditUnavailableNote, setAuditUnavailableNote] = useState('')
+  const [revokingInvitationId, setRevokingInvitationId] = useState('')
+  const [privacyMessage, setPrivacyMessage] = useState('')
   const [selectedMedicine, setSelectedMedicine] = useState(null)
   const [sosOpen, setSosOpen] = useState(false)
   const [eraseBusy, setEraseBusy] = useState(false)
@@ -49,20 +68,182 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
   const [scanOpen, setScanOpen] = useState(false)
 
   useEffect(() => {
-    if (!isAuthenticated) return
-    let active = true
-    void Promise.all([
-      apiRequest('/api/medicine-cabinet').catch(() => []),
-      apiRequest('/api/caregiver/dashboard').catch(() => ({ members: [] })),
-      apiRequest('/api/customer/reminders').catch(() => []),
-    ]).then(([items, caregiver, reminders]) => {
-      if (!active) return
-      setCabinetItems(Array.isArray(items) ? items : [])
-      setCaregiverLinks(Array.isArray(caregiver?.members) ? caregiver.members : [])
-      setReminderLog(Array.isArray(reminders) ? reminders : [])
-    })
-    return () => { active = false }
-  }, [isAuthenticated])
+    if (!isAuthenticated) {
+      setCabinetItems([])
+      setCaregiverLinks(0)
+      setCaregiverInvitations([])
+      setReminderLog([])
+      setAiChatConsent(false)
+      setCabinetPhotoConsent(false)
+      setRefillReview(null)
+      setOverviewLoading(false)
+      return undefined
+    }
+    const controller = new AbortController()
+    async function loadOverview() {
+      setOverviewLoading(true)
+      setOverviewError('')
+      setCabinetItems([])
+      setCaregiverLinks(0)
+      setCaregiverInvitations([])
+      setReminderLog([])
+      setAiChatConsent(false)
+      setCabinetPhotoConsent(false)
+      try {
+        const consents = await apiRequest('/api/customer/consents', { signal: controller.signal })
+        if (controller.signal.aborted) return
+        if (!Array.isArray(consents)) throw new Error('Consent status could not be verified.')
+        const granted = (purpose) => consents.some((record) => record.purpose === purpose && record.granted)
+        const [items, invitations, reminders] = await Promise.all([
+          granted('medicine_cabinet') ? apiRequest('/api/medicine-cabinet', { signal: controller.signal }) : Promise.resolve([]),
+          apiRequest('/api/caregiver/invitations', { signal: controller.signal }),
+          granted('medication_reminders') ? apiRequest('/api/customer/reminders', { signal: controller.signal }) : Promise.resolve({ reminders: [] }),
+        ])
+        if (controller.signal.aborted) return
+        const reminderItems = Array.isArray(reminders) ? reminders : reminders.reminders
+        if (!Array.isArray(items) || !Array.isArray(invitations) || !Array.isArray(reminderItems)) {
+          throw new Error('The Health Hub summary service returned an invalid response.')
+        }
+        setAiChatConsent(granted('ai_chat'))
+        setCabinetPhotoConsent(granted('medicine_cabinet_photo'))
+        setCabinetItems(items)
+        setCaregiverInvitations(invitations)
+        setCaregiverLinks(invitations.filter((invite) => invite.status === 'accepted').length)
+        setReminderLog(reminderItems)
+      } catch (cause) {
+        if (cause.name !== 'AbortError') {
+          setOverviewError(cause instanceof Error ? cause.message : 'Health Hub summary could not be loaded.')
+        }
+      } finally {
+        if (!controller.signal.aborted) setOverviewLoading(false)
+      }
+    }
+    void loadOverview()
+    return () => controller.abort()
+  }, [isAuthenticated, userId])
+
+  useEffect(() => {
+    if (!isAuthenticated || activeTab !== 'sos') {
+      setFamilyProfiles([])
+      setFamilyProfilesError('')
+      setFamilyProfilesLoading(false)
+      return undefined
+    }
+    const controller = new AbortController()
+    setFamilyProfiles([])
+    setFamilyProfilesLoading(true)
+    setFamilyProfilesError('')
+    apiRequest('/api/family-profiles', { signal: controller.signal })
+      .then((profiles) => {
+        if (controller.signal.aborted) return
+        if (!Array.isArray(profiles)) throw new Error('The family profile service returned an invalid response.')
+        setFamilyProfiles(profiles)
+      })
+      .catch((cause) => {
+        if (cause.name !== 'AbortError') {
+          setFamilyProfilesError(cause instanceof Error ? cause.message : 'Family profiles could not be loaded.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setFamilyProfilesLoading(false)
+      })
+    return () => controller.abort()
+  }, [activeTab, isAuthenticated, userId])
+
+  useEffect(() => {
+    if (!isAuthenticated || activeTab !== 'labs') {
+      setReportedTests([])
+      setReportedTestsError('')
+      setReportedTestsNote('')
+      setReportedTestsLoading(false)
+      return undefined
+    }
+    if (localDemo) {
+      setReportedTests([])
+      setReportedTestsNote('Isolated local demo reports are synthetic and do not provide clinical reference ranges.')
+      setReportedTestsLoading(false)
+      return undefined
+    }
+    const controller = new AbortController()
+    async function loadReportedTests() {
+      setReportedTestsLoading(true)
+      setReportedTests([])
+      setReportedTestsError('')
+      setReportedTestsNote('')
+      try {
+        const consents = await apiRequest('/api/customer/consents', { signal: controller.signal })
+        if (controller.signal.aborted) return
+        if (!Array.isArray(consents)) throw new Error('Consent status could not be verified.')
+        if (!consents.some((record) => record.purpose === 'medical_reports' && record.granted)) {
+          setReportedTests([])
+          setReportedTestsNote('Medical-report consent is not active; report-based range bars are unavailable.')
+          return
+        }
+        const reports = await apiRequest('/api/medical-reports', { signal: controller.signal })
+        if (!Array.isArray(reports)) throw new Error('The medical report service returned an invalid list.')
+        const confirmedReports = reports.filter((report) => report.confirmed_at).slice(0, 5)
+        const details = await Promise.all(confirmedReports.map((report) =>
+          apiRequest(`/api/medical-reports/${encodeURIComponent(report.id)}`, { signal: controller.signal }),
+        ))
+        if (controller.signal.aborted) return
+        const tests = details.flatMap((report, index) => {
+          if (!Array.isArray(report.tests) || !Array.isArray(report.sections)) {
+            throw new Error('A medical report returned invalid test details.')
+          }
+          const sectionTests = (report.sections || []).flatMap((section) => section.tests || [])
+          return [...(report.tests || []), ...sectionTests].map((test) => ({
+            ...test,
+            report_date: report.report_date || confirmedReports[index].report_date,
+          }))
+        }).sort((left, right) => String(right.report_date || '').localeCompare(String(left.report_date || '')))
+        setReportedTests(tests)
+        if (tests.length === 0) setReportedTestsNote('No confirmed reports are available with measured lab values.')
+      } catch (cause) {
+        if (cause.name !== 'AbortError') {
+          setReportedTestsError(cause instanceof Error ? cause.message : 'Report reference ranges could not be loaded.')
+        }
+      } finally {
+        if (!controller.signal.aborted) setReportedTestsLoading(false)
+      }
+    }
+    void loadReportedTests()
+    return () => controller.abort()
+  }, [activeTab, isAuthenticated, localDemo, userId])
+
+  useEffect(() => {
+    if (!isAuthenticated || activeTab !== 'privacy') {
+      setAuditEvents([])
+      setAuditError('')
+      setAuditUnavailableNote('')
+      setAuditLoading(false)
+      return undefined
+    }
+    if (localDemo) {
+      setAuditEvents([])
+      setAuditUnavailableNote('The isolated local demo does not model viewer audit events; no sample access entries are shown.')
+      return undefined
+    }
+    const controller = new AbortController()
+    setAuditLoading(true)
+    setAuditEvents([])
+    setAuditError('')
+    setAuditUnavailableNote('')
+    apiRequest('/api/customer/audit', { signal: controller.signal })
+      .then((events) => {
+        if (controller.signal.aborted) return
+        if (!Array.isArray(events)) throw new Error('The audit service returned an invalid event list.')
+        setAuditEvents(events)
+      })
+      .catch((cause) => {
+        if (cause.name !== 'AbortError') {
+          setAuditError(cause instanceof Error ? cause.message : 'Recorded data activity could not be loaded.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setAuditLoading(false)
+      })
+    return () => controller.abort()
+  }, [activeTab, isAuthenticated, localDemo, userId])
 
   useEffect(() => {
     const sync = () => {
@@ -79,7 +260,7 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
   }
 
   const reminderCount = useMemo(() => reminderLog.filter((entry) =>
-    typeof entry?.taken_at === 'string' || typeof entry?.status === 'string'
+    entry?.status === 'Taken'
   ).length, [reminderLog])
 
   async function runErasureDryRun() {
@@ -101,6 +282,8 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
   }
 
   async function setExplicitConsent(purpose, granted) {
+    if (purpose === 'medicine_cabinet_photo' && !granted
+      && !window.confirm('Revoke photo consent and permanently delete saved cabinet photos?')) return
     if (!isAuthenticated) {
       setEraseError('Sign in before changing protected health consent.')
       return
@@ -117,13 +300,45 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
         },
       })
       if (purpose === 'ai_chat') setAiChatConsent(granted)
-      if (purpose === 'cabinet_photo') setCabinetPhotoConsent(granted)
+      if (purpose === 'medicine_cabinet_photo') setCabinetPhotoConsent(granted)
     } catch (cause) {
       setEraseError(cause instanceof Error ? cause.message : 'The consent change could not be saved.')
     } finally {
       setConsentBusy('')
     }
   }
+
+  async function revokeCaregiverAccess(invitation) {
+    if (revokingInvitationId) return
+    setRevokingInvitationId(String(invitation.id))
+    setPrivacyMessage('')
+    setEraseError('')
+    try {
+      await apiRequest(`/api/caregiver/invitations/${encodeURIComponent(invitation.id)}/revoke`, {
+        method: 'PATCH',
+        body: {},
+      })
+      setCaregiverInvitations((current) => current.map((item) => item.id === invitation.id
+        ? { ...item, status: 'revoked' }
+        : item))
+      setCaregiverLinks((current) => Math.max(0, current - (invitation.status === 'accepted' ? 1 : 0)))
+      setPrivacyMessage('Caregiver access revoked and sharing scopes cleared.')
+    } catch (cause) {
+      setEraseError(cause instanceof Error ? cause.message : 'Caregiver access could not be revoked.')
+    } finally {
+      setRevokingInvitationId('')
+    }
+  }
+
+  function startRefillReview(profile) {
+    setRefillReview(profile)
+  }
+
+  const refillItems = refillReview
+    ? Array.isArray(refillReview.current_medicines)
+      ? refillReview.current_medicines
+      : (refillReview.cabinetItems || []).map((item) => [item.medicine_name, item.strength].filter(Boolean).join(' · '))
+    : []
 
   return (
     <main className="health-hub-dashboard">
@@ -143,10 +358,12 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
 
       <section className="health-hub-kpis" aria-label="Health hub metrics">
         <KpiStatCard label="Private cabinet items" value={cabinetItems.length} delta={cabinetItems.length ? 'Private' : 'Empty'} deltaTone="safe" caption="Consent-protected" onClick={() => selectTab('cabinet')} />
-        <KpiStatCard label="7-day reminder log" value={reminderCount} delta={reminderCount ? 'Recent' : 'Clear'} deltaTone="safe" caption="Recorded in your account" onClick={() => selectTab('cabinet')} />
-        <KpiStatCard label="Active caregiver links" value={caregiverLinks.length} delta={caregiverLinks.length ? 'Linked' : 'None'} deltaTone="safe" caption="Consented only" onClick={() => selectTab('sos')} />
-        <KpiStatCard label="Privacy & RLS guard" value="Active" delta="Protected" deltaTone="safe" caption="DPDP controls" onClick={() => selectTab('privacy')} />
+        <KpiStatCard label="Doses marked today" value={reminderCount} delta={reminderCount ? 'Recorded' : 'No logs'} deltaTone="safe" caption="Confirmation logs only" onClick={() => selectTab('cabinet')} />
+        <KpiStatCard label="Active caregiver links" value={caregiverLinks} delta={caregiverLinks ? 'Linked' : 'None'} deltaTone="safe" caption="Patient-controlled" onClick={() => selectTab('sos')} />
+        <KpiStatCard label="Privacy controls" value="Review" delta="Consent" deltaTone="safe" caption="Manage access and data" onClick={() => selectTab('privacy')} />
       </section>
+      {overviewLoading && <p role="status">Loading your private Health Hub summary…</p>}
+      {overviewError && <p className="health-hub-error" role="alert">{overviewError}</p>}
 
       <ModernSubTabs
         label="Health hub sections"
@@ -156,10 +373,9 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
       />
 
       {activeTab === 'cabinet' && (
-        <section className="health-hub-card-grid" aria-label="Cabinet and schedule">
+        <section className="health-hub-card-grid" aria-label="Cabinet and daily doses">
           {childrenSlots.medicineCabinet || <MedicineCabinet />}
-          <InteractionCheckerDemo demoMode={demoMode} isAuthenticated={isAuthenticated} />
-          {childrenSlots.doseTimeline || <DoseTimelineCard isAuthenticated={isAuthenticated} demoMode={demoMode} />}
+          {childrenSlots.doseTimeline || <DoseTimelineCard key={userId || 'guest'} userId={userId} isAuthenticated={isAuthenticated} demoMode={demoMode} />}
           {cabinetItems.length > 0 && (
             <div className="health-hub-medicine-grid">
               {cabinetItems.slice(0, 8).map((item) => (
@@ -175,24 +391,82 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
       )}
 
       {activeTab === 'labs' && (
-        <section className="health-hub-card-grid" aria-label="Prescriptions and labs">
-          {childrenSlots.labTimeline || <LongitudinalHealthCard isAuthenticated={isAuthenticated} demoMode={demoMode} />}
-          {childrenSlots.vitals || <HomeVitalsCard isAuthenticated={isAuthenticated} demoMode={demoMode} />}
+        <section className="health-hub-card-grid" aria-label="Lab ranges and reports">
+          {childrenSlots.labTimeline || <LongitudinalHealthCard
+            key={`health-trends-${userId || 'guest'}`}
+            userId={userId}
+            isAuthenticated={isAuthenticated}
+            demoMode={demoMode}
+            reportedTests={reportedTests}
+            reportedTestsLoading={reportedTestsLoading}
+            reportedTestsError={reportedTestsError}
+            reportedTestsNote={reportedTestsNote}
+          />}
+          {childrenSlots.vitals || <HomeVitalsCard
+            key={`home-vitals-${userId || 'guest'}`}
+            userId={userId}
+            isAuthenticated={isAuthenticated}
+            demoMode={demoMode}
+            reportedTests={reportedTests}
+            reportedTestsLoading={reportedTestsLoading}
+            reportedTestsError={reportedTestsError}
+            reportedTestsNote={reportedTestsNote}
+          />}
           <HealthRecordShareDemo isAuthenticated={isAuthenticated} demoMode={demoMode} />
           <MedicalReportDemo isAuthenticated={isAuthenticated} demoMode={demoMode} />
         </section>
       )}
 
       {activeTab === 'sos' && (
-        <section className="health-hub-card-grid" aria-label="Caregivers and SOS">
+        <section className="health-hub-card-grid" aria-label="Family and emergency SOS">
+          <section className="health-hub-family-profiles" aria-labelledby="health-hub-family-profiles-title">
+            <header>
+              <div>
+                <h2 id="health-hub-family-profiles-title">Family profiles</h2>
+                <p>Review saved relationship labels and allergy notes. These entries are not a complete allergy or safety assessment.</p>
+              </div>
+              {demoMode && <span className="advanced-ai-badge is-preview">Demo data may be synthetic</span>}
+            </header>
+            {familyProfilesLoading && <p role="status">Loading family profiles…</p>}
+            {familyProfilesError && <p className="health-hub-error" role="alert">{familyProfilesError}</p>}
+            {!familyProfilesLoading && !familyProfilesError && familyProfiles.length === 0 && <p>No saved family profiles are available.</p>}
+            <div className="health-hub-profile-grid">
+              {familyProfiles.map((profile) => (
+                <article className="health-hub-profile-card" key={profile.id}>
+                  <div className="health-hub-profile-heading">
+                    <strong>{profile.name || 'Family member'}</strong>
+                    <span>{({
+                      self: 'Self',
+                      parent: 'Parent',
+                      spouse: 'Spouse',
+                      child: 'Child',
+                      other: 'Other',
+                    })[profile.relationship] || profile.relationship || 'Relationship not recorded'}</span>
+                  </div>
+                  <div>
+                    <strong>Allergy notes</strong>
+                    {profile.allergies?.length
+                      ? <ul className="health-hub-allergy-tags">{profile.allergies.map((allergy, index) => <li key={`${profile.id}-${index}`}>{allergy}</li>)}</ul>
+                      : <p>No allergy notes recorded; this is not confirmation that no allergies exist.</p>}
+                  </div>
+                  {Array.isArray(profile.current_medicines) && profile.current_medicines.length > 0 && (
+                    <button type="button" className="secondary-button" onClick={() => startRefillReview(profile)}>
+                      Start 30-day refill review
+                    </button>
+                  )}
+                </article>
+              ))}
+            </div>
+          </section>
           {childrenSlots.caregiver || <CaregiverAndSosPanel
             demoMode={demoMode}
             isAuthenticated={isAuthenticated}
             userId={userId}
+            onTriggerRefill={startRefillReview}
             showSosCard
             showScanner={false}
             showClinicQr={false}
-            showPushNotifications
+            showPushNotifications={false}
           />}
           <button type="button" className="secondary-button" onClick={() => setSosOpen(true)}>
             Open offline emergency card
@@ -223,22 +497,59 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
               <input
                 type="checkbox"
                 checked={cabinetPhotoConsent}
-                disabled={!isAuthenticated || consentBusy === 'cabinet_photo'}
-                onChange={(event) => void setExplicitConsent('cabinet_photo', event.target.checked)}
+                disabled={!isAuthenticated || consentBusy === 'medicine_cabinet_photo'}
+                onChange={(event) => void setExplicitConsent('medicine_cabinet_photo', event.target.checked)}
               />
-              <span><strong>Cabinet photo consent</strong><small>Opt in before storing cabinet photos.</small></span>
+              <span><strong>Cabinet photo consent</strong><small>Revoking deletes saved cabinet photos.</small></span>
             </label>
           </section>
-          <CustomerFeatureWorkbench
-            isAuthenticated={isAuthenticated}
-            demoMode={demoMode}
-            tabGroup="ai"
-          />
-          <CustomerFeatureWorkbench
-            isAuthenticated={isAuthenticated}
-            demoMode={demoMode}
-            tabGroup="privacy"
-          />
+          <PushNotificationsOptIn isAuthenticated={isAuthenticated} />
+          <CustomerFeatureWorkbench isAuthenticated={isAuthenticated} demoMode={demoMode} tabGroup="ai" />
+          <InteractionCheckerDemo demoMode={demoMode} isAuthenticated={isAuthenticated} />
+          <CustomerFeatureWorkbench isAuthenticated={isAuthenticated} demoMode={demoMode} tabGroup="privacy" />
+          <section className="health-hub-audit-panel" aria-labelledby="health-hub-audit-title">
+            <header>
+              <div>
+                <h2 id="health-hub-audit-title">Who viewed my data — recorded app activity</h2>
+                <p>This timeline contains events recorded by this app. It does not identify every viewer or external access and is not a complete access log.</p>
+              </div>
+            </header>
+            {auditLoading && <p role="status">Loading recorded data activity…</p>}
+            {auditUnavailableNote && <p role="note">{auditUnavailableNote}</p>}
+            {auditError && <p className="health-hub-error" role="alert">{auditError}</p>}
+            {!auditLoading && !auditError && auditEvents.length === 0 && !auditUnavailableNote && <p>No recorded app activity is available.</p>}
+            {auditEvents.length > 0 && <ol className="health-hub-audit-timeline">
+              {auditEvents.map((event) => (
+                <li key={event.id}>
+                  <strong>{event.event_type.replaceAll('.', ' ')}</strong>
+                  <span>{event.resource_type}</span>
+                  <time dateTime={event.created_at}>{new Date(event.created_at).toLocaleString()}</time>
+                </li>
+              ))}
+            </ol>}
+            <div className="health-hub-access-revocation">
+              <h3>Caregiver access</h3>
+              <p>Revoke a pending invitation or accepted caregiver link. Revocation clears its sharing scopes.</p>
+              {caregiverInvitations.filter((invite) => ['invited', 'accepted'].includes(invite.status)).length === 0
+                ? <p>No active caregiver invitations or links.</p>
+                : caregiverInvitations.filter((invite) => ['invited', 'accepted'].includes(invite.status)).map((invite) => (
+                  <div className="health-hub-access-row" key={invite.id}>
+                    <span>{invite.status === 'accepted' ? 'Caregiver access active' : 'Caregiver invitation pending'}</span>
+                    <time>{invite.created_at ? new Date(invite.created_at).toLocaleDateString() : 'Date unavailable'}</time>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={Boolean(revokingInvitationId)}
+                      onClick={() => void revokeCaregiverAccess(invite)}
+                    >
+                      {revokingInvitationId === String(invite.id) ? 'Revoking…' : 'Revoke access'}
+                    </button>
+                  </div>
+                ))}
+              {privacyMessage && <p role="status">{privacyMessage}</p>}
+              {eraseError && <p className="health-hub-error" role="alert">{eraseError}</p>}
+            </div>
+          </section>
           {isAuthenticated && (
             <section className="health-hub-erasure">
               <h2>DPDP self-erasure dry run</h2>
@@ -251,6 +562,27 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
             </section>
           )}
         </section>
+      )}
+
+      {refillReview && (
+        <SlideOverDrawer
+          open={Boolean(refillReview)}
+          onOpenChange={(open) => { if (!open) setRefillReview(null) }}
+          title="30-day refill review"
+          description="Review only; no order, reservation, or payment is created."
+        >
+          <p>Profile: <strong>{refillReview.name || 'Linked family member'}</strong></p>
+          {refillItems.length > 0
+            ? <ul>{refillItems.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul>
+            : <p>No current medicine names are recorded for this profile.</p>}
+          <p className="health-hub-safety-note">Thirty days is a planning window only. The app does not infer a dose-based quantity. Confirm current use, exact product and strength, pack size, and requested quantity with the pharmacist.</p>
+          <button type="button" className="secondary-button" onClick={() => {
+            setRefillReview(null)
+            pushAppView({ route: '/shop', searchParams: { tab: null, workspace: null } })
+          }}>
+            Continue to Shop to select exact products
+          </button>
+        </SlideOverDrawer>
       )}
 
       {selectedMedicine && (

@@ -5,7 +5,7 @@ import './index.css'
 import { LocaleProvider } from './lib/localization'
 import './VisualPolish.css'
 import { AccessibilityProvider } from './context/AccessibilityContext'
-import { AppShell, ToastProvider } from './components/ui'
+import { ToastProvider } from './components/ui'
 import ApplicationRoutes from './ApplicationRoutes.jsx'
 import { getDevAuthUser } from './lib/devAuth'
 import './components/ui/ui.css'
@@ -65,11 +65,9 @@ createRoot(document.getElementById('root')).render(
     <QueryClientProvider client={queryClient}>
       <AccessibilityProvider>
         <LocaleProvider>
-          <AppShell>
           <ToastProvider>
             <ApplicationRoutes shellRole={shellRole} />
           </ToastProvider>
-          </AppShell>
         </LocaleProvider>
       </AccessibilityProvider>
     </QueryClientProvider>

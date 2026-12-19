@@ -43,13 +43,16 @@ export function followSystemTheme(setTheme) {
 
 export function saveThemePreference(theme) {
   window.localStorage.setItem(themeStorageKey, theme)
+  applyThemeToDocument(theme)
   publishThemeChange(theme)
 }
 
 export function applyThemeToDocument(theme) {
   const isDark = theme === 'dark'
-  document.documentElement.classList.toggle('dark-theme', isDark)
-  document.documentElement.style.colorScheme = isDark ? 'dark' : 'light'
+  const root = document.documentElement
+  root.classList.toggle('dark-theme', isDark)
+  root.dataset.theme = isDark ? 'dark' : 'light'
+  root.style.colorScheme = isDark ? 'dark' : 'light'
 }
 
 export function applyPaletteToDocument(palette) {

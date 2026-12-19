@@ -391,6 +391,7 @@ function listCatalog(state, query = '', category = '', region = '') {
         strength: medicine.strength || '',
         dosage_form: medicine.dosage_form || '',
         route: medicine.route || '',
+        storage_type: medicine.storage_type || null,
         company: medicine.company || '',
         category: medicine.category || 'Other',
         price: Number(medicine.price || 0).toFixed(2),
@@ -656,6 +657,16 @@ function createOrder(state, body, kind = 'order') {
   }
   const store = localDemoPublicCatalog.find((item) => item.id === body.store_id)
   if (!store) throw new Error('Choose a pharmacy from the local demo catalog.')
+  const fulfillmentPreference = body.fulfillment_preference || 'home_delivery'
+  if (!['home_delivery', 'store_pickup'].includes(fulfillmentPreference)) {
+    throw new Error('Choose home delivery or counter pickup.')
+  }
+  if (fulfillmentPreference === 'home_delivery' && String(body.delivery_address || '').trim().length < 8) {
+    throw new Error('A delivery address is required for home delivery.')
+  }
+  if (fulfillmentPreference === 'store_pickup' && body.delivery_address) {
+    throw new Error('A delivery address is not needed for counter pickup.')
+  }
   let familyProfile = null
   if (body.family_profile_id !== undefined && body.family_profile_id !== null) {
     familyProfile = state.familyProfiles.find((profile) =>
@@ -691,7 +702,24 @@ function createOrder(state, body, kind = 'order') {
         throw new Error('This mock request was blocked because an allergy term matches a listed item. Confirm the exact product and allergy history with a licensed pharmacist. This is not a medical assessment.')
       }
     }
-    return { medicine_id: medicine.id, name: medicine.name, quantity, unit_price: Number(medicine.price) }
+    if (item.requested_days_supply !== undefined && item.requested_days_supply !== 90) {
+      throw new Error('Only a 90-day supply review request is supported.')
+    }
+    if (item.refill_reminder_days_before !== undefined && (item.refill_reminder_days_before !== 5 || item.requested_days_supply !== 90)) {
+      throw new Error('A five-day reminder preference requires a 90-day supply review request.')
+    }
+    if (medicine.storage_type === 'COLD_CHAIN' && body.cold_chain_handling_acknowledged !== true) {
+      throw new Error('Acknowledge the cold-chain handling requirement before submitting this mock request.')
+    }
+    return {
+      medicine_id: medicine.id,
+      name: medicine.name,
+      quantity,
+      unit_price: Number(medicine.price),
+      storage_type: medicine.storage_type || null,
+      requested_days_supply: item.requested_days_supply || null,
+      refill_reminder_days_before: item.refill_reminder_days_before || null,
+    }
   })
   const orderId = nextId(state)
   const createdAt = new Date().toISOString()
@@ -699,7 +727,9 @@ function createOrder(state, body, kind = 'order') {
     id: orderId,
     customer_name: body.customer_name || 'DEMO Customer',
     customer_phone: body.customer_phone || '0000000000',
-    delivery_address: body.delivery_address || 'Synthetic demo address',
+    delivery_address: fulfillmentPreference === 'store_pickup' ? null : body.delivery_address,
+    fulfillment_preference: fulfillmentPreference,
+    requested_fulfillment_window: body.requested_fulfillment_window || null,
     customer_uid: 'local-demo-customer',
     store_id: store.id,
     family_profile_id: familyProfile?.id ?? null,
@@ -773,6 +803,27 @@ async function responseFor(method, url, body, state, role) {
       return clone(profile)
     }
   }
+  if (path === '/api/catalog/generic-alternatives' && method === 'GET') {
+    const medicineId = query.get('medicine_id')
+    const search = query.get('q') || ''
+    const source = listCatalog(state, search)
+      .flatMap((store) => store.medicines)
+      .find((medicine) => medicineId ? String(medicine.id) === medicineId : true)
+    if (!source) throw new Error('No matching synthetic public listing was found.')
+    return {
+      source_medicine: {
+        name: source.name,
+        strength: source.strength || '',
+        dosage_form: source.dosage_form || '',
+        label_information: null,
+      },
+      alternatives: [],
+      jan_aushadhi: [],
+      source: 'Synthetic local demo listing',
+      message: 'The local demo has no pharmacist-reviewed label or live price-parity data.',
+      offline_demo: true,
+    }
+  }
   if (path === '/api/public/catalog' && method === 'POST') {
     const queryText = body?.query || ''
     const category = body?.category || ''
@@ -840,6 +891,9 @@ async function responseFor(method, url, body, state, role) {
     return { saved: true, offline_demo: true }
   }
   if (path === '/api/medicines' && method === 'POST' && role === 'owner') {
+    if (body.storage_type != null && !['AMBIENT', 'COLD_CHAIN'].includes(body.storage_type)) {
+      throw new Error('Choose a supported product storage requirement.')
+    }
     const medicine = { ...clone(body), id: nextId(state), mock_only: true }
     state.workspace.data.medicines.unshift(medicine)
     return clone(medicine)
@@ -874,6 +928,9 @@ async function responseFor(method, url, body, state, role) {
     if (index < 0) throw new Error('The mock inventory item was not found.')
     if (method === 'PUT') {
       const current = state.workspace.data.medicines[index]
+      if (body.storage_type != null && !['AMBIENT', 'COLD_CHAIN'].includes(body.storage_type)) {
+        throw new Error('Choose a supported product storage requirement.')
+      }
       if (role !== 'owner' && (
         Boolean(body.public_listed) !== Boolean(current.public_listed)
         || Boolean(body.prescription_required) !== Boolean(current.prescription_required)
@@ -908,6 +965,7 @@ async function responseFor(method, url, body, state, role) {
       quantity,
       unitPrice,
       amount: quantity * unitPrice,
+      gst_slab: body.type === 'sale' ? Number(body.gst_slab) || null : null,
       date: new Date().toLocaleString('en-IN'),
       createdAt: new Date().toISOString(),
       payment: 'Mock transaction · no payment collected',
@@ -2330,6 +2388,61 @@ async function responseFor(method, url, body, state, role) {
     }
   }
   if (path === '/api/customer/orders' && method === 'GET' && role === 'customer') return clone(state.orders)
+  const reorderCheckMatch = path.match(/^\/api\/customer\/orders\/(\d+)\/reorder-check$/)
+  if (reorderCheckMatch && method === 'POST') {
+    if (role !== 'customer') throw new Error('Only the mock customer can recheck a completed request.')
+    const order = state.orders.find((item) =>
+      item.id === Number(reorderCheckMatch[1])
+      && item.customer_uid === 'local-demo-customer'
+      && item.mock_only === true
+    )
+    if (!order) throw new Error('Completed mock customer request not found.')
+    if (order.status !== 'completed') throw new Error('Only completed mock requests can be reordered.')
+
+    const store = listCatalog(state, '', '', order.region).find((item) => item.id === order.store_id)
+    if (!store) throw new Error('The pharmacy is no longer listed in the local demo catalog.')
+    const items = (order.items || []).map((previous) => {
+      const current = store.medicines.find((item) => item.id === Number(previous.medicine_id))
+      if (!current) {
+        return {
+          medicine_id: previous.medicine_id,
+          name: previous.name,
+          quantity: previous.quantity,
+          available: false,
+          reason: 'No longer listed by this pharmacy.',
+        }
+      }
+      const ownerInventoryItem = store.id === 'demo-pharmacy-1'
+        ? state.workspace.data.medicines.find((medicine) => medicine.id === current.id)
+        : null
+      const enoughStock = ownerInventoryItem
+        ? Number(ownerInventoryItem.stock || 0) >= Number(previous.quantity)
+        : current.available === true
+      const requiresReview = current.prescription_required === true
+      return {
+        ...current,
+        medicine_id: current.id,
+        quantity: previous.quantity,
+        available: enoughStock && !requiresReview,
+        reason: requiresReview
+          ? 'A new pharmacist review is required for this prescription item.'
+          : enoughStock ? null : 'Current stock is below the previous quantity.',
+      }
+    })
+    return {
+      store: {
+        id: store.id,
+        name: store.name,
+        region: store.region || '',
+        address: store.address || '',
+        postal_code: store.postal_code || '',
+        demo_only: store.demo_only === true,
+      },
+      items,
+      stock_checked_at: new Date().toISOString(),
+      mock_only: true,
+    }
+  }
   const mockOrderPaymentMatch = path.match(/^\/api\/customer\/orders\/(\d+)\/mock-payment$/)
   if (mockOrderPaymentMatch && method === 'POST') {
     if (role !== 'customer') throw new Error('Only the mock customer can start a mock order payment.')
@@ -2433,6 +2546,9 @@ async function responseFor(method, url, body, state, role) {
       const taxAmount = Number(body.tax_amount || 0)
       if (!Number.isFinite(deliveryFee) || deliveryFee < 0 || !Number.isFinite(taxAmount) || taxAmount < 0) {
         throw new Error('Enter valid non-negative mock delivery and tax amounts.')
+      }
+      if (order.fulfillment_preference === 'store_pickup' && deliveryFee !== 0) {
+        throw new Error('Counter pickup mock requests cannot include a delivery fee.')
       }
       const total = subtotal + deliveryFee + taxAmount
       if (total <= 0) throw new Error('The mock bill total must be greater than zero.')

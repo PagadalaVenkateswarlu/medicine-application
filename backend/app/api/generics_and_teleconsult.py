@@ -19,6 +19,7 @@ from app.feature_flags import (
     require_synthetic_test_identity,
 )
 from app.models import Medicine, Store
+from app.services.public_medicine_label import public_label_information
 from app.services.provider_adapters import adapter_mode
 
 router = APIRouter(tags=["market parity"])
@@ -119,9 +120,16 @@ def generic_alternatives(
     source = db.scalar(source_query)
     if source is None:
         raise HTTPException(status_code=404, detail="Public catalog item not found.")
+    source_medicine = {
+        "name": source.name,
+        "strength": source.strength,
+        "dosage_form": source.dosage_form,
+        "label_information": public_label_information(source.label_information),
+    }
     generic = source.generic.strip()
     if not generic:
         return {
+            "source_medicine": source_medicine,
             "alternatives": [],
             "jan_aushadhi": [],
             "message": "No verified generic ingredient is listed for this catalog item.",
@@ -144,6 +152,7 @@ def generic_alternatives(
         .limit(50)
     ).all()
     return {
+        "source_medicine": source_medicine,
         "alternatives": [
             {
                 "medicine_id": medicine.id,

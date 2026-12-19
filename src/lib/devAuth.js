@@ -1,5 +1,10 @@
 const roleKey = 'medicine-dev-auth-role'
 const allowedRoles = new Set(['owner', 'staff', 'customer', 'platform_admin'])
+export const devAuthChangeEvent = 'vm-dev-auth-change'
+
+function notifyDevAuthChange() {
+  window.dispatchEvent(new Event(devAuthChangeEvent))
+}
 
 export const devAuthEnabled = (import.meta.env.DEV
   && import.meta.env.VITE_DEV_AUTH_BYPASS === 'true')
@@ -41,10 +46,13 @@ export function startDevAuthSession(role) {
   }
   if (!allowedRoles.has(role)) throw new Error('Choose a supported local development role.')
   window.sessionStorage.setItem(roleKey, role)
+  notifyDevAuthChange()
 }
 
 export function clearDevAuthSession() {
-  if (typeof window !== 'undefined') window.sessionStorage.removeItem(roleKey)
+  if (typeof window === 'undefined') return
+  window.sessionStorage.removeItem(roleKey)
+  notifyDevAuthChange()
 }
 
 export function isDevAuthUser(user) {

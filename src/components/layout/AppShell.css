@@ -346,7 +346,7 @@
 }
 
 .unified-app-shell-consumer_web.hide-consumer-header {
-  padding-top: 64px;
+  padding-top: 0;
 }
 
 .unified-app-shell-consumer_mobile {

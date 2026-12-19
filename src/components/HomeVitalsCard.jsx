@@ -1,8 +1,17 @@
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../lib/api'
+import BiomarkerRangeBars from './BiomarkerRangeBars'
 import './AdvancedAiCards.css'
 
-export default function HomeVitalsCard({ isAuthenticated, demoMode = false }) {
+export default function HomeVitalsCard({
+  isAuthenticated,
+  demoMode = false,
+  reportedTests = [],
+  reportedTestsLoading = false,
+  reportedTestsError = '',
+  reportedTestsNote = '',
+  userId,
+}) {
   const [deviceType, setDeviceType] = useState('glucometer')
   const [values, setValues] = useState({})
   const [history, setHistory] = useState([])
@@ -42,7 +51,7 @@ export default function HomeVitalsCard({ isAuthenticated, demoMode = false }) {
       })
       .finally(() => setLoading(false))
     return () => controller.abort()
-  }, [demoMode, isAuthenticated])
+  }, [demoMode, isAuthenticated, userId])
 
   if (!isAuthenticated && !demoMode) return null
 
@@ -142,6 +151,16 @@ export default function HomeVitalsCard({ isAuthenticated, demoMode = false }) {
         {demoMode && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
       </div>
       <p className="advanced-ai-disclaimer">Enter a value shown by your device. This is not a continuous monitor or medical advice.</p>
+      <div className="home-vitals-lab-range">
+        <p>Lab-reported glucose is shown separately and is not used to classify home-device readings.</p>
+        <BiomarkerRangeBars
+          tests={reportedTests}
+          targets={['glucose']}
+          loading={reportedTestsLoading}
+          error={reportedTestsError}
+          note={reportedTestsNote}
+        />
+      </div>
       {demoMode && <label className="home-vitals-consent">
         <input
           type="checkbox"

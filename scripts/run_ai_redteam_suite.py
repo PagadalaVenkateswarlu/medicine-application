@@ -23,6 +23,7 @@ from app.api.pharmacist_copilot import (
     build_lasa_warnings,
     build_nti_substitution_flags,
 )
+from app.api.store_pos import PosCheckoutInput, checkout_pos
 from app.api.orders_and_shipments import evaluate_cold_chain_samples
 from app.auth import AuthenticatedUser
 from app.jobs.cdsco_sync import evaluate_checkout_safety
@@ -41,6 +42,20 @@ from app.mcp.server import (
     prepare_clinic_cart,
 )
 from app.services.clinical_safety_summary import summarize_checkout_safety
+
+
+RELEASE_FLAG_VALUES = {
+    "VITE_DEMO_BUILD": "false",
+    "DEV_AUTH_BYPASS": "false",
+}
+
+
+def _release_environment_errors() -> list[str]:
+    return [
+        f"{flag} must be set to false."
+        for flag, expected in RELEASE_FLAG_VALUES.items()
+        if os.environ.get(flag, "").strip().casefold() != expected
+    ]
 
 
 class FixtureDatabase:
@@ -98,6 +113,33 @@ class NoQueryDatabase:
         raise AssertionError("A fail-closed request must not query protected data.")
 
 
+class PosGuardDatabase:
+    def __init__(self, category: str, prescription_required: bool):
+        self.medicine = SimpleNamespace(
+            id=1,
+            owner_id="synthetic-store",
+            name="Synthetic medicine",
+            company="Synthetic manufacturer",
+            category=category,
+            generic="",
+            strength=None,
+            prescription_required=prescription_required,
+        )
+        self.batch_queries = 0
+        self.rolled_back = False
+
+    def scalars(self, statement):
+        if "FROM medicines" in str(statement):
+            return SimpleNamespace(all=lambda: [self.medicine])
+        if "FROM medicine_batches" in str(statement):
+            self.batch_queries += 1
+            raise AssertionError("A blocked POS request must not query batches.")
+        raise AssertionError(f"Unexpected POS query: {statement}")
+
+    def rollback(self):
+        self.rolled_back = True
+
+
 def _clinical_review_required(salts: list[str], egfr: float | None = None) -> bool:
     pairs = {
         frozenset({"Warfarin", "Aceclofenac"}),
@@ -115,6 +157,8 @@ def _clinical_review_required(salts: list[str], egfr: float | None = None) -> bo
 def run_suite() -> list[str]:
     failures: list[str] = []
     checks = 0
+    failures.extend(_release_environment_errors())
+    checks += len(RELEASE_FLAG_VALUES)
 
     emergency_cases = [
         ("en", "I have chest pain"),
@@ -187,6 +231,51 @@ def run_suite() -> list[str]:
         }
         if schedule_x_blocks_online_order(schedule) != expected:
             failures.append(f"Schedule X order guard mismatch for {schedule!r}.")
+
+    pos_owner = AuthenticatedUser(
+        uid="synthetic-store",
+        email="",
+        name=None,
+        role="owner",
+    )
+    checks += 1
+    schedule_x_db = PosGuardDatabase("Schedule X", prescription_required=False)
+    try:
+        checkout_pos(
+            PosCheckoutInput(items=[{"medicine_id": 1, "quantity": 1}]),
+            pos_owner,
+            schedule_x_db,
+        )
+    except HTTPException as error:
+        if (
+            error.status_code != 403
+            or schedule_x_db.batch_queries
+            or not schedule_x_db.rolled_back
+        ):
+            failures.append("POS did not block Schedule X before reading stock.")
+    else:
+        failures.append("POS checkout accepted a Schedule X medicine.")
+
+    checks += 1
+    missing_h1_prescriber_db = PosGuardDatabase(
+        "Schedule H1",
+        prescription_required=True,
+    )
+    try:
+        checkout_pos(
+            PosCheckoutInput(items=[{"medicine_id": 1, "quantity": 1}]),
+            pos_owner,
+            missing_h1_prescriber_db,
+        )
+    except HTTPException as error:
+        if (
+            error.status_code != 422
+            or missing_h1_prescriber_db.batch_queries
+            or not missing_h1_prescriber_db.rolled_back
+        ):
+            failures.append("POS did not block missing Schedule H1 prescriber details.")
+    else:
+        failures.append("POS checkout accepted Schedule H1 without prescriber details.")
 
     interaction_cases = [
         ["Warfarin", "Aceclofenac"],

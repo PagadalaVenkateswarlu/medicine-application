@@ -36,14 +36,52 @@ function getBillItems(order) {
   }))
 }
 
+function getSevenDaySales(sales, today) {
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today)
+    date.setDate(today.getDate() - (6 - index))
+    const nextDate = new Date(date)
+    nextDate.setDate(date.getDate() + 1)
+    const amount = sales.reduce((sum, record) => {
+      const timestamp = new Date(record.createdAt || record.date)
+      return timestamp >= date && timestamp < nextDate
+        ? sum + Number(record.amount || 0)
+        : sum
+    }, 0)
+    return {
+      date,
+      amount,
+      label: date.toLocaleDateString('en-IN', { weekday: 'short' }),
+    }
+  })
+}
+
+function getSevenDayExpiries(medicines, today) {
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today)
+    date.setDate(today.getDate() + index)
+    return {
+      day: index,
+      label: date.toLocaleDateString('en-IN', { weekday: 'short' }),
+      count: medicines.filter((medicine) => daysUntilExpiry(medicine.batch_expiry_date || medicine.expiry) === index).length,
+    }
+  })
+}
+
 export default function PharmacyCommandCenter({
   medicines = [],
   orders = [],
+  sales = [],
   onCounterSale,
   onNavigate,
   canManagePharmacistActions = true,
   isDemoMode = false,
 }) {
+  const [today] = useState(() => {
+    const date = new Date()
+    date.setHours(0, 0, 0, 0)
+    return date
+  })
   const [activeTab, setActiveTab] = useState('orders')
   const [query, setQuery] = useState('')
   const [selectedOrder, setSelectedOrder] = useState(null)
@@ -71,6 +109,18 @@ export default function PharmacyCommandCenter({
   })), [orders, orderOverrides])
   const pendingOrders = useMemo(() => effectiveOrders.filter((order) =>
     ['requested', 'reviewing', 'pending', 'pending_check', 'flagged_pharmacist_review'].includes(String(order.status || '').toLowerCase())), [effectiveOrders])
+  const salesByDay = useMemo(() => getSevenDaySales(sales, today), [sales, today])
+  const maxDailySales = Math.max(1, ...salesByDay.map(({ amount }) => amount))
+  const expiryByDay = useMemo(() => getSevenDayExpiries(medicines, today), [medicines, today])
+  const maxDailyExpiries = Math.max(1, ...expiryByDay.map(({ count }) => count))
+  const hasRecordedBatches = medicines.some((medicine) =>
+    Boolean(medicine.batch_number && (medicine.batch_expiry_date || medicine.expiry)))
+  const fulfillmentSteps = [
+    { label: 'Request received', count: effectiveOrders.length },
+    { label: 'Pharmacist review', count: effectiveOrders.filter((order) => String(order.status).toLowerCase() === 'reviewing').length },
+    { label: 'Bill prepared', count: effectiveOrders.filter((order) => String(order.status).toLowerCase() === 'confirmed').length },
+    { label: 'Completed', count: effectiveOrders.filter((order) => String(order.status).toLowerCase() === 'completed').length },
+  ]
 
   const normalizedQuery = query.trim().toLowerCase()
   const visibleOrders = pendingOrders.filter((order) => {
@@ -180,6 +230,78 @@ export default function PharmacyCommandCenter({
         <KpiStatCard label="Out of stock SKUs" value={outOfStock.length} delta="Action" deltaTone={outOfStock.length ? 'danger' : 'safe'} caption="Unavailable now" onClick={() => setActiveTab('stock')} />
         <KpiStatCard label="H1 / compliance flags" value={h1Flags.length} delta="Review" deltaTone={h1Flags.length ? 'caution' : 'safe'} caption="Pharmacist-controlled" onClick={() => setActiveTab('orders')} />
       </section>
+
+      <section className="pharmacy-command-overview-grid">
+        <section className="pharmacy-workflow-card" aria-labelledby="pharmacy-fulfillment-title">
+          <div className="pharmacy-workflow-card-heading">
+            <div><span className="pharmacy-command-eyebrow">CUSTOMER REQUESTS</span><h2 id="pharmacy-fulfillment-title">Order review steps</h2></div>
+            <span className="pharmacy-workflow-note">Manual pharmacy workflow</span>
+          </div>
+          <ol className="pharmacy-fulfillment-stepper">
+            {fulfillmentSteps.map((step, index) => (
+              <li key={step.label} className={step.count ? 'has-activity' : ''}>
+                <span className="pharmacy-step-number">{index + 1}</span>
+                <span className="pharmacy-step-copy"><strong>{step.label}</strong><small>{step.count} recorded</small></span>
+              </li>
+            ))}
+          </ol>
+          <p className="pharmacy-workflow-note">This review view does not reserve stock, collect payment, book delivery, or confirm physical fulfillment.</p>
+        </section>
+
+        <section className="pharmacy-workflow-card" aria-labelledby="pharmacy-sales-chart-title">
+          <div className="pharmacy-workflow-card-heading">
+            <div><span className="pharmacy-command-eyebrow">RECORDED COUNTER SALES</span><h2 id="pharmacy-sales-chart-title">Last 7 days</h2></div>
+            <strong className="pharmacy-chart-total tabular-nums">
+              ₹{salesByDay.reduce((sum, day) => sum + day.amount, 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+            </strong>
+          </div>
+          <div className="pharmacy-sales-chart">
+            <svg viewBox="0 0 700 160" role="img" aria-label="Recorded sales amount for each of the last seven days">
+              <line x1="20" y1="136" x2="680" y2="136" />
+              {salesByDay.map((day, index) => {
+                const height = day.amount ? Math.max(3, (day.amount / maxDailySales) * 112) : 0
+                const x = 36 + index * 104
+                return <g key={day.date.toISOString()}>
+                  <rect x={x} y={136 - height} width="44" height={height} rx="6" />
+                  <text x={x + 22} y="154" textAnchor="middle">{day.label}</text>
+                  {day.amount > 0 && <title>{`₹${day.amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`}</title>}
+                </g>
+              })}
+            </svg>
+          </div>
+          <div className="pharmacy-expiry-chart">
+            <strong>Batch expiries in the next 7 days</strong>
+            <svg viewBox="0 0 700 105" role="img" aria-label="Recorded batch expiries by day for the next seven days">
+              <line x1="20" y1="80" x2="680" y2="80" />
+              {expiryByDay.map((day) => {
+                const height = day.count ? Math.max(3, (day.count / maxDailyExpiries) * 55) : 0
+                const x = 36 + day.day * 104
+                return <g key={day.day}>
+                  <rect x={x} y={80 - height} width="44" height={height} rx="6" />
+                  <text x={x + 22} y="99" textAnchor="middle">{day.label}</text>
+                  {day.count > 0 && <title>{`${day.count} recorded expiry${day.count === 1 ? '' : 'ies'}`}</title>}
+                </g>
+              })}
+            </svg>
+          </div>
+          <p className="pharmacy-workflow-note">Only saved POS sales are shown. No projected or sample revenue is included.</p>
+        </section>
+      </section>
+
+      {!hasRecordedBatches && (
+        <section className="pharmacy-go-live-card" aria-labelledby="pharmacy-go-live-title">
+          <div>
+            <span className="pharmacy-command-eyebrow">STORE SETUP</span>
+            <h2 id="pharmacy-go-live-title">3 steps to get your store ready</h2>
+            <p>No medicine currently has both a recorded batch number and expiry date. Confirm details against your records; setup information is self-reported and not independently verified.</p>
+          </div>
+          <ol className="pharmacy-go-live-steps">
+            <li><span>1</span><div><strong>Confirm DL &amp; GSTIN</strong><small>Check your records in Compliance &amp; GST.</small></div><button type="button" className="secondary-button" onClick={() => onNavigate?.('Compliance')}>Review compliance</button></li>
+            <li><span>2</span><div><strong>Pin your shop map</strong><small>Set public shop coordinates in your profile.</small></div><button type="button" className="secondary-button" onClick={() => onNavigate?.('Profile')}>Open profile</button></li>
+            <li><span>3</span><div><strong>Add your first batches</strong><small>Enter stock, batch number, and expiry after verification.</small></div><button type="button" className="secondary-button" onClick={() => onNavigate?.('Inventory')}>Open inventory</button></li>
+          </ol>
+        </section>
+      )}
 
       <section className="pharmacy-command-toolbar" aria-label="Command center tools">
         <ModernSubTabs

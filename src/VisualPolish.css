@@ -649,6 +649,17 @@
   }
 }
 
+#root .storefront-page .storefront-header:has(.storefront-header-customer-actions) {
+  top: 104px;
+  z-index: 40;
+}
+
+@media (max-width: 767px) {
+  #root .storefront-page .storefront-header:has(.storefront-header-customer-actions) {
+    top: 64px;
+  }
+}
+
 @media (min-width: 621px) and (max-width: 633px) {
   #root .app-shell .palette-menu {
     position: fixed;

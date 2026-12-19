@@ -3,6 +3,8 @@ import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import {
   ensureAppHistoryRoot,
+  getCommandCenterTab,
+  getUrlTab,
   goBackInApp,
   isConsumerRoot,
   pushAppView,
@@ -31,6 +33,58 @@ test('main route wiring preserves storefront and dashboard workflow routes', asy
   assert.match(shell, /platform_admin/)
   assert.match(main, /ApplicationRoutes/)
   assert.match(routes, /addEventListener\('popstate', syncPathname\)/)
+})
+
+test('authenticated destinations are route-gated and sign out to the customer sign-in route', async () => {
+  const [main, routes] = await Promise.all([
+    readFile(new URL('../main.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../ApplicationRoutes.jsx', import.meta.url), 'utf8'),
+  ])
+  for (const route of ['/orders', '/health-hub', '/cabinet', '/command-center', '/admin', '/dev-lab']) {
+    assert.ok(routes.includes(`'${route}'`))
+  }
+  assert.match(routes, /isProtectedPath\(pathname\)\s*\?\s*<RequireAuth>/)
+  assert.match(routes, /window\.location\.replace\('\/account#customer-account'\)/)
+  assert.match(routes, /emailVerified === true/)
+  assert.match(routes, /user\.phoneNumber/)
+  assert.doesNotMatch(main, /<AppShell>/)
+})
+
+test('command center links serialize the five ordered workspace tab URLs', () => {
+  const history = installBrowserHistory('https://medicine.test/command-center?tab=pos')
+  const tabs = [
+    ['pos', 'Overview'],
+    ['orders', 'Online orders'],
+    ['inventory', 'Inventory'],
+    ['compliance', 'Compliance'],
+    ['analytics', 'Analytics'],
+  ]
+  try {
+    for (const [tab, page] of tabs) {
+      history.browser.history.replaceState({}, '', `/command-center?tab=${tab}`)
+      assert.equal(getUrlTab(), page)
+      assert.equal(getCommandCenterTab(page), tab)
+    }
+  } finally {
+    history.restore()
+  }
+})
+
+test('command center primary tabs omit the internal workspace parameter', () => {
+  const history = installBrowserHistory('https://medicine.test/store')
+  try {
+    pushAppView({
+      tab: 'Overview',
+      workspace: 'orders',
+      route: '/command-center',
+      searchParams: { tab: 'pos', workspace: null },
+    })
+    assert.equal(history.browser.location.pathname, '/command-center')
+    assert.equal(history.browser.location.search, '?tab=pos')
+    assert.equal(history.browser.history.state.workspace, 'orders')
+  } finally {
+    history.restore()
+  }
 })
 
 function installBrowserHistory(href, initialState = null, { referrer = '', previousHref = null } = {}) {

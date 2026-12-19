@@ -3,7 +3,7 @@ import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 
 test('global command bar supports Cmd/Ctrl K and slash', async () => {
-  const page = await readFile(new URL('../components/GlobalCommandBar.jsx', import.meta.url), 'utf8')
+  const page = await readFile(new URL('../components/ui/GlobalCommandBar.jsx', import.meta.url), 'utf8')
   assert.match(page, /metaKey/)
   assert.match(page, /ctrlKey/)
   assert.match(page, /event\.key === '\/'/)
@@ -12,11 +12,10 @@ test('global command bar supports Cmd/Ctrl K and slash', async () => {
 
 test('awareness literacy includes myth/fact and safe disposal modules', async () => {
   const page = await readFile(new URL('../pages/MedicineAwarenessHub.jsx', import.meta.url), 'utf8')
-  assert.match(page, /Health Literacy & Safe Disposal/)
   assert.match(page, /antibiotics/)
   assert.match(page, /self-medication/)
   assert.match(page, /Safe Disposal|safe disposal/)
-  assert.match(page, /Health Literacy & Safe Disposal/)
+  assert.match(page, /Myth, fact, and safe-disposal guides/)
 })
 
 test('upgrade-ready stack includes TanStack, Zod, and PWA Workbox', async () => {

@@ -3,6 +3,7 @@ import { apiRequest } from '../lib/api'
 import { identityPlatformAuth, isIdentityPlatformConfigured } from '../lib/identityPlatform'
 import { getDevAuthToken } from '../lib/devAuth'
 import { isLocalDemoBuild } from '../lib/localDemoMode'
+import { applyThemeToDocument, themeChangeEvent } from '../lib/themePreference'
 
 const CONTRAST_KEY = 'med_ui_contrast_v1'
 const TEXT_SCALE_KEY = 'med_ui_text_scale_v1'
@@ -95,16 +96,26 @@ export function AccessibilityProvider({ children }) {
     try {
       localStorage.setItem(CONTRAST_KEY, themeMode)
     } catch {}
+    const root = document.documentElement
+    applyThemeToDocument(root.classList.contains('dark-theme') ? 'dark' : 'light')
     if (themeMode === 'high-contrast') {
-      document.documentElement.setAttribute('data-theme', 'high-contrast')
-      document.documentElement.dataset.accessibilityContrast = 'high'
-      document.documentElement.dataset.contrast = 'high'
+      root.dataset.accessibilityContrast = 'high'
+      root.dataset.contrast = 'high'
     } else {
-      document.documentElement.removeAttribute('data-theme')
-      document.documentElement.dataset.accessibilityContrast = 'normal'
-      document.documentElement.dataset.contrast = 'normal'
+      root.dataset.accessibilityContrast = 'normal'
+      root.dataset.contrast = 'normal'
     }
   }, [themeMode])
+
+  useLayoutEffect(() => {
+    function syncTheme(event) {
+      if (event.detail !== 'light' && event.detail !== 'dark') return
+      applyThemeToDocument(event.detail)
+    }
+
+    window.addEventListener(themeChangeEvent, syncTheme)
+    return () => window.removeEventListener(themeChangeEvent, syncTheme)
+  }, [])
 
   useEffect(() => {
     const clamped = normalizeTextScale(textScale)

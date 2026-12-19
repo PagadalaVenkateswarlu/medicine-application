@@ -73,6 +73,7 @@ from app.main import (
     evaluate_p3_synthetic_rule,
     activate_customer_account,
     create_public_order,
+    check_customer_order_reorder,
     disable_api_response_caching,
     suggest_public_medicines,
     record_transaction,
@@ -1491,6 +1492,164 @@ class ApiSecurityTests(unittest.TestCase):
                 privacy_notice_accepted=False,
                 items=[{"medicine_id": 1, "quantity": 1}],
             )
+
+    def test_counter_pickup_does_not_require_or_accept_a_delivery_address(self):
+        order = PublicOrderInput(
+            store_id="store-1",
+            region="Hyderabad",
+            customer_name="Customer",
+            customer_phone="1234567890",
+            fulfillment_preference="store_pickup",
+            privacy_notice_accepted=True,
+            items=[{"medicine_id": 1, "quantity": 1}],
+        )
+        self.assertIsNone(order.delivery_address)
+        with self.assertRaises(ValidationError):
+            PublicOrderInput(
+                store_id="store-1",
+                region="Hyderabad",
+                customer_name="Customer",
+                customer_phone="1234567890",
+                delivery_address="123 Example Road",
+                fulfillment_preference="store_pickup",
+                privacy_notice_accepted=True,
+                items=[{"medicine_id": 1, "quantity": 1}],
+            )
+
+    def test_refill_reminder_requires_a_90_day_pack_review_request(self):
+        order_values = {
+            "store_id": "store-1",
+            "region": "Hyderabad",
+            "customer_name": "Customer",
+            "customer_phone": "1234567890",
+            "delivery_address": "123 Example Road",
+            "privacy_notice_accepted": True,
+        }
+        with self.assertRaises(ValidationError):
+            PublicOrderInput(
+                **order_values,
+                items=[{
+                    "medicine_id": 1,
+                    "quantity": 1,
+                    "refill_reminder_days_before": 5,
+                }],
+            )
+
+        order = PublicOrderInput(
+            **order_values,
+            items=[{
+                "medicine_id": 1,
+                "quantity": 1,
+                "requested_days_supply": 90,
+                "refill_reminder_days_before": 5,
+            }],
+        )
+        self.assertEqual(order.items[0].requested_days_supply, 90)
+        self.assertEqual(order.items[0].refill_reminder_days_before, 5)
+
+    def test_cold_chain_request_requires_customer_acknowledgement(self):
+        store = SimpleNamespace(
+            id="store-1",
+            public_storefront_enabled=True,
+            region="Hyderabad",
+            postal_code="500001",
+        )
+        medicine = SimpleNamespace(
+            id=1,
+            owner_id="store-1",
+            storage_type="COLD_CHAIN",
+            prescription_required=False,
+        )
+        db = Mock()
+        db.get.return_value = store
+        db.scalars.return_value.all.return_value = [medicine]
+        user = AuthenticatedUser(
+            uid="customer-1",
+            email="customer@example.test",
+            name=None,
+            role="customer",
+        )
+        body = PublicOrderInput(
+            store_id="store-1",
+            region="Hyderabad",
+            customer_name="Customer",
+            customer_phone="1234567890",
+            delivery_address="123 Example Road",
+            privacy_notice_accepted=True,
+            items=[{"medicine_id": 1, "quantity": 1}],
+        )
+
+        with patch("app.main.require_staging_synthetic_identity"):
+            with self.assertRaises(HTTPException) as raised:
+                create_public_order(body, user, db)
+
+        self.assertEqual(raised.exception.status_code, 422)
+        self.assertEqual(db.add.call_count, 0)
+
+    def test_counter_pickup_bill_rejects_a_delivery_fee(self):
+        order = SimpleNamespace(fulfillment_preference="store_pickup")
+        body = OrderStatusInput(
+            status="confirmed",
+            bill_lines=[{"name": "Listed tablet", "quantity": 1, "unit_price": "10.00"}],
+            delivery_fee="1.00",
+            payment_details="Confirm payment at counter",
+        )
+
+        with self.assertRaises(HTTPException) as raised:
+            _build_order_bill(order, SimpleNamespace(), body)
+
+        self.assertEqual(raised.exception.status_code, 422)
+
+    def test_reorder_check_uses_customer_order_and_current_reserved_stock(self):
+        order = SimpleNamespace(
+            id=9,
+            owner_id="store-1",
+            customer_uid="customer-1",
+            status="completed",
+            items=[{"medicine_id": 3, "name": "Listed tablet", "quantity": 2}],
+            prescription_scan=None,
+        )
+        store = SimpleNamespace(
+            id="store-1",
+            store_name="Local Pharmacy",
+            region="Hyderabad",
+            store_address="123 Example Road",
+            postal_code="500001",
+            public_storefront_enabled=True,
+        )
+        medicine = SimpleNamespace(
+            id=3,
+            name="Listed tablet",
+            generic="Example salt",
+            brand="Example brand",
+            strength="10 mg",
+            dosage_form="tablet",
+            route="oral",
+            storage_type="AMBIENT",
+            company="Example Labs",
+            category="Other",
+            price=Decimal("10.00"),
+            stock=2,
+            reserved_qty=1,
+            prescription_required=False,
+        )
+        db = Mock()
+        db.scalar.return_value = order
+        db.get.return_value = store
+        db.scalars.return_value.all.return_value = [medicine]
+        user = AuthenticatedUser(
+            uid="customer-1",
+            email="customer@example.test",
+            name=None,
+            role="customer",
+        )
+
+        result = check_customer_order_reorder(9, user, db)
+
+        self.assertFalse(result["items"][0]["available"])
+        self.assertEqual(result["items"][0]["reason"], "Current stock is below the previous quantity.")
+        order_query = str(db.scalar.call_args.args[0])
+        self.assertIn("online_orders.customer_uid", order_query)
 
     def test_sourcing_request_requires_private_image_and_customer_consent(self):
         image_data = "data:image/png;base64," + base64.b64encode(

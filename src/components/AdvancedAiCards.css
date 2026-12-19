@@ -137,6 +137,26 @@
 .specialized-audit-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .specialized-audit-table th, .specialized-audit-table td { min-width: 100px; border-bottom: 1px solid #e6ece7; padding: 8px; text-align: left; vertical-align: top; }
 .specialized-audit-table th { color: #536057; }
+.gst-period-select { display: grid; gap: 4px; color: var(--color-muted); font-size: 11px; font-weight: 700; }
+.gst-period-select input { min-height: 38px; border: 1px solid var(--color-line); border-radius: 8px; padding: 6px 9px; color: var(--color-ink); background: var(--color-page); font: inherit; }
+.gst-slab-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 9px; }
+.gst-slab-summary article { display: grid; gap: 5px; min-width: 0; border: 1px solid var(--color-line); border-radius: 9px; padding: 11px; background: var(--color-page); }
+.gst-slab-summary strong { color: var(--color-ink); font-size: 13px; }
+.gst-slab-summary span { color: var(--color-muted); font-size: 11px; line-height: 1.45; }
+.gst-slab-summary .is-unclassified { border-color: var(--color-warning, #b45309); }
+.receipt-settings-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items: end; gap: 10px; }
+.receipt-settings-form > label:not(.receipt-settings-consent) { display: grid; gap: 5px; color: var(--color-ink); font-size: 12px; font-weight: 700; }
+.receipt-settings-form input:not([type="checkbox"]) { width: 100%; min-height: 40px; border: 1px solid var(--color-line); border-radius: 8px; padding: 8px; color: var(--color-ink); background: var(--color-page); font: inherit; }
+.receipt-settings-form .receipt-settings-consent,
+.receipt-settings-form > .advanced-ai-disclaimer,
+.receipt-settings-form > button { grid-column: 1 / -1; }
+.receipt-settings-consent { display: flex; align-items: flex-start; gap: 8px; color: var(--color-ink); font-size: 12px; }
+.receipt-settings-consent input { flex: 0 0 auto; width: 18px; min-height: 18px; margin: 0; }
+[data-theme="dark"] .advanced-ai-card { border-color: var(--color-line, #334155); color: var(--color-ink, #e2e8f0); background: var(--color-paper, #0f172a); }
+[data-theme="dark"] .gst-slab-summary article { background: var(--color-page, #111827); }
+[data-theme="dark"] .gst-slab-summary strong { color: var(--color-ink, #e2e8f0); }
+[data-theme="dark"] .gst-period-select input { color-scheme: dark; }
+[data-theme="dark"] .receipt-settings-form input:not([type="checkbox"]) { color-scheme: dark; }
 @media (max-width: 640px) {
   .health-adherence-summary { grid-template-columns: 1fr; }
   .health-trend-records article { grid-template-columns: 1fr; gap: 3px; }

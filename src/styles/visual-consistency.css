@@ -2,10 +2,28 @@ html {
   color-scheme: light;
   font-size: calc(16px * var(--user-font-scale, 1));
   background: var(--color-page);
+  font-variant-numeric: tabular-nums;
 }
 
 html.dark-theme {
   color-scheme: dark;
+}
+
+html[data-theme="dark"] #root :is(.bg-white, .storefront-card, .cabinet-card, .health-hub-card) {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] #root .bg-slate-50 {
+  background-color: var(--bg-elevated);
+}
+
+html[data-theme="dark"] #root :is(.text-slate-900, .text-slate-800) {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] #root :is(.border-slate-200, .storefront-card, .cabinet-card, .health-hub-card) {
+  border-color: var(--border-subtle);
 }
 
 body {
@@ -526,6 +544,62 @@ html.dark-theme #root .advanced-ai-badge {
 html.dark-theme #root .advanced-ai-badge.is-synthetic {
   color: var(--caution-fg);
   background: var(--caution-bg);
+}
+
+html[data-theme="dark"] #root :is(.advanced-ai-secondary-button, .dose-timeline-windows article, .caregiver-family-panel) {
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+  background-color: var(--bg-elevated);
+}
+
+#root :where([class*="-actions"], [class*="-buttons"], .button-group, .button-row, .form-actions, .toolbar-actions) {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+#root :where(.flex, .inline-flex) > * {
+  min-width: 0;
+}
+
+#root :where([class*="-actions"], [class*="-buttons"], .button-group, .button-row, .form-actions, .toolbar-actions) > :is(button, a) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (min-width: 901px) and (max-width: 1100px) {
+  #root .app-shell .topbar-actions {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  #root .app-shell .topbar-actions > .today-label,
+  #root .app-shell .topbar-actions > .icon-button:not(.theme-toggle):not(.notification-button),
+  #root .app-shell .topbar-actions > .profile-wrap .profile-copy {
+    display: none;
+  }
+}
+
+html[data-theme="dark"] #root .storefront-prescription-queue,
+html[data-theme="dark"] #root .storefront-prescription-review-card,
+html[data-theme="dark"] #root .storefront-prescription-feature-status,
+html[data-theme="dark"] #root .storefront-prescription-extracted table {
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] #root .storefront-prescription-queue {
+  background-color: var(--bg-surface);
+}
+
+html[data-theme="dark"] #root :is(.storefront-prescription-review-card, .storefront-prescription-feature-status, .storefront-prescription-extracted table) {
+  background-color: var(--bg-elevated);
+}
+
+html[data-theme="dark"] #root .storefront-prescription-extracted th,
+html[data-theme="dark"] #root .storefront-prescription-extracted td {
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
 }
 
 @media (max-width: 720px) {

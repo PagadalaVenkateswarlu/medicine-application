@@ -38,6 +38,11 @@ data:
             "deploy/k8s/45-retention-cronjob.yaml",
             self._registry_image() + self._cloud_sql_connection(),
         )
+        self._write(
+            "backend/migrations/versions/20261227_0037_community_feedback.py",
+            'op.execute("FORCE ROW LEVEL SECURITY")\n',
+        )
+        self._write_release_migrations()
 
     def tearDown(self):
         self.temporary_directory.cleanup()
@@ -47,6 +52,31 @@ data:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
         return path
+
+    def _write_release_migrations(self):
+        migrations = {
+            "20261231_0042_storefront_checkout_preferences.py": """
+revision = "20261231_0042"
+op.execute("ALTER TABLE public.medicines FORCE ROW LEVEL SECURITY")
+op.execute("ALTER TABLE public.online_orders FORCE ROW LEVEL SECURITY")
+op.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON public.medicines TO app_runtime")
+op.execute("GRANT SELECT, INSERT, UPDATE ON public.online_orders TO app_runtime")
+""",
+            "20270101_0043_sales_gst_slab.py": """
+revision = "20270101_0043"
+op.execute("ALTER TABLE public.sales FORCE ROW LEVEL SECURITY")
+op.execute("GRANT SELECT, INSERT ON public.sales TO app_runtime")
+""",
+            "20270102_0044_store_pos_master_catalog.py": """
+revision = "20270102_0044"
+op.execute("ALTER TABLE public.sales FORCE ROW LEVEL SECURITY")
+op.execute("GRANT SELECT, INSERT ON public.sales TO app_runtime")
+op.execute("GRANT SELECT, INSERT ON public.purchases TO app_runtime")
+op.execute("GRANT SELECT, INSERT, UPDATE ON public.medicine_batches TO app_runtime")
+""",
+        }
+        for filename, contents in migrations.items():
+            self._write(f"backend/migrations/versions/{filename}", contents)
 
     @staticmethod
     def _registry_image(region="asia-south1"):
@@ -162,6 +192,17 @@ data:
             check_release_policy(self.root, {"APP_ENV": "test"}),
             [],
         )
+
+    def test_rejects_release_migration_without_forced_rls_or_runtime_grant(self):
+        self._write(
+            "backend/migrations/versions/20270103_0045_unsecured.py",
+            'revision = "20270103_0045"\n',
+        )
+
+        errors = check_release_policy(self.root, {})
+
+        self.assertTrue(any("force row-level security" in error for error in errors))
+        self.assertTrue(any("grant required access to app_runtime" in error for error in errors))
 
     def test_totp_mfa_is_required_in_production_and_staging(self):
         repository_root = Path(__file__).resolve().parents[2]

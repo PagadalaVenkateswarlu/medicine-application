@@ -5,6 +5,8 @@ metadata:
   namespace: __REQUIRED_NAMESPACE__
 data:
   APP_ENV: production
+  DEV_AUTH_BYPASS: "false"
+  VITE_DEMO_BUILD: "false"
   DATABASE_HOST: 127.0.0.1
   DATABASE_PORT: "5432"
   DATABASE_NAME: __REQUIRED_DATABASE_NAME__

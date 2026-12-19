@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { QRCodeSVG } from 'qrcode.react'
 import { getIdentityPlatformErrorMessage, identityPlatformAuth, isIdentityPlatformConfigured } from './lib/identityPlatform'
 import { getRequiredMfaStatus } from './lib/identityPlatformMfaPolicy'
 import { apiRequest } from './lib/api'
@@ -27,7 +28,7 @@ import MedVBrand from './MedVBrand'
 import ReadAloudButton from './ReadAloudButton'
 import { StorefrontAdmin, StorefrontChatInbox, StorefrontProfile } from './Storefront'
 import VoiceInputButton from './VoiceInputButton'
-import { getUrlTab, pushAppView, replaceAppView, isAppHistoryEntry } from './utils/platformNavigation'
+import { getCommandCenterTab, getUrlTab, pushAppView, replaceAppView, isAppHistoryEntry } from './utils/platformNavigation'
 import { storeFeedbackWorkspaceGroup, storeWorkspaceGroups } from './lib/providerFeatureNavigation'
 import ModernSubTabs from './components/ui/ModernSubTabs'
 import { EmptyStatePanel, KpiStatCard } from './components/ui/DashboardPrimitives'
@@ -536,11 +537,26 @@ function App() {
     // page navigation pushes an app-view entry in navigateToSection itself.
     const current = window.history.state
     const workspace = workspaceForPage(active)
-    const inSync = isAppHistoryEntry(current) && current.tab === active && current.workspace === workspace
+    const commandCenter = signedIn && ['owner', 'staff'].includes(authRole)
+    const currentUrl = new URL(window.location.href)
+    const inSync = isAppHistoryEntry(current)
+      && current.tab === active
+      && current.workspace === workspace
+      && (!commandCenter || (
+        currentUrl.pathname === '/command-center'
+        && currentUrl.searchParams.get('tab') === getCommandCenterTab(active)
+      ))
     if (inSync) return
     appHistoryRef.current = { stack: [{ tab: active, workspace }], index: 0 }
-    replaceAppView({ tab: active, workspace })
-  }, [active])
+    replaceAppView({
+      tab: active,
+      workspace,
+      ...(commandCenter ? {
+        route: '/command-center',
+        searchParams: { tab: getCommandCenterTab(active), workspace: null },
+      } : {}),
+    })
+  }, [active, signedIn, authRole])
   useEffect(() => {
     const syncFromUrl = () => {
       const nextActivePage = getUrlTab('Overview')
@@ -586,7 +602,7 @@ function App() {
   const [selectedSupplier, setSelectedSupplier] = useState('')
   const [calendarOffset, setCalendarOffset] = useState(0)
   const [notice, setNotice] = useState('')
-  const [form, setForm] = useState({ name: '', brand: '', strength: '', dosage_form: '', route: '', company: '', category: 'Pain relief', stock: '', price: '', batchNumber: '', batchExpiryDate: '', publicListed: false, prescriptionRequired: false })
+  const [form, setForm] = useState({ name: '', brand: '', strength: '', dosage_form: '', route: '', storageType: '', company: '', category: 'Pain relief', stock: '', price: '', batchNumber: '', batchExpiryDate: '', publicListed: false, prescriptionRequired: false })
   const [savedNotes, setSavedNotes] = useState([])
 
   useEffect(() => {
@@ -614,6 +630,11 @@ function App() {
   const [purchases, setPurchases] = useState([])
   const [sales, setSales] = useState([])
   const [printRecord, setPrintRecord] = useState(null)
+  const [receiptPreview, setReceiptPreview] = useState(null)
+  const [receiptVpa, setReceiptVpa] = useState('')
+  const [receiptSettings, setReceiptSettings] = useState({})
+  const [receiptSettingsError, setReceiptSettingsError] = useState('')
+  const [receiptSettingsLoading, setReceiptSettingsLoading] = useState(false)
   const [onlineOrders, setOnlineOrders] = useState([])
   const [notifications, setNotifications] = useState([])
   const [privacySettings, setPrivacySettings] = useState({ customer_retention_months: 24, transaction_retention_months: '', privacy_contact_email: '' })
@@ -979,6 +1000,26 @@ function App() {
     }
   }, [printRecord])
 
+  useEffect(() => {
+    if (!receiptPreview || authRole !== 'owner' || isLocalDemoBuild() || isLocalDemoMode() || isDevAuthUser(authUser)) {
+      return undefined
+    }
+    let active = true
+    apiRequest('/api/store/compliance/receipt-settings')
+      .then((settings) => {
+        if (!active) return
+        setReceiptSettings(settings)
+        setReceiptVpa(settings.upi_vpa || '')
+      })
+      .catch((error) => {
+        if (active) setReceiptSettingsError(error instanceof Error ? error.message : 'Store receipt settings could not be loaded.')
+      })
+      .finally(() => {
+        if (active) setReceiptSettingsLoading(false)
+      })
+    return () => { active = false }
+  }, [receiptPreview, authRole, authUser])
+
   const stockCount = medicines.reduce((sum, item) => sum + item.stock, 0)
   const outOfStock = medicines.filter((item) => item.stock === 0)
   const lowStock = medicines.filter((item) => item.stock > 0 && item.stock <= 20)
@@ -1079,16 +1120,28 @@ function App() {
     if (authRole !== 'platform_admin' && page === 'Recall registry') return
     if (authRole === 'staff' && !staffCanAccessPage(page, staffPermissions)) return
     const workspace = workspaceForPage(page)
+    const commandCenter = ['owner', 'staff'].includes(authRole)
+    const routeOptions = commandCenter
+      ? { route: '/command-center', searchParams: { tab: getCommandCenterTab(page), workspace: null } }
+      : {}
     const stack = appHistoryRef.current
     const current = window.history.state
     if (isAppHistoryEntry(current) && current.tab === page && current.workspace === workspace) {
       // Same view: update the entry instead of stacking a duplicate.
-      replaceAppView({ tab: page, workspace })
+      replaceAppView({
+        tab: page,
+        workspace,
+        ...routeOptions,
+      })
     } else {
       if (stack.index < stack.stack.length - 1) stack.stack.length = stack.index + 1
       stack.stack.push({ tab: page, workspace })
       stack.index = stack.stack.length - 1
-      pushAppView({ tab: page, workspace })
+      pushAppView({
+        tab: page,
+        workspace,
+        ...routeOptions,
+      })
     }
     setActive(page)
     setQuery('')
@@ -1323,7 +1376,32 @@ function App() {
   }
 
   function printBill(record) {
-    setPrintRecord(record)
+    openReceiptPreview(record)
+  }
+
+  function openReceiptPreview(record) {
+    const shouldLoadSettings = authRole === 'owner'
+      && !isLocalDemoBuild()
+      && !isLocalDemoMode()
+      && !isDevAuthUser(authUser)
+    setReceiptSettings({})
+    setReceiptVpa('')
+    setReceiptSettingsError('')
+    setReceiptSettingsLoading(shouldLoadSettings)
+    setReceiptPreview(record)
+  }
+
+  function printReceiptPreview() {
+    if (!receiptPreview) return
+    setPrintRecord({
+      ...receiptPreview,
+      storeName,
+      storeDlNumber: [receiptSettings.form20_license_number, receiptSettings.form21_license_number].filter(Boolean).join(' / '),
+      storeGstin: receiptSettings.gstin || '',
+      upiVpa: /^[A-Za-z0-9][A-Za-z0-9._-]{1,63}@[A-Za-z0-9][A-Za-z0-9.-]{1,63}$/.test(receiptVpa.trim())
+        ? receiptVpa.trim()
+        : null,
+    })
   }
 
   async function savePrivacySettings(event) {
@@ -1460,6 +1538,7 @@ function App() {
       strength: form.strength.trim() || null,
       dosage_form: form.dosage_form.trim() || null,
       route: form.route.trim() || null,
+      storage_type: form.storageType || null,
       company: form.company,
       category: form.category,
       stock: Number(form.stock) || 0,
@@ -1483,7 +1562,7 @@ function App() {
     }
     setMedicines([savedMedicine, ...medicines])
     setModal(false)
-    setForm({ name: '', brand: '', strength: '', dosage_form: '', route: '', company: '', category: 'Pain relief', stock: '', price: '', batchNumber: '', batchExpiryDate: '', publicListed: false, prescriptionRequired: false })
+    setForm({ name: '', brand: '', strength: '', dosage_form: '', route: '', storageType: '', company: '', category: 'Pain relief', stock: '', price: '', batchNumber: '', batchExpiryDate: '', publicListed: false, prescriptionRequired: false })
     setNotice(translateTemplate(t, '{medicine} added to inventory', { medicine: item.name }))
     window.setTimeout(() => setNotice(''), 2800)
   }
@@ -1499,6 +1578,7 @@ function App() {
           strength: medicine.strength || null,
           dosage_form: medicine.dosage_form || null,
           route: medicine.route || null,
+          storage_type: medicine.storage_type || null,
           company: medicine.company || '',
           category: medicine.category || 'Other',
           stock: medicine.stock,
@@ -1548,6 +1628,7 @@ function App() {
           strength: medicine.strength || null,
           dosage_form: medicine.dosage_form || null,
           route: medicine.route || null,
+          storage_type: medicine.storage_type || null,
           company: medicine.company || '',
           category: medicine.category || 'Other',
           stock: medicine.stock,
@@ -1659,6 +1740,9 @@ function App() {
           phone: phone || null,
           customerConsent: Boolean(transaction.customerConsent),
           pharmacistReviewCompleted: Boolean(transaction.pharmacistReviewCompleted),
+          ...(transaction.type === 'sale' && transaction.gstSlab
+            ? { gst_slab: Number(transaction.gstSlab) }
+            : {}),
           ...(transaction.type === 'purchase' ? {
             batch_number: transaction.batchNumber || null,
             batch_expiry_date: transaction.batchExpiryDate || null,
@@ -1706,6 +1790,14 @@ function App() {
       if (!notificationSaved) notificationFailures += 1
     }
     setTransactionModal(null)
+    if (authRole === 'owner' && transaction.type === 'sale') {
+      openReceiptPreview({
+        ...record,
+        gst_slab: transaction.gstSlab ? Number(transaction.gstSlab) : null,
+        batch_number: medicine.batch_number || null,
+        batch_expiry_date: medicine.batch_expiry_date || null,
+      })
+    }
     setNotice(notificationFailures
       ? t(transaction.type === 'purchase' ? 'Purchase saved, but a notification could not be saved.' : 'Sale saved, but a notification could not be saved.')
       : translateTemplate(t, transaction.type === 'purchase' ? 'Purchase recorded for {medicine}' : 'Sale recorded for {medicine}', { medicine: medicine.name }))
@@ -1723,35 +1815,6 @@ function App() {
     className={`auth-page minimal-auth-page ${theme === 'dark' ? 'dark-theme' : ''} palette-${palette}`}
     style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}
   >
-    <header
-      className="auth-minimal-topbar"
-      aria-label={t('Store access')}
-      style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 30,
-        minHeight: 56,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 8,
-        padding: '6px 12px',
-        borderBottom: '1px solid var(--color-border, #e2e8f0)',
-        background: 'var(--color-surface, #fff)',
-      }}
-    >
-      <a href="/shop" aria-label={t('MedVaidya home')} style={{ flex: '0 1 auto', color: 'inherit', textDecoration: 'none' }}>
-        <Brand compact={isCompactShell} />
-      </a>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <a href="/shop" style={{ color: 'var(--color-primary, #0f766e)', fontSize: 12, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>{t('Nearby Shops')}</a>
-        <div role="group" aria-label={t('Emergency calls')} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, minHeight: 38, padding: '3px 4px', border: '1px solid #fecaca', borderRadius: 999, color: '#991b1b', background: '#fff1f2', fontSize: 11, fontWeight: 800 }}>
-          <a href="tel:112" aria-label={t('Call emergency services at 112')} style={{ minWidth: 32, display: 'grid', height: 30, placeItems: 'center', color: 'inherit', fontVariantNumeric: 'tabular-nums', textDecoration: 'none' }}>112</a>
-          <a href="tel:108" aria-label={t('Call ambulance at 108')} style={{ minWidth: 32, display: 'grid', height: 30, placeItems: 'center', color: 'inherit', fontVariantNumeric: 'tabular-nums', textDecoration: 'none' }}>108</a>
-        </div>
-        <a href="#auth-form-wrap" style={{ minHeight: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '0 10px', borderRadius: 9, color: '#fff', background: 'var(--color-primary, #0f766e)', fontSize: 12, fontWeight: 750, textDecoration: 'none', whiteSpace: 'nowrap' }}>{t('Sign In')}</a>
-      </div>
-    </header>
     <section className="auth-panel minimal-auth-panel" style={{ flex: 1, display: 'grid', placeItems: 'center', padding: '24px 16px' }}>
       <div className="auth-form-wrap" id="auth-form-wrap">
         <a className="auth-back-link" href="/shop">← {t('Nearby Shops')}</a>
@@ -1881,6 +1944,7 @@ function App() {
         {active === 'Overview' && authRole === 'owner' && <PharmacyCommandCenter
           medicines={medicines}
           orders={onlineOrders}
+          sales={sales}
           canManagePharmacistActions
           isDemoMode={isDevAuthUser(authUser)}
           onCounterSale={() => openTransaction('sale')}
@@ -1918,6 +1982,7 @@ function App() {
             key={active}
             medicines={medicines}
             orders={onlineOrders}
+            sales={sales}
             initialTab={active === 'Compliance' ? 'compliance' : 'orders'}
             demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
           />
@@ -1947,6 +2012,7 @@ function App() {
       <div className="form-row"><label>{t('Brand')}<input value={form.brand} onChange={(event) => setForm({ ...form, brand: event.target.value })} placeholder={t('Brand name')} /></label><label>{t('Company')}<input value={form.company} onChange={(event) => setForm({ ...form, company: event.target.value })} placeholder={t('Manufacturer')} /></label></div>
       <div className="form-row"><label>{t('Category')}<select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>{['Pain relief', 'Antibiotic', 'Vitamin', 'Allergy', 'Diabetes', 'Other'].map((value) => <option key={value} value={value}>{t(value)}</option>)}</select></label><label>{t('Units in stock')}<input type="number" min="0" value={form.stock} onChange={(event) => setForm({ ...form, stock: event.target.value })} placeholder="0" /></label></div>
       <div className="form-row"><label>{t('Batch number')}<input maxLength="100" value={form.batchNumber} onChange={(event) => setForm({ ...form, batchNumber: event.target.value })} /></label><label>{t('Batch expiry date')}<input type="date" value={form.batchExpiryDate} onChange={(event) => setForm({ ...form, batchExpiryDate: event.target.value })} /></label></div>
+      {authRole === 'owner' && <label>Product storage handling<select value={form.storageType} onChange={(event) => setForm({ ...form, storageType: event.target.value })}><option value="">Not recorded</option><option value="AMBIENT">Ambient</option><option value="COLD_CHAIN">Cold chain · insulated handling required</option></select><small>Use the manufacturer label or verified product records. This does not verify store packaging, temperature, or delivery capability.</small></label>}
       <label>{t('Unit price')}<input type="number" min="0" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="₹ 0.00" /></label>
       {authRole === 'owner' && <><label className="privacy-consent"><input type="checkbox" checked={Boolean(form.publicListed)} onChange={(event) => setForm({ ...form, publicListed: event.target.checked })} /><span>{t('List this medicine in the customer catalog when the public storefront is enabled.')}</span></label><label className="privacy-consent"><input type="checkbox" checked={Boolean(form.prescriptionRequired)} onChange={(event) => setForm({ ...form, prescriptionRequired: event.target.checked })} /><span>{t('Prescription required. Only synthetic testing may simulate review; production dispensing remains disabled.')}</span></label></>}
       <div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setModal(false)}>{t('Cancel')}</button><button type="submit" className="primary-button"><Icon name="plus" size={16} /> {t('Add to inventory')}</button></div>
@@ -1962,6 +2028,17 @@ function App() {
     {transactionModal && <TransactionDialog type={transactionModal.type} medicines={medicines} initialCompany={selectedSupplier} initialMedicineId={transactionModal.medicineId} privacySettings={privacySettings} allowCustomerDetails={authRole === 'owner'} allowPrescriptionSales={authRole === 'owner'} onClose={() => setTransactionModal(null)} onOpenPrivacySettings={() => { setTransactionModal(null); navigateToSection('Privacy & data') }} onSave={saveTransaction} />}
     {tourOpen && <TourDialog step={tourStep} steps={availableTourSteps} onMove={moveTour} onClose={() => setTourOpen(false)} />}
     {pageGuideOpen && <PageGuideDialog page={active} onClose={() => setPageGuideOpen(false)} />}
+    {receiptPreview && <ReceiptPreviewDialog
+      record={receiptPreview}
+      storeName={storeName}
+      settings={receiptSettings}
+      settingsError={receiptSettingsError}
+      settingsLoading={receiptSettingsLoading}
+      upiVpa={receiptVpa}
+      onUpiVpaChange={setReceiptVpa}
+      onClose={() => setReceiptPreview(null)}
+      onPrint={printReceiptPreview}
+    />}
     {printRecord && <PrintableBill record={printRecord} />}
     {notice && <div className="toast"><span className="toast-check"><Icon name="check" size={15} /></span>{notice}</div>}
   </div>
@@ -2276,15 +2353,74 @@ function Bills({ sales, purchases, onPrintBill, onRecordSale, onRecordPurchase }
   </>
 }
 
+function makeUpiPaymentUri(record, storeName, vpa) {
+  const amount = Number(record.amount)
+  if (!Number.isFinite(amount) || amount <= 0) return ''
+  const params = new URLSearchParams({
+    pa: vpa,
+    pn: storeName || 'Medical Store',
+    am: amount.toFixed(2),
+    cu: 'INR',
+    tn: record.reference || 'Medicine purchase',
+  })
+  return `upi://pay?${params.toString()}`
+}
+
+function ReceiptPreviewDialog({ record, storeName, settings, settingsError, settingsLoading, upiVpa, onUpiVpaChange, onClose, onPrint }) {
+  const validVpa = /^[A-Za-z0-9][A-Za-z0-9._-]{1,63}@[A-Za-z0-9][A-Za-z0-9.-]{1,63}$/.test(upiVpa.trim())
+  const upiUri = validVpa ? makeUpiPaymentUri(record, storeName, upiVpa.trim()) : ''
+  return <div className="modal-backdrop" onMouseDown={(event) => {
+    if (event.target === event.currentTarget) onClose()
+  }}>
+    <section className="receipt-preview-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-preview-title">
+      <div className="receipt-preview-heading">
+        <div><span className="section-eyebrow">COUNTER SALE</span><h2 id="receipt-preview-title">Receipt ready to print</h2></div>
+        <button type="button" className="icon-button" onClick={onClose} aria-label="Close receipt preview"><Icon name="close" /></button>
+      </div>
+      <dl className="receipt-preview-summary">
+        <div><dt>Bill</dt><dd>{record.reference}</dd></div>
+        <div><dt>Item</dt><dd>{record.medicine}</dd></div>
+        <div><dt>Total</dt><dd className="tabular-nums">{money(record.amount)}</dd></div>
+        <div><dt>Batch / expiry</dt><dd>{[record.batch_number, record.batch_expiry_date].filter(Boolean).join(' · ') || 'Not recorded'}</dd></div>
+        <div><dt>GST slab</dt><dd>{record.gst_slab ? `${record.gst_slab}% · owner-entered` : 'Not recorded'}</dd></div>
+      </dl>
+      <dl className="receipt-preview-summary">
+        <div><dt>Store DL No.</dt><dd>{[settings.form20_license_number, settings.form21_license_number].filter(Boolean).join(' / ') || 'Not recorded'}</dd></div>
+        <div><dt>GSTIN</dt><dd>{settings.gstin || 'Not recorded'}</dd></div>
+      </dl>
+      <p className="receipt-preview-warning">Store licence/GSTIN and the selected slab are self-reported. POS does not capture tax-inclusive/exclusive price basis or CGST/SGST amounts, so this slip is not a GST tax invoice.</p>
+      {settingsLoading && <p role="status">Loading private receipt settings…</p>}
+      {settingsError && <p className="receipt-preview-warning" role="alert">Store receipt settings could not be loaded: {settingsError}</p>}
+      <label className="receipt-upi-field">Optional store UPI ID for a direct payment QR
+        <input value={upiVpa} onChange={(event) => onUpiVpaChange(event.target.value)} maxLength={128} placeholder="merchant@bank" autoComplete="off" />
+      </label>
+      {upiUri && <div className="receipt-upi-preview">
+        <QRCodeSVG value={upiUri} size={112} title="Direct UPI payment instruction QR" />
+        <p>Self-reported payment instructions only. Confirm the payee details before printing. The app does not collect or verify payment.</p>
+      </div>}
+      <div className="receipt-preview-actions">
+        <button type="button" className="secondary-button" onClick={onClose}>Close</button>
+        <button type="button" className="primary-button" onClick={onPrint} disabled={settingsLoading}><Icon name="print" size={16} /> Print 80mm Bill</button>
+      </div>
+    </section>
+  </div>
+}
+
 function PrintableBill({ record }) {
   const { t } = useLocalization()
+  const upiUri = record.upiVpa
+    ? makeUpiPaymentUri(record, record.storeName, record.upiVpa)
+    : ''
   return <article className="print-bill">
     <header className="print-bill-header"><Brand /><span>{t('SALES RECEIPT')}</span></header>
-    <div className="print-bill-store"><h1>{t('Venkateswara Medical Store')}</h1><p>{t('Thank you for choosing us for your care.')}</p></div>
+    <div className="print-bill-store"><h1>{record.storeName || t('Venkateswara Medical Store')}</h1><p>{t('Thank you for choosing us for your care.')}</p></div>
+    <div className="print-bill-legal"><span>Store DL No.: {record.storeDlNumber || 'Not recorded'}</span><span>GSTIN: {record.storeGstin || 'Not recorded'}</span><span>Details are self-reported, not independently verified</span></div>
     <div className="print-bill-meta"><div><span>{t('Bill number')}</span><strong>{record.reference}</strong></div><div><span>{t('Date & time')}</span><strong>{record.date}</strong></div><div><span>{t('Customer')}</span><strong>{record.customer || t('Walk-in customer')}</strong></div>{record.phone && <div><span>{t('Phone')}</span><strong>{record.phone}</strong></div>}</div>
-    <table><thead><tr><th>{t('Item')}</th><th>{t('Qty')}</th><th>{t('Unit price')}</th><th>{t('Amount')}</th></tr></thead><tbody><tr><td>{record.medicine}</td><td>{record.quantity}</td><td>{money(record.unitPrice)}</td><td>{money(record.amount)}</td></tr></tbody></table>
+    <table><thead><tr><th>{t('Item')}</th><th>{t('Qty')}</th><th>{t('Unit price')}</th><th>{t('Amount')}</th></tr></thead><tbody><tr><td>{record.medicine}<small className="print-bill-batch">Batch: {record.batch_number || 'Not recorded'} · Exp: {record.batch_expiry_date || 'Not recorded'}</small></td><td>{record.quantity}</td><td>{money(record.unitPrice)}</td><td>{money(record.amount)}</td></tr></tbody></table>
+    <div className="print-bill-tax"><span>GST slab: {record.gst_slab ? `${record.gst_slab}% · self-reported` : 'Not recorded'}</span><span>CGST: Not recorded</span><span>SGST: Not recorded</span></div>
     <div className="print-bill-total"><span>{t('Total')}</span><strong>{money(record.amount)}</strong></div>
-    <footer>{t('Payment')}: {record.payment || t('Not specified')}<br />{t('Please retain this receipt for your records.')}</footer>
+    {upiUri && <div className="print-bill-upi"><QRCodeSVG value={upiUri} size={100} title="Direct UPI payment instruction QR" /><span>Scan to pay · confirm payee details before payment</span></div>}
+    <footer>{t('Payment')}: {record.payment || t('Not specified')}<br />{t('Please retain this receipt for your records.')}<br />Tax basis and CGST/SGST amounts are unavailable; this is not a GST tax invoice.</footer>
   </article>
 }
 
@@ -2715,6 +2851,7 @@ function TransactionDialog({ type, medicines, initialCompany, initialMedicineId,
       phone: formData.get('phone'),
       customerConsent: formData.get('customerConsent') === 'on',
       pharmacistReviewCompleted: formData.get('pharmacistReviewCompleted') === 'on',
+      gstSlab: formData.get('gstSlab') || null,
       batchNumber: formData.get('batchNumber'),
       batchExpiryDate: formData.get('batchExpiryDate'),
     })
@@ -2728,6 +2865,15 @@ function TransactionDialog({ type, medicines, initialCompany, initialMedicineId,
       {selectedMedicine && <div className="transaction-stock-note"><Icon name="box" size={15} /> {t('Current stock')} <strong>{selectedMedicine.stock}</strong> · {selectedMedicine.company || t('Company not listed')}</div>}
       <div className="form-row"><label>{t('Quantity')}<input required name="quantity" type="number" min="1" step="1" placeholder={t('Units')} /></label><label>{t('Unit')} {t(isPurchase ? 'cost' : 'price')} (₹)<input required name="unitPrice" type="number" min="0.01" step="0.01" value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} placeholder="0.00" /></label></div>
       {!isPurchase && selectedMedicine?.prescription_required && <label className="privacy-consent"><input required type="checkbox" name="pharmacistReviewCompleted" /><span>{t('I am the responsible pharmacist and have reviewed prescription requirements and eligibility for sale.')}</span></label>}
+      {!isPurchase && allowCustomerDetails && <label>GST slab for this sale
+        <select name="gstSlab" defaultValue="">
+          <option value="">Not recorded</option>
+          <option value="5">5%</option>
+          <option value="12">12%</option>
+          <option value="18">18%</option>
+        </select>
+        <small>Enter the slab from verified tax records. This is a self-reported classification; tax amounts are not calculated.</small>
+      </label>}
       {isPurchase ? <label>{t('Supplier / company')}<input value={selectedMedicine?.company || initialCompany} readOnly /></label> : allowCustomerDetails ? <><div className="form-row"><label>{t('Customer name')}<input name="customer" maxLength="100" autoComplete="off" placeholder={t('Optional')} /></label><label>{t('Phone number')}<input name="phone" type="tel" maxLength="32" autoComplete="off" placeholder={t('Optional')} /></label></div><label className="privacy-consent"><input name="customerConsent" type="checkbox" disabled={!privacySettings.privacy_contact_email} /> <span>{translateTemplate(t, 'I confirm the customer was told their name/phone and medicine sale may be kept for store records and shown to the owner as a read-only reference on a future visit, for up to {months} months of inactivity, and explicitly agreed. The history does not recommend or authorize a repeat sale. Privacy contact: {email}.', { months: privacySettings.customer_retention_months, email: privacySettings.privacy_contact_email || t('not configured') })}</span></label>{!privacySettings.privacy_contact_email && <div className="detail-note">{t('A monitored privacy contact must be configured before saving customer details.')} <button type="button" className="text-button" onClick={onOpenPrivacySettings}>{t('Open Privacy & data settings')}</button></div>}<div className="detail-note">{t('Leave customer details blank if they do not agree. Do not enter diagnoses, prescriptions, dosage instructions, or clinical notes. Notice version')} {customerPrivacyNoticeVersion}.</div></> : <div className="detail-note">{t('Customer contact details are restricted to the store owner. Do not enter customer-identifying information here.')}</div>}
       {isPurchase && <div className="form-row" key={`batch-${medicineId}`}><label>{t('Batch number')}<input name="batchNumber" maxLength="100" defaultValue={selectedMedicine?.batch_number || ''} /></label><label>{t('Batch expiry date')}<input name="batchExpiryDate" type="date" defaultValue={selectedMedicine?.batch_expiry_date || ''} /></label></div>}
       <div className="detail-note">{t(isPurchase ? 'On save, quantity is added to stock and this purchase is saved in Purchases.' : 'On save, quantity is deducted from stock and added to medicine sales.')}</div>

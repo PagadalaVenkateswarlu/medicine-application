@@ -42,10 +42,12 @@ test('theme changes apply the same document color scheme for light and dark', ()
   withDocument(({ classes, root }) => {
     applyThemeToDocument('dark')
     assert.equal(classes.has('dark-theme'), true)
+    assert.equal(root.dataset.theme, 'dark')
     assert.equal(root.style.colorScheme, 'dark')
 
     applyThemeToDocument('light')
     assert.equal(classes.has('dark-theme'), false)
+    assert.equal(root.dataset.theme, 'light')
     assert.equal(root.style.colorScheme, 'light')
   })
 })

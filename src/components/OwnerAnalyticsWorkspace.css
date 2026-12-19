@@ -35,6 +35,101 @@
   min-height: 40px;
 }
 
+.stockout-forecast-actions,
+.supplier-invoice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.stockout-forecast-actions button,
+.supplier-invoice-actions button {
+  min-height: 40px;
+}
+
+.stockout-forecast-disclaimer {
+  margin: 10px 0 0;
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.inventory-velocity-bar {
+  display: flex;
+  width: 100%;
+  min-height: 20px;
+  overflow: hidden;
+  margin: 16px 0 12px;
+  border-radius: 999px;
+  background: var(--color-page);
+}
+
+.inventory-velocity-bar span {
+  min-width: 2px;
+}
+
+.inventory-velocity-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.inventory-velocity-legend span {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+
+.inventory-velocity-legend i {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
+.inventory-velocity-value {
+  margin: 15px 0 0;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.inventory-velocity-value strong {
+  color: var(--color-ink);
+}
+
+.supplier-invoice-file {
+  display: grid;
+  gap: 8px;
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.supplier-invoice-file input {
+  max-width: 100%;
+  padding: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 9px;
+  color: var(--color-ink);
+  background: var(--color-page);
+}
+
+.supplier-invoice-ocr-text {
+  width: 100%;
+  min-height: 240px;
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 9px;
+  color: var(--color-ink);
+  background: var(--color-page);
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 @media (max-width: 900px) {
   .owner-analytics-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -43,6 +138,10 @@
 
 @media (max-width: 620px) {
   .owner-analytics-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inventory-velocity-legend {
     grid-template-columns: minmax(0, 1fr);
   }
 }

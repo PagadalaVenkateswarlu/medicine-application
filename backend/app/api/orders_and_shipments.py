@@ -89,10 +89,24 @@ def create_simulated_shipment(
     )
     if order is None:
         raise HTTPException(status_code=404, detail="Confirmed order not found.")
+    if getattr(order, "fulfillment_preference", "home_delivery") != "home_delivery":
+        raise HTTPException(
+            status_code=409,
+            detail="Counter pickup requests cannot create a delivery shipment.",
+        )
     if order.status != "confirmed":
         raise HTTPException(
             status_code=409,
             detail="A shipment preview can only be created for an order confirmed by the store.",
+        )
+    cold_chain_required_by_item = any(
+        isinstance(item, dict) and item.get("storage_type") == "COLD_CHAIN"
+        for item in (order.items or [])
+    )
+    if cold_chain_required_by_item and not body.cold_chain_required:
+        raise HTTPException(
+            status_code=409,
+            detail="This shipment preview must be marked for cold-chain handling.",
         )
     existing = db.scalar(select(Shipment).where(Shipment.order_id == order.id))
     if existing is not None:

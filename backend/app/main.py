@@ -129,6 +129,7 @@ from app.agent_platform import (
 from app.permissions import DEFAULT_STAFF_PERMISSIONS, STAFF_PERMISSION_KEYS
 from app.core.kms_crypto import field_encryptor
 from app.jobs.cdsco_sync import evaluate_checkout_safety as evaluate_checkout_safety_sync
+from app.services.public_medicine_label import public_label_information as _public_label_information
 from app.api import payments as payments_api
 from app.api import caregiver as caregiver_api
 from app.api import longitudinal_health, pharmacist_copilot, pharmacovigilance, voice_assistant
@@ -139,6 +140,7 @@ from app.api import logistics as logistics_api
 from app.api import orders_and_shipments
 from app.api import privacy_and_push, vision_scanner
 from app.api import store_compliance_audit
+from app.api import store_owner_reports, store_pos, store_purchases, system_readiness
 from app.api import fde_onboarding
 from app.api import clinical_care
 from app.api import feedback
@@ -266,6 +268,10 @@ app.include_router(dose_scheduler.router)
 app.include_router(anti_counterfeit.router)
 app.include_router(home_vitals.router)
 app.include_router(store_compliance_audit.router)
+app.include_router(store_owner_reports.router)
+app.include_router(store_pos.router)
+app.include_router(store_purchases.router)
+app.include_router(system_readiness.router)
 app.include_router(mcp_router)
 app.include_router(agents_router)
 app.include_router(clinical_graph_rag_router)
@@ -404,6 +410,7 @@ class MedicineInput(BaseModel):
     strength: str | None = Field(default=None, max_length=80)
     dosage_form: str | None = Field(default=None, max_length=80)
     route: str | None = Field(default=None, max_length=80)
+    storage_type: Literal["AMBIENT", "COLD_CHAIN"] | None = None
     company: str = Field(default="", max_length=160)
     category: str = Field(default="Other", max_length=80)
     stock: int = Field(default=0, ge=0, le=1_000_000)
@@ -445,8 +452,20 @@ class TransactionInput(BaseModel):
     phone: str | None = Field(default=None, max_length=32)
     customerConsent: bool = False
     pharmacistReviewCompleted: bool = False
+    gst_slab: Decimal | None = Field(default=None, ge=0, le=100, max_digits=5, decimal_places=2)
     batch_number: str | None = Field(default=None, max_length=100)
     batch_expiry_date: date | None = None
+
+    @field_validator("gst_slab")
+    @classmethod
+    def validate_gst_slab(cls, value: Decimal | None) -> Decimal | None:
+        if value is not None and value not in {
+            Decimal("5"),
+            Decimal("12"),
+            Decimal("18"),
+        }:
+            raise ValueError("GST slab must be 5, 12, or 18 percent.")
+        return value
 
 
 class PrivacySettingsInput(BaseModel):
@@ -649,6 +668,14 @@ class OrderLineInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     medicine_id: int = Field(gt=0)
     quantity: int = Field(gt=0, le=20)
+    requested_days_supply: Literal[90] | None = None
+    refill_reminder_days_before: Literal[5] | None = None
+
+    @model_validator(mode="after")
+    def validate_refill_reminder(self) -> "OrderLineInput":
+        if self.refill_reminder_days_before is not None and self.requested_days_supply != 90:
+            raise ValueError("A five-day refill reminder can only accompany a 90-day pack review request.")
+        return self
 
 
 class PublicOrderInput(BaseModel):
@@ -658,19 +685,47 @@ class PublicOrderInput(BaseModel):
     region_postal_code: str | None = Field(default=None, min_length=6, max_length=6)
     customer_name: str = Field(min_length=1, max_length=100)
     customer_phone: str = Field(min_length=7, max_length=32)
-    delivery_address: str = Field(min_length=8, max_length=600)
+    delivery_address: str | None = Field(default=None, max_length=600)
+    fulfillment_preference: Literal["home_delivery", "store_pickup"] = "home_delivery"
+    requested_fulfillment_window: str | None = Field(default=None, max_length=120)
+    cold_chain_handling_acknowledged: bool = False
     privacy_notice_accepted: Literal[True]
     items: list[OrderLineInput] = Field(min_length=1, max_length=20)
     prescription_scan_id: int | None = Field(default=None, gt=0)
     family_profile_id: int | None = Field(default=None, gt=0)
 
-    @field_validator("customer_name", "customer_phone", "delivery_address", "region")
+    @field_validator("customer_name", "customer_phone", "region")
     @classmethod
     def strip_order_fields(cls, value: str) -> str:
         value = value.strip()
         if not value:
             raise ValueError("This field cannot be blank.")
         return value
+
+    @field_validator("delivery_address")
+    @classmethod
+    def strip_delivery_address(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
+    @field_validator("requested_fulfillment_window")
+    @classmethod
+    def strip_delivery_window(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
+    @model_validator(mode="after")
+    def validate_fulfillment_preference(self) -> "PublicOrderInput":
+        if self.fulfillment_preference == "home_delivery":
+            if not self.delivery_address or len(self.delivery_address) < 8:
+                raise ValueError("A delivery address of at least 8 characters is required for home delivery.")
+        elif self.delivery_address is not None:
+            raise ValueError("Do not provide a delivery address for counter pickup.")
+        return self
 
     @field_validator("region_postal_code")
     @classmethod
@@ -1323,6 +1378,7 @@ def _jsonable_medicine(row: Medicine, *, include_sales: bool = True) -> dict[str
         "strength": row.strength,
         "dosage_form": row.dosage_form,
         "route": row.route,
+        "storage_type": getattr(row, "storage_type", None),
         "company": row.company,
         "category": row.category,
         "stock": row.stock,
@@ -1347,28 +1403,6 @@ def _jsonable_medicine(row: Medicine, *, include_sales: bool = True) -> dict[str
     if include_sales:
         value["sales"] = row.sales
     return value
-
-
-def _public_label_information(value: Any) -> dict[str, Any] | None:
-    if not isinstance(value, dict) or not value.get("reviewed_at"):
-        return None
-    fields = (
-        "uses",
-        "precautions",
-        "side_effects",
-        "source_title",
-        "source_url",
-        "reviewed_at",
-    )
-    if any(not isinstance(value.get(field), str) or not value[field].strip() for field in fields):
-        return None
-    try:
-        source = urlsplit(value["source_url"])
-    except ValueError:
-        return None
-    if source.scheme != "https" or not source.hostname or source.username or source.password:
-        return None
-    return {field: value[field] for field in fields}
 
 
 def _jsonable_transaction(
@@ -1397,6 +1431,10 @@ def _jsonable_transaction(
             row.batch_expiry_date.isoformat()
             if getattr(row, "batch_expiry_date", None) is not None
             else None
+        )
+    else:
+        value["gst_slab"] = (
+            float(row.gst_slab) if getattr(row, "gst_slab", None) is not None else None
         )
     if kind == "sale" and include_customer:
         if row.customer_id and row.customer and (row.customer.name or row.customer.phone):
@@ -2868,6 +2906,7 @@ def _search_public_catalog(
                 "strength": getattr(medicine, "strength", None),
                 "dosage_form": getattr(medicine, "dosage_form", None),
                 "route": getattr(medicine, "route", None),
+                "storage_type": getattr(medicine, "storage_type", None),
                 "company": medicine.company,
                 "category": medicine.category,
                 "price": str(medicine.price),
@@ -3021,7 +3060,13 @@ def _jsonable_order(order: OnlineOrder) -> dict[str, Any]:
         "customer_email": order.customer_email,
         "customer_name": customer_name,
         "customer_phone": customer_phone,
-        "delivery_address": delivery_address,
+        "delivery_address": delivery_address or None,
+        "fulfillment_preference": getattr(
+            order, "fulfillment_preference", "home_delivery"
+        ),
+        "requested_fulfillment_window": getattr(
+            order, "requested_fulfillment_window", None
+        ),
         "region": order.region,
         "items": _order_items(order),
         "sourcing_medicine_name": order.sourcing_medicine_name,
@@ -3047,6 +3092,14 @@ def _build_order_bill(
         raise HTTPException(status_code=422, detail="Add final item prices before confirming this request.")
     if not body.payment_details.strip():
         raise HTTPException(status_code=422, detail="Add payment instructions before issuing the bill.")
+    if (
+        getattr(order, "fulfillment_preference", "home_delivery") == "store_pickup"
+        and body.delivery_fee != Decimal("0")
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Counter pickup requests cannot include a delivery fee.",
+        )
 
     expected_lines = (
         [(order.sourcing_medicine_name, order.sourcing_quantity)]
@@ -3389,6 +3442,14 @@ def create_public_order(
     medicine_map = {medicine.id: medicine for medicine in medicines}
     if len(medicine_map) != len(item_ids):
         raise HTTPException(status_code=422, detail="One or more requested medicines are no longer listed.")
+    if (
+        any(getattr(medicine, "storage_type", None) == "COLD_CHAIN" for medicine in medicine_map.values())
+        and not body.cold_chain_handling_acknowledged
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Confirm that the pharmacy must verify insulated cold-chain handling before accepting this request.",
+        )
     if any(medicine.prescription_required for medicine in medicine_map.values()) and not synthetic_test_environment():
         raise HTTPException(
             status_code=409,
@@ -3458,6 +3519,9 @@ def create_public_order(
                 "quantity": line.quantity,
                 "unit_price": str(medicine.price),
                 "prescription_required": medicine.prescription_required,
+                "storage_type": getattr(medicine, "storage_type", None),
+                "requested_days_supply": line.requested_days_supply,
+                "refill_reminder_days_before": line.refill_reminder_days_before,
             }
         )
     order = OnlineOrder(
@@ -3469,6 +3533,8 @@ def create_public_order(
         customer_name=body.customer_name,
         customer_phone=body.customer_phone,
         delivery_address=body.delivery_address,
+        fulfillment_preference=body.fulfillment_preference,
+        requested_fulfillment_window=body.requested_fulfillment_window,
         region_postal_code=store.postal_code or body.region_postal_code or "",
         items=[] if prescription_scan is not None else order_items,
         status="requested",
@@ -3583,6 +3649,113 @@ def list_customer_orders(
         .limit(100)
     ).all()
     return [_jsonable_order(order) for order in orders]
+
+
+@app.post("/api/customer/orders/{order_id}/reorder-check")
+def check_customer_order_reorder(
+    order_id: int,
+    user: Annotated[AuthenticatedUser, Depends(require_customer)],
+    db: Session = Depends(get_customer_db),
+) -> dict[str, Any]:
+    order = db.scalar(
+        select(OnlineOrder).where(
+            OnlineOrder.id == order_id,
+            OnlineOrder.customer_uid == (user.actor_uid or user.uid),
+        )
+    )
+    if order is None:
+        raise HTTPException(status_code=404, detail="Completed customer order not found.")
+    if order.status != "completed":
+        raise HTTPException(status_code=409, detail="Only completed requests can be reordered.")
+
+    store = db.get(Store, order.owner_id)
+    if not _public_storefront_is_available(store):
+        raise HTTPException(status_code=409, detail="This pharmacy is no longer accepting public requests.")
+
+    previous_items = _order_items(order)
+    if not isinstance(previous_items, list) or not previous_items:
+        raise HTTPException(status_code=409, detail="This completed request has no reorderable listed items.")
+    requested_lines = []
+    for item in previous_items:
+        if not isinstance(item, dict):
+            continue
+        medicine_id = item.get("medicine_id")
+        quantity = item.get("quantity")
+        if (
+            isinstance(medicine_id, bool)
+            or not isinstance(medicine_id, int)
+            or medicine_id <= 0
+            or isinstance(quantity, bool)
+            or not isinstance(quantity, int)
+            or not 1 <= quantity <= 20
+        ):
+            continue
+        requested_lines.append((medicine_id, quantity, str(item.get("name") or "Previous item")))
+    if not requested_lines:
+        raise HTTPException(status_code=409, detail="This completed request has no current catalog item identifiers.")
+
+    medicine_ids = {medicine_id for medicine_id, _, _ in requested_lines}
+    medicines = db.scalars(
+        select(Medicine).where(
+            Medicine.owner_id == store.id,
+            Medicine.public_listed.is_(True),
+            Medicine.id.in_(medicine_ids),
+        )
+    ).all()
+    current_by_id = {medicine.id: medicine for medicine in medicines}
+    result_items = []
+    for medicine_id, quantity, previous_name in requested_lines:
+        medicine = current_by_id.get(medicine_id)
+        if medicine is None:
+            result_items.append(
+                {
+                    "medicine_id": medicine_id,
+                    "name": previous_name,
+                    "quantity": quantity,
+                    "available": False,
+                    "reason": "No longer listed by this pharmacy.",
+                }
+            )
+            continue
+
+        enough_stock = medicine.stock - _medicine_reserved_qty(medicine) >= quantity
+        requires_pharmacist_review = bool(medicine.prescription_required)
+        available = enough_stock and not requires_pharmacist_review
+        result_items.append(
+            {
+                "medicine_id": int(medicine.id),
+                "name": medicine.name,
+                "generic": medicine.generic,
+                "brand": medicine.brand,
+                "strength": medicine.strength,
+                "dosage_form": medicine.dosage_form,
+                "route": medicine.route,
+                "storage_type": getattr(medicine, "storage_type", None),
+                "company": medicine.company,
+                "category": medicine.category,
+                "price": str(medicine.price),
+                "quantity": quantity,
+                "available": available,
+                "prescription_required": medicine.prescription_required,
+                "reason": (
+                    "A new pharmacist review is required for this prescription item."
+                    if requires_pharmacist_review
+                    else None if enough_stock else "Current stock is below the previous quantity."
+                ),
+            }
+        )
+
+    return {
+        "store": {
+            "id": store.id,
+            "name": store.store_name,
+            "region": store.region or "",
+            "address": store.store_address or "",
+            "postal_code": store.postal_code or "",
+        },
+        "items": result_items,
+        "stock_checked_at": datetime.now(timezone.utc).isoformat(),
+    }
 
 
 @app.get("/api/orders")
@@ -7014,8 +7187,13 @@ def create_medicine(
     db: Session = Depends(get_tenant_db),
 ) -> dict[str, Any]:
     _ensure_store(db, user)
-    if user.role == "staff" and (body.public_listed or body.prescription_required):
-        raise HTTPException(status_code=403, detail="Only the store owner can publish medicines or set prescription requirements.")
+    if user.role == "staff" and (
+        body.public_listed or body.prescription_required or body.storage_type is not None
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Only the store owner can publish medicines, set prescription requirements, or set storage handling.",
+        )
     values = body.model_dump(exclude={"label_information"})
     values["label_information"] = (
         _build_label_information(body.label_information)
@@ -7169,10 +7347,11 @@ def update_medicine(
     if user.role == "staff" and (
         body.public_listed != medicine.public_listed
         or body.prescription_required != medicine.prescription_required
+        or body.storage_type != getattr(medicine, "storage_type", None)
     ):
         raise HTTPException(
             status_code=403,
-            detail="Only the store owner can change public listings or prescription requirements.",
+            detail="Only the store owner can change public listings, prescription requirements, or storage handling.",
         )
     image_to_remove = medicine.image_object_name if not body.public_listed else None
     if image_to_remove:
@@ -7246,6 +7425,10 @@ def record_transaction(
             raise HTTPException(status_code=403, detail="Sales staff cannot record purchases.")
         if body.customer or body.phone or body.customerConsent:
             raise HTTPException(status_code=403, detail="Sales staff cannot access or record customer details.")
+    if body.gst_slab is not None and body.type != "sale":
+        raise HTTPException(status_code=422, detail="A GST slab can only be attached to a sale.")
+    if body.gst_slab is not None and user.role != "owner":
+        raise HTTPException(status_code=403, detail="Only the store owner can record a GST slab.")
     _ensure_store(db, user)
     medicine = db.scalar(
         select(Medicine)
@@ -7321,6 +7504,7 @@ def record_transaction(
             quantity=body.quantity,
             unit_price=body.unitPrice,
             amount=total,
+            gst_slab=body.gst_slab,
             customer_id=customer_id,
         )
         db.add(transaction)

@@ -34,6 +34,193 @@
   gap: 14px;
 }
 
+.pharmacy-command-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.pharmacy-workflow-card,
+.pharmacy-go-live-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-card);
+}
+
+.pharmacy-workflow-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pharmacy-workflow-card-heading h2,
+.pharmacy-go-live-card h2 {
+  margin: 4px 0 0;
+  font-size: 17px;
+}
+
+.pharmacy-workflow-note {
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.pharmacy-fulfillment-stepper,
+.pharmacy-go-live-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.pharmacy-fulfillment-stepper li {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+}
+
+.pharmacy-step-number,
+.pharmacy-go-live-steps li > span {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--color-muted);
+  background: var(--color-page);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.pharmacy-fulfillment-stepper .has-activity .pharmacy-step-number,
+.pharmacy-go-live-steps li > span {
+  color: #fff;
+  background: var(--color-primary, #0f766e);
+}
+
+.pharmacy-step-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.pharmacy-step-copy strong,
+.pharmacy-go-live-steps strong {
+  color: var(--color-ink);
+  font-size: 11px;
+}
+
+.pharmacy-step-copy small,
+.pharmacy-go-live-steps small {
+  color: var(--color-muted);
+  font-size: 10px;
+}
+
+.pharmacy-chart-total {
+  color: var(--color-ink);
+  font-size: 16px;
+}
+
+.pharmacy-sales-chart {
+  margin-top: 12px;
+}
+
+.pharmacy-sales-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.pharmacy-sales-chart line {
+  stroke: var(--color-line);
+  stroke-width: 2;
+}
+
+.pharmacy-sales-chart rect {
+  fill: var(--color-primary, #0f766e);
+}
+
+.pharmacy-sales-chart text {
+  fill: var(--color-muted);
+  font-size: 11px;
+}
+
+.pharmacy-expiry-chart {
+  margin-top: 12px;
+}
+
+.pharmacy-expiry-chart > strong {
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.pharmacy-expiry-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  margin-top: 4px;
+}
+
+.pharmacy-expiry-chart line {
+  stroke: var(--color-line);
+  stroke-width: 2;
+}
+
+.pharmacy-expiry-chart rect {
+  fill: var(--color-danger, #b91c1c);
+}
+
+.pharmacy-expiry-chart text {
+  fill: var(--color-muted);
+  font-size: 11px;
+}
+
+.pharmacy-go-live-card {
+  display: grid;
+  grid-template-columns: minmax(200px, .7fr) minmax(0, 1.3fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.pharmacy-go-live-card > div > p {
+  max-width: 440px;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.pharmacy-go-live-steps {
+  grid-template-columns: 1fr;
+  margin: 0;
+}
+
+.pharmacy-go-live-steps li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.pharmacy-go-live-steps li div {
+  display: grid;
+  gap: 3px;
+}
+
 .pharmacy-command-toolbar {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(180px, .8fr) auto;
@@ -175,6 +362,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .pharmacy-command-overview-grid,
+  .pharmacy-go-live-card {
+    grid-template-columns: 1fr;
+  }
+
   .pharmacy-command-toolbar {
     grid-template-columns: 1fr;
   }
@@ -197,6 +389,19 @@
 
   .pharmacy-command-heading {
     flex-direction: column;
+  }
+
+  .pharmacy-fulfillment-stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pharmacy-go-live-steps li {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+
+  .pharmacy-go-live-steps li button {
+    grid-column: 2;
+    justify-self: start;
   }
 
   .pharmacy-inspection-details div {

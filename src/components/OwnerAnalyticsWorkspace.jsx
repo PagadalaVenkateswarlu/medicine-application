@@ -31,7 +31,7 @@ function daysUntilExpiry(value) {
   return Math.ceil((date.getTime() - Date.now()) / 86_400_000)
 }
 
-export default function OwnerAnalyticsWorkspace({ medicines = [], orders = [], demoMode = false, initialTab = 'orders' }) {
+export default function OwnerAnalyticsWorkspace({ medicines = [], orders = [], sales = [], demoMode = false, initialTab = 'orders' }) {
   const [activeTab, setActiveTab] = useState(() => tabs.some((tab) => tab.id === initialTab) ? initialTab : 'orders')
   const { h1Count, expiringCount } = useMemo(() => ({
     h1Count: medicines.filter((medicine) => String(medicine.schedule || '').toUpperCase() === 'H1').length,
@@ -101,7 +101,7 @@ export default function OwnerAnalyticsWorkspace({ medicines = [], orders = [], d
         {activeTab === 'orders' && <StorefrontAdmin />}
         {activeTab === 'forecast' && <StoreDemandForecast />}
         {activeTab === 'erp' && <StoreOperationsWorkbench medicines={medicines} demoMode={demoMode} initialTab="erp" />}
-        {activeTab === 'compliance' && <StoreComplianceAudit demoMode={demoMode} />}
+        {activeTab === 'compliance' && <StoreComplianceAudit demoMode={demoMode} sales={sales} />}
       </div>
     </main>
   )

@@ -1,3 +1,20 @@
+const commandCenterTabs = new Map([
+  ['pos', 'Overview'],
+  ['orders', 'Online orders'],
+  ['inventory', 'Inventory'],
+  ['compliance', 'Compliance'],
+  ['analytics', 'Analytics'],
+])
+
+const commandCenterTabByPage = new Map([
+  ['Overview', 'pos'],
+  ['Sales', 'pos'],
+  ['Online orders', 'orders'],
+  ['Inventory', 'inventory'],
+  ['Compliance', 'compliance'],
+  ['Analytics', 'analytics'],
+])
+
 export function isAppHistoryEntry(state) {
   return Boolean(state && typeof state === 'object' && state.appView === true)
 }
@@ -25,12 +42,17 @@ export function pushAppView({ tab, workspace, route, searchParams = {}, extra = 
   window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
-export function replaceAppView({ tab, workspace, extra = {} } = {}) {
+export function replaceAppView({ tab, workspace, route, searchParams = {}, extra = {} } = {}) {
   const url = new URL(window.location.href)
+  if (route) url.pathname = route
   if (tab) url.searchParams.set('tab', tab)
   else if (tab === null) url.searchParams.delete('tab')
   if (workspace) url.searchParams.set('workspace', workspace)
   else if (workspace === null) url.searchParams.delete('workspace')
+  for (const [key, value] of Object.entries(searchParams)) {
+    if (value === null || value === undefined) url.searchParams.delete(key)
+    else url.searchParams.set(key, String(value))
+  }
   const current = window.history.state
   const state = { ...(current && typeof current === 'object' ? current : {}), ...extra }
   state.appView = true
@@ -41,7 +63,12 @@ export function replaceAppView({ tab, workspace, extra = {} } = {}) {
 }
 
 export function getUrlTab(fallback = 'Overview') {
-  return new URL(window.location.href).searchParams.get('tab') || fallback
+  const requestedTab = new URL(window.location.href).searchParams.get('tab')
+  return commandCenterTabs.get(requestedTab) || requestedTab || fallback
+}
+
+export function getCommandCenterTab(page) {
+  return commandCenterTabByPage.get(page) || page
 }
 
 export function openNativeMap({ latitude, longitude, label = 'Location' }) {

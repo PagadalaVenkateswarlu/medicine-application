@@ -1,8 +1,25 @@
+import ExactSaltSavingsBar from './ExactSaltSavingsBar'
 import PaymentMethodTiles from './PaymentMethodTiles'
 import HealthcareIllustration from './HealthcareIllustrations'
 
 function PaymentStatus({ children, tone = 'unavailable' }) {
   return <span className={`checkout-payment-status is-${tone}`}>{children}</span>
+}
+
+export function getDeliveryWindows() {
+  const firstStart = new Date()
+  firstStart.setMinutes(0, 0, 0)
+  firstStart.setHours(firstStart.getHours() + 1)
+  if (firstStart.getHours() % 2 !== 0) firstStart.setHours(firstStart.getHours() + 1)
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'device time'
+  return Array.from({ length: 6 }, (_, index) => {
+    const start = new Date(firstStart.getTime() + index * 2 * 60 * 60 * 1000)
+    const end = new Date(start.getTime() + 2 * 60 * 60 * 1000)
+    const date = start.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+    const startTime = start.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })
+    const endTime = end.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })
+    return `${date} · ${startTime}–${endTime} (${timeZone})`
+  })
 }
 
 export default function CheckoutPaymentPanel({
@@ -12,6 +29,17 @@ export default function CheckoutPaymentPanel({
   hasCart = false,
   previewStoreName = '',
   localMockDelivery = false,
+  comparisonCatalog = [],
+  fulfillmentPreference = 'home_delivery',
+  onFulfillmentPreferenceChange = () => {},
+  requestedDeliveryWindow = '',
+  onRequestedDeliveryWindowChange = () => {},
+  request90DayPack = false,
+  onRequest90DayPackChange = () => {},
+  requestRefillReminder = false,
+  onRequestRefillReminderChange = () => {},
+  coldChainHandlingAcknowledged = false,
+  onColdChainHandlingAcknowledgedChange = () => {},
 }) {
   const bill = order?.bill
   const billItems = bill?.items || items
@@ -19,6 +47,9 @@ export default function CheckoutPaymentPanel({
   const isPreview = Boolean(previewStoreName)
   const clinicalStatus = order?.clinical_guardrail_status
   const awaitingPharmacist = ['PENDING_CHECK', 'FLAGGED_PHARMACIST_REVIEW'].includes(clinicalStatus)
+  const deliveryWindows = getDeliveryWindows()
+  const selectedDeliveryWindow = requestedDeliveryWindow || deliveryWindows[0] || ''
+  const hasColdChainItem = !isPreview && items.some((item) => item.storage_type === 'COLD_CHAIN')
 
   return (
     <section className="checkout-payment-panel" aria-labelledby="checkout-payment-title">
@@ -43,8 +74,12 @@ export default function CheckoutPaymentPanel({
               <ul>
                 {billItems.map((item, index) => (
                   <li key={`${item.name}-${index}`}>
-                    <span>{item.quantity} × {item.name}</span>
-                    <strong>₹{Number(item.amount ?? Number(item.unit_price || 0) * Number(item.quantity || 0)).toFixed(2)}</strong>
+                    <div className="checkout-item-copy">
+                      <span>{item.quantity} × {item.name}</span>
+                      {item.storage_type === 'COLD_CHAIN' && <PaymentStatus tone="review">Insulated cold-chain pack required</PaymentStatus>}
+                    </div>
+                    <strong className="tabular-nums">₹{Number(item.amount ?? Number(item.unit_price || 0) * Number(item.quantity || 0)).toFixed(2)}</strong>
+                    <ExactSaltSavingsBar medicine={item} stores={comparisonCatalog} />
                   </li>
                 ))}
               </ul>
@@ -58,7 +93,9 @@ export default function CheckoutPaymentPanel({
               </div>
               <div>
                 <dt>Delivery / platform fee</dt>
-                <dd>{bill ? `₹${Number(bill.delivery_fee || 0).toFixed(2)}` : 'Not quoted'}</dd>
+                <dd className="tabular-nums">{bill
+                  ? `₹${Number(bill.delivery_fee || 0).toFixed(2)}`
+                  : hasCart && fulfillmentPreference === 'store_pickup' ? '₹0 platform pickup fee' : 'Not quoted'}</dd>
               </div>
               {bill && <div className="checkout-payment-total"><dt>Pharmacy bill total</dt><dd>₹{Number(bill.total || 0).toFixed(2)}</dd></div>}
               {order && <div><dt>Payment status</dt><dd>{order.payment_status || 'No payment processed by this platform'}</dd></div>}
@@ -81,6 +118,41 @@ export default function CheckoutPaymentPanel({
         </div>
 
         <div className="checkout-payment-right">
+          {hasCart && !isPreview && (
+            <section className="checkout-fulfillment" aria-label="Preferred fulfillment request">
+              <div>
+                <h3>Preferred fulfillment</h3>
+                <p>This is a request preference only. The pharmacy must confirm availability, fees, and timing; no delivery or pickup is booked.</p>
+              </div>
+              <div className="checkout-fulfillment-toggle" role="group" aria-label="Choose a fulfillment preference">
+                <button type="button" aria-pressed={fulfillmentPreference === 'home_delivery'} onClick={() => onFulfillmentPreferenceChange('home_delivery')}>Home delivery</button>
+                <button type="button" aria-pressed={fulfillmentPreference === 'store_pickup'} onClick={() => onFulfillmentPreferenceChange('store_pickup')}>Store counter pickup</button>
+              </div>
+              {fulfillmentPreference === 'home_delivery'
+                ? <label className="checkout-fulfillment-slot">Preferred 2-hour window
+                  <select value={selectedDeliveryWindow} onChange={(event) => onRequestedDeliveryWindowChange(event.target.value)}>
+                    {deliveryWindows.map((window) => <option key={window} value={window}>{window}</option>)}
+                  </select>
+                </label>
+                : <div className="checkout-pickup-fee"><strong>15-minute counter pickup requested</strong><span>Platform pickup fee: <b className="tabular-nums">₹0</b></span><small>Preparation time and any pharmacy charges require confirmation.</small></div>}
+              <label className="checkout-pack-toggle">
+                <input type="checkbox" checked={request90DayPack} onChange={(event) => onRequest90DayPackChange(event.target.checked)} />
+                <span><strong>Ask the pharmacy to review a 90-day chronic pack</strong><small>This does not change quantity or establish a clinically appropriate supply; the pharmacist must confirm the product and pack.</small></span>
+              </label>
+              {request90DayPack && <label className="checkout-pack-toggle">
+                <input type="checkbox" checked={requestRefillReminder} onChange={(event) => onRequestRefillReminderChange(event.target.checked)} />
+                <span><strong>Request a reminder 5 days before the confirmed refill date</strong><small>This preference is sent with the request; it is not a scheduled notification. Set the reminder after the pharmacy confirms the supply and start date.</small></span>
+              </label>}
+              {hasColdChainItem && <div className="checkout-cold-chain" role="note">
+                <PaymentStatus tone="review">Insulated cold-chain pack required</PaymentStatus>
+                <p>At least one listed item has a cold-chain storage requirement. The pharmacy must confirm suitable insulated packing and handling before accepting the request.</p>
+                <label className="checkout-pack-toggle">
+                  <input type="checkbox" checked={coldChainHandlingAcknowledged} onChange={(event) => onColdChainHandlingAcknowledgedChange(event.target.checked)} />
+                  <span>I understand cold-chain handling must be confirmed by the pharmacy.</span>
+                </label>
+              </div>}
+            </section>
+          )}
           <HealthcareIllustration kind="payment" className="checkout-payment-art" />
           <h3>Choose a payment preference</h3>
           <PaymentMethodTiles />

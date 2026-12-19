@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { apiRequest } from '../lib/api'
 import './MarketParityTools.css'
 
-const CONSENT_NOTICE = 'market-parity-vision-v1'
+const CONSENT_NOTICE = 'market-parity-vision-v2'
 const LOCAL_DEMO = import.meta.env.VITE_DEMO_BUILD === 'true'
   || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
 
@@ -28,7 +28,13 @@ async function encodeImage(file) {
   return btoa(binary)
 }
 
-export default function VisionPillScanner({ id, isAuthenticated = false, offline = false }) {
+export default function VisionPillScanner({
+  id,
+  isAuthenticated = false,
+  offline = false,
+  heading = 'Prescription & Blister Scanner',
+  showPrescriptionOption = true,
+}) {
   const [file, setFile] = useState(null)
   const [scanType, setScanType] = useState('blister_pack')
   const [speechLanguage, setSpeechLanguage] = useState('hi-IN')
@@ -101,18 +107,33 @@ export default function VisionPillScanner({ id, isAuthenticated = false, offline
     }
   }
 
+  const extraction = result?.structured_extraction || {}
+  const extractionScore = extraction.score ?? extraction.confidence ?? result?.confidence_score
+  const extractionScoreText = typeof extractionScore === 'number' && Number.isFinite(extractionScore)
+    ? extractionScore >= 0 && extractionScore <= 1
+      ? `${Math.round(extractionScore * 100)}%`
+      : String(extractionScore)
+    : typeof extractionScore === 'string'
+      ? extractionScore
+      : 'Not available'
+  const observation = (value) => typeof value === 'string' || typeof value === 'number'
+    ? value
+    : 'Not assessed'
+  const syntheticResultShown = result?.synthetic || result?.status === 'synthetic_preview'
+  const titleId = id ? `${id}-title` : 'vision-scanner-title'
+
   return (
-    <section id={id} className="market-parity-card" aria-labelledby="vision-scanner-title">
-      <h2 id="vision-scanner-title">Prescription &amp; Blister Scanner</h2>
+    <section id={id} className="market-parity-card" aria-labelledby={titleId}>
+      <h2 id={titleId}>{heading}</h2>
       <p className="market-parity-notice">
-        Development can return a deterministic synthetic VLM-shaped response; it does not inspect your image. Local Tesseract OCR is unverified and does not identify medicines. Photos are not stored or sent to a cloud AI provider.
+        Development can return a deterministic synthetic preview that does not inspect your image. Local OCR is unverified and does not identify medicines. Images are not stored by the scanner, but may be sent to a configured processing provider; review consent before uploading.
       </p>
       <div className="market-parity-fields">
         <label>
           Scan type
           <select value={scanType} onChange={(event) => setScanType(event.target.value)}>
             <option value="blister_pack">Blister pack</option>
-            <option value="prescription">Prescription</option>
+            {showPrescriptionOption && <option value="prescription">Prescription</option>}
           </select>
         </label>
         <label>
@@ -132,7 +153,7 @@ export default function VisionPillScanner({ id, isAuthenticated = false, offline
       {file && <p className="market-parity-muted">Selected: {file.name} ({Math.ceil(file.size / 1024)} KB)</p>}
       <label className="market-parity-consent">
         <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-        I understand this synthetic workflow does not identify a medicine or replace pharmacist review.
+        I understand this scan may process the uploaded image, and its output is unverified; it does not identify a medicine or replace pharmacist review.
       </label>
       <div className="market-parity-speech-controls">
         <label>
@@ -156,7 +177,14 @@ export default function VisionPillScanner({ id, isAuthenticated = false, offline
       {error && <p className="market-parity-error" role="alert">{error}</p>}
       {result && (
         <div className="market-parity-result" role="status">
-          <strong>{result.synthetic ? 'Synthetic structured preview' : 'Unverified OCR extraction'}</strong>
+          <strong>{syntheticResultShown ? 'Synthetic structured preview' : 'Unverified OCR extraction'}</strong>
+          <dl className="market-parity-observations">
+            <div><dt>Shape</dt><dd>{observation(extraction.shape)}</dd></div>
+            <div><dt>Color</dt><dd>{observation(extraction.color)}</dd></div>
+            <div><dt>Imprint</dt><dd>{observation(extraction.imprint)}</dd></div>
+            <div><dt>OCR / extraction score</dt><dd>{extractionScoreText}</dd></div>
+          </dl>
+          <small className="market-parity-score-note">An extraction score is not medicine-identification confidence.</small>
           <dl>
             {Object.entries(result.structured_extraction || {}).map(([key, value]) => (
               <div key={key}><dt>{key.replaceAll('_', ' ')}</dt><dd>{value ?? 'Not verified'}</dd></div>

@@ -35,6 +35,29 @@ class CaregiverLinkInput(BaseModel):
         return normalized
 
 
+@router.get("/invitations")
+def list_caregiver_invitations(
+    user: AuthenticatedUser = Depends(require_customer),
+    db: Session = Depends(get_customer_db),
+) -> list[dict[str, object]]:
+    require_feature("caregiver_alerts")
+    _set_user_context(db, user.uid)
+    invitations = db.scalars(
+        select(CaregiverInvite)
+        .where(CaregiverInvite.patient_uid == user.uid)
+        .order_by(CaregiverInvite.created_at.desc())
+        .limit(100)
+    ).all()
+    return [
+        {
+            "id": invite.id,
+            "status": invite.status,
+            "created_at": invite.created_at.isoformat(),
+        }
+        for invite in invitations
+    ]
+
+
 def _set_user_context(db: Session, uid: str) -> None:
     db.execute(
         text(

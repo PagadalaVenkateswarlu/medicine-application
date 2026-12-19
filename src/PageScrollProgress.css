@@ -32,12 +32,12 @@ html:has(.dark-theme) .page-scroll-progress > span {
   background: linear-gradient(90deg, #0f766e 0%, #5eead4 34%, #fbbf24 70%, #fb7185 100%);
 }
 
-html[data-theme="high-contrast"] .page-scroll-progress {
+html[data-contrast="high"] .page-scroll-progress {
   background: #fff;
   outline: 1px solid #000;
 }
 
-html[data-theme="high-contrast"] .page-scroll-progress > span {
+html[data-contrast="high"] .page-scroll-progress > span {
   background: #000;
 }
 

@@ -521,10 +521,10 @@ button.ui-kpi-card {
   .ui-switch-thumb { transition: none; }
 }
 
-html[data-theme="high-contrast"] .ui-card,
-html[data-theme="high-contrast"] .ui-dialog-content,
-html[data-theme="high-contrast"] .ui-icon-button,
-html[data-theme="high-contrast"] .ui-toast {
+html[data-contrast="high"] .ui-card,
+html[data-contrast="high"] .ui-dialog-content,
+html[data-contrast="high"] .ui-icon-button,
+html[data-contrast="high"] .ui-toast {
   border-width: 2px;
   border-color: currentColor;
 }

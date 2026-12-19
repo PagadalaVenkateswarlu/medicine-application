@@ -71,7 +71,7 @@ afterEach(() => {
   delete globalThis.window
 })
 
-async function createConfirmedMockOrder() {
+async function createConfirmedMockOrder(quantity = 1) {
   const created = await handleLocalDemoRequest('/api/public/orders', {
     method: 'POST',
     role: 'customer',
@@ -81,7 +81,7 @@ async function createConfirmedMockOrder() {
       customer_phone: '0000000000',
       delivery_address: 'Synthetic test address',
       privacy_notice_accepted: true,
-      items: [{ medicine_id: 1, quantity: 1 }],
+      items: [{ medicine_id: 1, quantity }],
     },
   })
   const [requestedOrder] = await handleLocalDemoRequest('/api/customer/orders', { role: 'customer' })
@@ -95,7 +95,7 @@ async function createConfirmedMockOrder() {
     role: 'owner',
     body: {
       status: 'confirmed',
-      bill_lines: [{ name: requestedOrder.items[0].name, quantity: 1, unit_price: 125 }],
+      bill_lines: [{ name: requestedOrder.items[0].name, quantity: requestedOrder.items[0].quantity, unit_price: 125 }],
       delivery_fee: 25,
       tax_amount: 0,
       payment_details: 'DEMO ONLY · sample payment instructions',
@@ -107,24 +107,6 @@ async function createConfirmedMockOrder() {
 test('exposes enabled synthetic features without contacting providers', async () => {
   const response = await handleLocalDemoRequest('/api/features', { role: null })
 
-  test('reports mock order notification channels as simulated, not sent', async () => {
-    const response = await handleLocalDemoRequest('/api/public/orders', {
-      method: 'POST',
-      role: 'customer',
-      body: {
-        store_id: 'demo-pharmacy-1',
-        customer_name: 'DEMO Customer',
-        customer_phone: '0000000000',
-        delivery_address: 'Synthetic test address',
-        privacy_notice_accepted: true,
-        items: [{ medicine_id: 1, quantity: 1 }],
-      },
-    })
-
-    assert.match(response.notification_status, /no email, SMS, or push message was sent/)
-    assert.match(response.whatsapp_notification_status, /no WhatsApp message was sent/)
-  })
-
   assert.equal(response.offline_demo, true)
   assert.equal(response.synthetic_test_mode, true)
   assert.equal(response.features.medicine_cabinet, true)
@@ -134,6 +116,114 @@ test('exposes enabled synthetic features without contacting providers', async ()
   assert.equal(response.features.payments, true)
   assert.equal(response.features.subscriptions, true)
   assert.equal(response.mock_providers, true)
+})
+
+test('reports mock order notification channels as simulated, not sent', async () => {
+  const response = await handleLocalDemoRequest('/api/public/orders', {
+    method: 'POST',
+    role: 'customer',
+    body: {
+      store_id: 'demo-pharmacy-1',
+      customer_name: 'DEMO Customer',
+      customer_phone: '0000000000',
+      delivery_address: 'Synthetic test address',
+      privacy_notice_accepted: true,
+      items: [{ medicine_id: 1, quantity: 1 }],
+    },
+  })
+
+  assert.match(response.notification_status, /no email, SMS, or push message was sent/)
+  assert.match(response.whatsapp_notification_status, /no WhatsApp message was sent/)
+})
+
+test('stores counter pickup without a delivery address and prevents delivery fees', async () => {
+  const created = await handleLocalDemoRequest('/api/public/orders', {
+    method: 'POST',
+    role: 'customer',
+    body: {
+      store_id: 'demo-pharmacy-1',
+      privacy_notice_accepted: true,
+      fulfillment_preference: 'store_pickup',
+      requested_fulfillment_window: '15-minute preparation requested',
+      items: [{ medicine_id: 1, quantity: 1 }],
+    },
+  })
+  const [requestedOrder] = await handleLocalDemoRequest('/api/customer/orders', { role: 'customer' })
+
+  assert.equal(requestedOrder.delivery_address, null)
+  assert.equal(requestedOrder.fulfillment_preference, 'store_pickup')
+  assert.equal(requestedOrder.requested_fulfillment_window, '15-minute preparation requested')
+
+  await handleLocalDemoRequest(`/api/orders/${created.order_id}`, {
+    method: 'PATCH',
+    role: 'owner',
+    body: { status: 'reviewing' },
+  })
+  const bill = {
+    status: 'confirmed',
+    bill_lines: [{ name: requestedOrder.items[0].name, quantity: 1, unit_price: 125 }],
+    tax_amount: 0,
+    payment_details: 'DEMO ONLY · sample payment instructions',
+  }
+  await assert.rejects(
+    handleLocalDemoRequest(`/api/orders/${created.order_id}`, {
+      method: 'PATCH',
+      role: 'owner',
+      body: { ...bill, delivery_fee: 1 },
+    }),
+    /cannot include a delivery fee/,
+  )
+
+  const confirmed = await handleLocalDemoRequest(`/api/orders/${created.order_id}`, {
+    method: 'PATCH',
+    role: 'owner',
+    body: { ...bill, delivery_fee: 0 },
+  })
+  assert.equal(confirmed.bill.delivery_fee, '0.00')
+})
+
+test('rechecks live synthetic stock for completed orders without creating a new request', async () => {
+  const confirmedOrder = await createConfirmedMockOrder()
+  await handleLocalDemoRequest(`/api/orders/${confirmedOrder.id}`, {
+    method: 'PATCH',
+    role: 'owner',
+    body: { status: 'completed' },
+  })
+
+  const result = await handleLocalDemoRequest(`/api/customer/orders/${confirmedOrder.id}/reorder-check`, {
+    method: 'POST',
+    role: 'customer',
+    body: {},
+  })
+  const orders = await handleLocalDemoRequest('/api/customer/orders', { role: 'customer' })
+
+  assert.equal(result.mock_only, true)
+  assert.equal(result.items[0].available, true)
+  assert.equal(result.items[0].quantity, 1)
+  assert.equal(orders.length, 1)
+})
+
+test('does not offer a reorder when current stock is below the previous quantity', async () => {
+  const confirmedOrder = await createConfirmedMockOrder(5)
+  await handleLocalDemoRequest(`/api/orders/${confirmedOrder.id}`, {
+    method: 'PATCH',
+    role: 'owner',
+    body: { status: 'completed' },
+  })
+  await handleLocalDemoRequest('/api/medicines/1', {
+    method: 'PUT',
+    role: 'owner',
+    body: { stock: 2 },
+  })
+
+  const result = await handleLocalDemoRequest(`/api/customer/orders/${confirmedOrder.id}/reorder-check`, {
+    method: 'POST',
+    role: 'customer',
+    body: {},
+  })
+
+  assert.equal(result.items[0].available, false)
+  assert.equal(result.items[0].reason, 'Current stock is below the previous quantity.')
 })
 
 test('lists and creates customer-scoped synthetic family profiles', async () => {
@@ -301,6 +391,17 @@ test('returns exact product identity fields for local pharmacy price comparison'
     && medicine.route === 'oral'
   ))
   assert.deepEqual(listings.map(({ medicine }) => medicine.price).sort(), ['2.50', '3.10'])
+})
+
+test('local label lookup returns synthetic listing identity without invented label or price data', async () => {
+  const result = await handleLocalDemoRequest('/api/catalog/generic-alternatives?q=DEMO%20ONLY')
+
+  assert.match(result.source_medicine.name, /DEMO ONLY/)
+  assert.equal(result.source_medicine.label_information, null)
+  assert.deepEqual(result.alternatives, [])
+  assert.deepEqual(result.jan_aushadhi, [])
+  assert.equal(result.offline_demo, true)
+  assert.match(result.message, /no pharmacist-reviewed label/)
 })
 
 test('shows opt-in simulated catalog matches from public listings in the selected region', async () => {
@@ -521,6 +622,7 @@ test('reset clears persisted mock records', async () => {
     role: 'customer',
     body: {
       store_id: 'demo-pharmacy-1',
+      delivery_address: 'Synthetic test delivery address',
       privacy_notice_accepted: true,
       items: [{ medicine_id: 1, quantity: 1 }],
     },
@@ -834,6 +936,7 @@ test('blocks mock payment until a confirmed bill exists and records failed attem
     role: 'customer',
     body: {
       store_id: 'demo-pharmacy-1',
+      delivery_address: 'Synthetic test delivery address',
       privacy_notice_accepted: true,
       items: [{ medicine_id: 1, quantity: 1 }],
     },
@@ -1311,6 +1414,7 @@ test('requires a valid mock bill before confirmation and returns the customer bi
     role: 'customer',
     body: {
       store_id: 'demo-pharmacy-1',
+      delivery_address: 'Synthetic test delivery address',
       privacy_notice_accepted: true,
       items: [{ medicine_id: 1, quantity: 2 }],
     },

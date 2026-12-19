@@ -17,6 +17,7 @@ from app.api.caregiver import (
     _is_unexpired,
     accept_caregiver_link,
     caregiver_dashboard,
+    list_caregiver_invitations,
 )
 from app.auth import AuthenticatedUser
 
@@ -72,6 +73,32 @@ def test_caregiver_link_activates_only_an_existing_patient_invitation():
     assert result["consent_status"] == "ACTIVE"
     assert result["relationship_label"] == "Parent"
     assert db.commit.call_count == 1
+
+
+def test_caregiver_invitation_list_is_scoped_to_the_authenticated_patient():
+    created_at = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    db = Mock()
+    db.scalars.return_value.all.return_value = [
+        SimpleNamespace(id=17, status="accepted", created_at=created_at)
+    ]
+    patient = AuthenticatedUser(
+        uid="patient-1",
+        email="patient@example.test",
+        name=None,
+        role="customer",
+    )
+
+    with patch("app.api.caregiver.require_feature"):
+        result = list_caregiver_invitations(patient, db)
+
+    assert result == [
+        {
+            "id": 17,
+            "status": "accepted",
+            "created_at": created_at.isoformat(),
+        }
+    ]
+    db.execute.assert_called_once()
 
 
 def test_dashboard_scopes_active_links_and_does_not_infer_unavailable_metrics():
