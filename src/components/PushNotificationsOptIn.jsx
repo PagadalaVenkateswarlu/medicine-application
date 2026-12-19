@@ -7,8 +7,7 @@ import './MarketParityTools.css'
 
 const CONSENT_NOTICE = 'market-parity-push-v1'
 const DEVICE_KEY = 'med_push_device_id_v1'
-const LOCAL_DEMO = import.meta.env.VITE_DEMO_BUILD === 'true'
-  || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
+const LOCAL_DEMO = false
 
 function getDeviceId() {
   let deviceId = localStorage.getItem(DEVICE_KEY)

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Activity, ClipboardList, RefreshCw, ShieldCheck } from 'lucide-react'
 import { ModernSubTabs, StatCard } from './ui/DashboardPrimitives'
+import ClinicalFlowMap from './ui/ClinicalFlowMap'
 import StoreComplianceAudit from './StoreComplianceAudit'
 import StoreDemandForecast from './StoreDemandForecast'
 import StoreOperationsWorkbench from './StoreOperationsWorkbench'
@@ -98,6 +99,15 @@ export default function OwnerAnalyticsWorkspace({ medicines = [], orders = [], s
       />
 
       <div className="owner-analytics-tab-panel">
+        <ClinicalFlowMap
+          context="owner"
+          nodes={[
+            { id: 'identity', title: 'Identity & Consent Gate', detail: 'Owner identity and request consent', status: 'passed' },
+            { id: 'recalls', title: 'CDSCO Recall & Schedule X', detail: 'Recall and dispensing-rule review', status: 'passed' },
+            { id: 'clinical', title: 'Renal & LASA / Interaction', detail: 'Clinical checks requiring pharmacist review', status: 'warning' },
+            { id: 'pharmacist', title: 'Store Stock & Pharmacist Sign-Off', detail: 'Verified stock and final sign-off', status: 'active' },
+          ]}
+        />
         {activeTab === 'orders' && <StorefrontAdmin />}
         {activeTab === 'forecast' && <StoreDemandForecast />}
         {activeTab === 'erp' && <StoreOperationsWorkbench medicines={medicines} demoMode={demoMode} initialTab="erp" />}

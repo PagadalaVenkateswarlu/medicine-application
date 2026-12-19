@@ -11,7 +11,7 @@ function SeverityBadge({ tone, children }) {
   )
 }
 
-export default function PreCheckoutClinicalShield({ cart = {}, catalog = [], isAuthenticated = false }) {
+export default function PreCheckoutClinicalShield({ cart = {}, catalog = [], isAuthenticated = false, healthFlags = [] }) {
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [resultKey, setResultKey] = useState('')
@@ -94,6 +94,16 @@ export default function PreCheckoutClinicalShield({ cart = {}, catalog = [], isA
   const reviewRequired = Boolean(
     audit?.polypharmacy_threshold_crossed || duplicateCount || renalPossible || genericCheckUnavailable,
   )
+  const cartMedicines = catalog.flatMap((store) =>
+    (store.medicines || [])
+      .filter((medicine) => cartMedicineIds.has(String(medicine.id)))
+      .map((medicine) => medicine),
+  )
+  const modifiedRelease = cartMedicines.some((medicine) =>
+    /\b(?:SR|ER|XR|XL|CR|DR|MR)\b|sustained[\s-]*release|extended[\s-]*release|controlled[\s-]*release|prolonged[\s-]*release|modified[\s-]*release/i.test(`${medicine.name || ''} ${medicine.generic || ''} ${medicine.dosage_form || ''}`)
+  )
+  const pregnancyFlag = (Array.isArray(healthFlags) ? healthFlags : [])
+    .some((flag) => /pregnan|breastfeed/i.test(String(flag)))
 
   return (
     <aside
@@ -124,6 +134,14 @@ export default function PreCheckoutClinicalShield({ cart = {}, catalog = [], isA
       )}
       {activeResult && !activeResult.synthetic && (
         <ul className="pre-checkout-clinical-list">
+          {(modifiedRelease || pregnancyFlag) && (
+            <li>
+              <SeverityBadge tone="warning">
+                {modifiedRelease ? 'Modified-Release Alert' : 'Pregnancy / Breastfeeding Alert'}
+              </SeverityBadge>
+              Modified-Release / Pregnancy Alert: Confirm therapeutic equivalence with your doctor/pharmacist before switching.
+            </li>
+          )}
           <li>
             <SeverityBadge tone={duplicateCount ? 'warning' : 'verified'}>
               {duplicateCount ? 'Interaction Warning' : 'Duplicate Salt Check'}

@@ -12,9 +12,7 @@ const CustomerStorefront = lazy(() => import('./Storefront.jsx').then((module) =
 const MedicineAwarenessHub = lazy(() => import('./pages/MedicineAwarenessHub'))
 const HealthHubDashboard = lazy(() => import('./pages/HealthHubDashboard'))
 const PlatformAdmin = lazy(() => import('./PlatformAdmin'))
-const DevLabRoutes = import.meta.env.VITE_DEMO_BUILD === 'true'
-  ? lazy(() => import('./DevLabRoutes'))
-  : null
+const DevLabRoutes = null
 
 const protectedPaths = ['/orders', '/health-hub', '/cabinet', '/command-center', '/admin', '/dev-lab']
 
@@ -91,8 +89,7 @@ export default function ApplicationRoutes({ shellRole }) {
       <UnifiedAppShell
         variant={resolveAppShellVariant(shellRole)}
         hideConsumerHeader={
-          ['/shop', '/orders', '/account'].includes(pathname)
-          || pathname.startsWith('/store')
+          pathname.startsWith('/store')
           || pathname.startsWith('/dev-lab')
         }
       >

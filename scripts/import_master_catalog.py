@@ -23,20 +23,25 @@ from app.services.master_catalog import MasterCatalogRow, parse_master_catalog_c
 _UPSERT_ACTIVE = text(
     """
     INSERT INTO public.medicine_master_catalog (
-        catalog_key, canonical_name, generic_salt, strength, hsn_code,
-        gst_slab, schedule_type, source_name, is_active, updated_at
+        catalog_key, canonical_name, brand_name, generic_salt, strength,
+        dosage_form, hsn_code, gst_slab, schedule_type, storage_type,
+        source_name, is_active, updated_at
     )
     VALUES (
-        :catalog_key, :canonical_name, :generic_salt, :strength, :hsn_code,
-        :gst_slab, :schedule_type, :source_name, :is_active, now()
+        :catalog_key, :canonical_name, :brand_name, :generic_salt, :strength,
+        :dosage_form, :hsn_code, :gst_slab, :schedule_type, :storage_type,
+        :source_name, :is_active, now()
     )
     ON CONFLICT (catalog_key) DO UPDATE SET
         canonical_name = EXCLUDED.canonical_name,
+        brand_name = EXCLUDED.brand_name,
         generic_salt = EXCLUDED.generic_salt,
         strength = EXCLUDED.strength,
+        dosage_form = EXCLUDED.dosage_form,
         hsn_code = EXCLUDED.hsn_code,
         gst_slab = EXCLUDED.gst_slab,
         schedule_type = EXCLUDED.schedule_type,
+        storage_type = EXCLUDED.storage_type,
         source_name = EXCLUDED.source_name,
         is_active = EXCLUDED.is_active,
         updated_at = now()

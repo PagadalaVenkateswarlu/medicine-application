@@ -11,11 +11,14 @@ from io import StringIO
 
 _REQUIRED_COLUMNS = {
     "canonical_name",
+    "brand_name",
     "generic_salt",
     "strength",
+    "dosage_form",
     "hsn_code",
     "gst_slab",
     "schedule_type",
+    "storage_type",
 }
 _GST_SLABS = {Decimal("0"), Decimal("5"), Decimal("12"), Decimal("18")}
 
@@ -24,22 +27,28 @@ _GST_SLABS = {Decimal("0"), Decimal("5"), Decimal("12"), Decimal("18")}
 class MasterCatalogRow:
     catalog_key: str
     canonical_name: str
+    brand_name: str
     generic_salt: str
     strength: str
+    dosage_form: str
     hsn_code: str
     gst_slab: Decimal
     schedule_type: str
     source_name: str
+    storage_type: str
 
     def payload(self) -> dict[str, str]:
         return {
             "canonical_name": self.canonical_name,
+            "brand_name": self.brand_name,
             "generic_salt": self.generic_salt,
             "strength": self.strength,
+            "dosage_form": self.dosage_form,
             "hsn_code": self.hsn_code,
             "gst_slab": format(self.gst_slab, ".2f"),
             "schedule_type": self.schedule_type,
             "source_name": self.source_name,
+            "storage_type": self.storage_type,
         }
 
 
@@ -91,8 +100,11 @@ def _schedule_type(value: str) -> str:
 def _parse_row(raw: dict[str, str | None], row_number: int) -> MasterCatalogRow:
     try:
         canonical_name = _required_text(raw, "canonical_name", 160)
+        brand_name = _required_text(raw, "brand_name", 160)
         generic_salt = _required_text(raw, "generic_salt", 240)
         strength = _required_text(raw, "strength", 80)
+        dosage_form = _required_text(raw, "dosage_form", 80)
+        storage_type = _required_text(raw, "storage_type", 40)
         hsn_code = _required_text(raw, "hsn_code", 8)
         if not re.fullmatch(r"(?:\d{4}|\d{6}|\d{8})", hsn_code):
             raise ValueError("hsn_code must contain 4, 6, or 8 digits.")
@@ -114,12 +126,15 @@ def _parse_row(raw: dict[str, str | None], row_number: int) -> MasterCatalogRow:
     return MasterCatalogRow(
         catalog_key=catalog_identity_key(canonical_name, generic_salt, strength),
         canonical_name=canonical_name,
+        brand_name=brand_name,
         generic_salt=generic_salt,
         strength=strength,
+        dosage_form=dosage_form,
         hsn_code=hsn_code,
         gst_slab=gst_slab,
         schedule_type=schedule_type,
         source_name=source_name,
+        storage_type=storage_type,
     )
 
 

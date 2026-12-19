@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { HeartPulse, Mail, Phone } from 'lucide-react'
 import { useLocalization } from '../../lib/localization'
 import './SiteFooter.css'
 
@@ -6,7 +7,7 @@ const copyrightYear = new Date().getFullYear()
 
 const linkGroups = [
   {
-    title: 'Explore nearby',
+    title: 'Explore',
     links: [
       ['Pharmacy Directory', '/shop?page=pharmacies'],
       ['Search medicines', '/shop'],
@@ -14,19 +15,27 @@ const linkGroups = [
     ],
   },
   {
-    title: 'Your account',
+    title: 'Tools',
     links: [
+      ['Medicine guide', '/awareness'],
       ['My requests', '/orders'],
-      ['Account & Privacy', '/account'],
-      ['Pharmacy workspace', '/store'],
+      ['Account & privacy', '/account'],
+    ],
+  },
+  {
+    title: 'Company',
+    links: [
+      ['About MedVaidya', '/compliance.html'],
+      ['Regulatory readiness information', '/compliance.html'],
+      ['Photo credits', '/image-credits.html'],
     ],
   },
   {
     title: 'Help & policies',
     links: [
       ['Need a hand?', 'mailto:support@venkateswaramedical.com'],
-      ['Regulatory readiness information', '/compliance.html'],
-      ['Photo credits', '/image-credits.html'],
+      ['Privacy & account', '/account'],
+      ['Pharmacy workspace', '/store'],
     ],
   },
 ]
@@ -45,37 +54,30 @@ export default function SiteFooter({ showAppDownloads = false }) {
   return (
     <footer className="app-site-footer">
       <div className="app-site-footer-inner">
+        <div className="app-site-footer-brand-row">
+          <a className="app-site-footer-brand" href="/shop" aria-label="MedVaidya home">
+            <HeartPulse size={20} aria-hidden="true" />
+            <strong>MedVaidya</strong>
+          </a>
+          <div className="app-site-footer-support-icons" aria-label="MedVaidya support">
+            <a href="mailto:support@venkateswaramedical.com" aria-label="Email MedVaidya support"><Mail size={18} aria-hidden="true" /></a>
+            <a href="tel:112" aria-label="Call emergency services"><Phone size={18} aria-hidden="true" /><span>112</span></a>
+          </div>
+        </div>
         <nav className="app-site-footer-links" aria-label="Site navigation">
           {linkGroups.map(({ title, links }) => (
             <details className="app-site-footer-group" key={title} open={!isCompact}>
               <summary><h2>{t(title)}</h2></summary>
               <ul>
                 {links.map(([label, href]) => (
-                  <li key={href}>
+                  <li key={`${title}-${href}-${label}`}>
                     <a href={href}>{t(label)}</a>
                   </li>
                 ))}
               </ul>
             </details>
           ))}
-          <details className="app-site-footer-group app-site-footer-social" open={!isCompact}>
-            <summary><h2>{t('Follow MedVaidya')}</h2></summary>
-            <p>{t('Social links are not configured yet.')}</p>
-          </details>
         </nav>
-
-        {showAppDownloads && <section className="app-site-footer-downloads" aria-labelledby="app-site-footer-download-title">
-          <h2 id="app-site-footer-download-title">{t('Get the MedVaidya app')}</h2>
-          <div className="app-site-footer-store-badges">
-            <button type="button" disabled aria-label={t('App Store download coming soon')}>
-              <img className="app-site-footer-apple-badge" src="/images/brand-icons/app-store-badge.svg" alt={t('Download on the App Store')} />
-            </button>
-            <button type="button" disabled aria-label={t('Google Play download coming soon')}>
-              <img className="app-site-footer-google-badge" src="/images/brand-icons/google-play-badge.png" alt={t('Get it on Google Play')} />
-            </button>
-          </div>
-          <p>{t('Mobile app downloads are coming soon.')}</p>
-        </section>}
 
         <div className="app-site-footer-bottom">
           <span className="app-site-footer-copyright">© {copyrightYear} MedVaidya</span>

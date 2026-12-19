@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { findExactGenericPriceComparison, groupExactCatalogListings } from './catalogPriceComparison.js'
+import { findExactGenericPriceComparison, getExactSaltCostBreakdown, groupExactCatalogListings } from './catalogPriceComparison.js'
 
 function makeStore(id, medicine, options = {}) {
   return {
@@ -12,6 +12,21 @@ function makeStore(id, medicine, options = {}) {
     medicines: [medicine],
   }
 }
+
+test('builds a real listed-price cost breakdown without manufacturing assumptions', () => {
+  const breakdown = getExactSaltCostBreakdown({
+    sourcePrice: 100,
+    alternativePrice: 60,
+  })
+  assert.deepEqual(breakdown, {
+    branded: 100,
+    generic: 60,
+    retailMarkupAmount: 40,
+    brandedShare: 62,
+    genericShare: 38,
+    savingsPercent: 40,
+  })
+})
 
 function makeMedicine(overrides = {}) {
   return {

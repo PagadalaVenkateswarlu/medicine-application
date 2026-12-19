@@ -164,3 +164,17 @@
   .advanced-ai-card-heading { flex-wrap: wrap; }
   .specialized-audit-heading { align-items: flex-start; flex-direction: column; }
 }
+
+.interaction-checker-form { display: grid; gap: 14px; }
+.interaction-checker-input > div { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+.interaction-checker-input input { min-height: 44px; }
+.interaction-checker-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.interaction-checker-chips button { min-height: 36px; border: 1px solid var(--border-subtle); border-radius: 999px; background: var(--bg-elevated); color: var(--text-primary); }
+.interaction-lifestyle-options { display: flex; flex-wrap: wrap; gap: 8px 14px; border: 0; }
+.interaction-lifestyle-options label { display: inline-flex; align-items: center; gap: 6px; }
+.interaction-checker-results { display: grid; gap: 10px; }
+.interaction-checker-results article { display: grid; gap: 5px; padding: 12px; border: 1px solid var(--border-subtle); border-left-width: 4px; border-radius: 10px; background: var(--bg-surface); }
+.interaction-checker-results article.is-major { border-left-color: #dc2626; }
+.interaction-checker-results article.is-moderate { border-left-color: #d97706; }
+.interaction-checker-results article.is-none { border-left-color: #15803d; }
+.interaction-checker-disclaimer { font-weight: 700; }

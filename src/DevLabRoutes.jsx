@@ -16,7 +16,7 @@ const labs = [
 ]
 
 export default function DevLabRoutes() {
-  if (import.meta.env.VITE_DEMO_BUILD !== 'true') {
+  if (true) {
     return <main className="dev-lab-page"><h1>Demo labs are unavailable</h1></main>
   }
 

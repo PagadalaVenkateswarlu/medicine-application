@@ -1,6 +1,7 @@
 import ExactSaltSavingsBar from './ExactSaltSavingsBar'
 import PaymentMethodTiles from './PaymentMethodTiles'
 import HealthcareIllustration from './HealthcareIllustrations'
+import { QRCodeSVG } from 'qrcode.react'
 
 function PaymentStatus({ children, tone = 'unavailable' }) {
   return <span className={`checkout-payment-status is-${tone}`}>{children}</span>
@@ -50,6 +51,15 @@ export default function CheckoutPaymentPanel({
   const deliveryWindows = getDeliveryWindows()
   const selectedDeliveryWindow = requestedDeliveryWindow || deliveryWindows[0] || ''
   const hasColdChainItem = !isPreview && items.some((item) => item.storage_type === 'COLD_CHAIN')
+  const counterPickup = Boolean(order && (order.fulfillment_preference === 'store_pickup'
+    || fulfillmentPreference === 'store_pickup'))
+  const counterToken = counterPickup && order
+    ? `MVD-${String(order.id).replace(/[^a-z0-9]/gi, '').toUpperCase()}-${String(order.store_id || 'STORE').replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase()}`
+    : ''
+  const hasDiscount = billItems.some((item) => Number(item.discount || item.discount_percent || 0) > 0)
+  const estimatedHealthCredits = !hasDiscount && counterPickup && displayedSubtotal > 0
+    ? Math.max(0, Number(displayedSubtotal) * 0.01)
+    : 0
 
   return (
     <section className="checkout-payment-panel" aria-labelledby="checkout-payment-title">
@@ -160,6 +170,21 @@ export default function CheckoutPaymentPanel({
           {hasCart && <a className="storefront-button checkout-request-cta" href="#customer-cart">Continue to pharmacy request</a>}
         </div>
       </div>
+
+      {counterPickup && order && (
+        <section className="checkout-counter-pass" aria-labelledby="checkout-counter-pass-title">
+          <div>
+            <p className="storefront-eyebrow">COUNTER PICKUP</p>
+            <h3 id="checkout-counter-pass-title">Digital counter pass</h3>
+            <strong className="tabular-nums">{counterToken}</strong>
+            <p>Show this pass to the selected pharmacy counter only after the pharmacy confirms pickup readiness.</p>
+          </div>
+          <QRCodeSVG value={counterToken} size={112} title="Counter pickup token" />
+        </section>
+      )}
+      {estimatedHealthCredits > 0 && (
+        <p className="checkout-health-credits">Estimated Health Credits: ₹{estimatedHealthCredits.toFixed(2)} for eligible non-discounted OTC items. Loyalty balance: unavailable — rewards wallet is not connected.</p>
+      )}
 
       <div className="checkout-tracking-status">
         <strong>Order &amp; shipment tracking</strong>

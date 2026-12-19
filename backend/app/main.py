@@ -144,6 +144,7 @@ from app.api import store_owner_reports, store_pos, store_purchases, system_read
 from app.api import fde_onboarding
 from app.api import clinical_care
 from app.api import feedback
+from app.api import catalog_alerts
 from app.api import admin_feedback
 from app.agents.orchestrator import router as agents_router
 from app.agents.clinical_graph_rag import router as clinical_graph_rag_router
@@ -154,7 +155,7 @@ from app.middleware.rate_limiter import (
 )
 from app.services.provider_adapters import ProviderUnavailable
 from app.services.push_notifications import send_customer_notification
-from app.ai_safety import schedule_x_blocks_online_order
+from app.ai_safety import evaluate_lifestyle_interactions, schedule_x_blocks_online_order
 
 logger = logging.getLogger(__name__)
 from app.feature_flags import (
@@ -272,6 +273,7 @@ app.include_router(store_owner_reports.router)
 app.include_router(store_pos.router)
 app.include_router(store_purchases.router)
 app.include_router(system_readiness.router)
+app.include_router(catalog_alerts.router)
 app.include_router(mcp_router)
 app.include_router(agents_router)
 app.include_router(clinical_graph_rag_router)
@@ -856,6 +858,39 @@ class InteractionCheckInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     store_id: str = Field(min_length=1, max_length=128)
     medicine_ids: list[int] = Field(min_length=2, max_length=10)
+
+
+class LiveInteractionCheckInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    medicine_names: list[str] = Field(min_length=2, max_length=6)
+    lifestyle_factors: list[str] = Field(default_factory=list, max_length=5)
+
+    @field_validator("medicine_names")
+    @classmethod
+    def validate_medicine_names(cls, values):
+        cleaned = [unicodedata.normalize("NFKC", value).strip() for value in values]
+        if any(not value or len(value) > 160 for value in cleaned):
+            raise ValueError("Each medicine or salt must be 1-160 characters.")
+        if len(set(value.casefold() for value in cleaned)) != len(cleaned):
+            raise ValueError("Add each medicine or salt once.")
+        return cleaned
+
+    @field_validator("lifestyle_factors")
+    @classmethod
+    def validate_lifestyle_factors(cls, values):
+        allowed = {"Alcohol", "Caffeine / dairy", "Driving", "Pregnancy / breastfeeding", "Kidney / eGFR"}
+        unknown = set(values) - allowed
+        if unknown:
+            raise ValueError("Unsupported lifestyle factor.")
+        return list(dict.fromkeys(values))
+
+
+class SafetyInteractionCheckInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    medicine_ids: list[int] = Field(default_factory=list, max_length=6)
+    salts: list[str] = Field(default_factory=list, max_length=6)
+    patient_egfr: float | None = Field(default=None, ge=0, le=250)
+    is_pregnant: bool = False
 
 
 class SymptomCheckInput(BaseModel):
@@ -4811,6 +4846,118 @@ def list_medical_reports(
         }
         for report in reports
     ]
+
+
+@app.post("/api/safety/check-interactions")
+def check_safety_interactions(
+    body: SafetyInteractionCheckInput,
+    user: Annotated[AuthenticatedUser, Depends(require_customer)],
+    db: Session = Depends(get_customer_db),
+) -> dict[str, object]:
+    require_feature("interaction_checker")
+    consent = db.get(CustomerConsent, (user.uid, "interaction_checker"))
+    if consent is None or not consent.consented:
+        raise HTTPException(status_code=403, detail="Explicit interaction-check consent is required.")
+
+    resolved_salts = [salt.strip() for salt in body.salts if salt.strip()]
+    if body.medicine_ids:
+        medicines = db.scalars(
+            select(Medicine).where(Medicine.id.in_(body.medicine_ids), Medicine.public_listed.is_(True))
+        ).all()
+        resolved_salts.extend(
+            medicine.generic or medicine.name
+            for medicine in medicines
+            if medicine.generic or medicine.name
+        )
+    resolved_salts = list(dict.fromkeys(resolved_salts))
+    if len(resolved_salts) < 2 or len(resolved_salts) > 6:
+        raise HTTPException(status_code=422, detail="Provide 2 to 6 medicines or salts.")
+
+    drug_interactions = []
+    for index, left in enumerate(resolved_salts):
+        for right in resolved_salts[index + 1:]:
+            row = db.execute(
+                text("""
+                    SELECT interaction_category, severity, clinical_guidance, source_reference
+                    FROM clinical_interaction_graph
+                    WHERE (LOWER(salt_a)=LOWER(:left) AND LOWER(salt_b)=LOWER(:right))
+                       OR (LOWER(salt_a)=LOWER(:right) AND LOWER(salt_b)=LOWER(:left))
+                    LIMIT 1
+                """),
+                {"left": left, "right": right},
+            ).mappings().first()
+            drug_interactions.append({
+                "left": left,
+                "right": right,
+                "severity": str(row["severity"]).upper() if row else "NO_KNOWN_MATCH",
+                "guidance": row["clinical_guidance"] if row else "No matching configured rule was found.",
+                "source": row["source_reference"] if row else None,
+            })
+
+    lifestyle_alerts = evaluate_lifestyle_interactions(resolved_salts, [
+        "Pregnancy / breastfeeding" if body.is_pregnant else "",
+        "Kidney / eGFR" if body.patient_egfr is not None and body.patient_egfr < 60 else "",
+    ])
+    lifestyle_alerts = [alert for alert in lifestyle_alerts if alert["factor"]]
+    return {
+        "drug_interactions": drug_interactions,
+        "lifestyle_alerts": lifestyle_alerts,
+        "disclaimer": "Configured-rule screening only, not a licensed interaction-database clearance or medical advice.",
+    }
+
+
+@app.post("/api/interaction-check/live")
+def check_live_medicine_interactions(
+    body: LiveInteractionCheckInput,
+    user: Annotated[AuthenticatedUser, Depends(require_customer)],
+    db: Session = Depends(get_customer_db),
+) -> dict[str, Any]:
+    require_feature("interaction_checker")
+    consent = db.get(CustomerConsent, (user.uid, "interaction_checker"))
+    if consent is None or not consent.consented:
+        raise HTTPException(status_code=403, detail="Explicit interaction-check consent is required.")
+
+    pairs = []
+    names = [unicodedata.normalize("NFKC", name).strip() for name in body.medicine_names]
+    for index, left in enumerate(names):
+        for right in names[index + 1:]:
+            row = db.execute(
+                text(
+                    """
+                    SELECT interaction_category, severity, clinical_guidance, source_reference
+                    FROM clinical_interaction_graph
+                    WHERE (LOWER(salt_a) = LOWER(:left) AND LOWER(salt_b) = LOWER(:right))
+                       OR (LOWER(salt_a) = LOWER(:right) AND LOWER(salt_b) = LOWER(:left))
+                    LIMIT 1
+                    """
+                ),
+                {"left": left, "right": right},
+            ).mappings().first()
+            if row:
+                pairs.append({
+                    "left": left,
+                    "right": right,
+                    "status": str(row["severity"]).upper(),
+                    "category": row["interaction_category"],
+                    "guidance": row["clinical_guidance"],
+                    "source": row["source_reference"],
+                })
+            else:
+                pairs.append({
+                    "left": left,
+                    "right": right,
+                    "status": "NO_KNOWN_MATCH",
+                    "category": "DRUG_DRUG",
+                    "guidance": "No matching rule was found in the configured clinical interaction table.",
+                    "source": None,
+                })
+
+    return {
+        "pairs": pairs,
+        "lifestyle": evaluate_lifestyle_interactions(names, body.lifestyle_factors),
+        "data_status": "CONFIGURED_RULES_ONLY",
+        "disclaimer": "This is a screening aid, not a licensed interaction-database clearance or medical advice. Confirm medicines, doses, renal function, pregnancy/breastfeeding status, and all food/lifestyle factors with a pharmacist or doctor.",
+    }
 
 
 @app.post("/api/interaction-check")

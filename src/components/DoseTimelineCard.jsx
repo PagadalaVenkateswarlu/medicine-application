@@ -3,24 +3,9 @@ import { apiRequest } from '../lib/api'
 import VoiceInputButton from '../VoiceInputButton'
 import './AdvancedAiCards.css'
 
-const demoSchedule = {
-  mode: 'synthetic_demo_fixture',
-  schedule: [
-    { key: 'empty_stomach', meal_window: 'Empty Stomach', time: '6:30 AM', medicines: [{ medicine_name: 'DEMO ONLY · Levothyroxine', strength: 'synthetic fixture' }] },
-    { key: 'post_breakfast', meal_window: 'Post-Breakfast', time: '9:00 AM', medicines: [] },
-    { key: 'post_lunch', meal_window: 'Post-Lunch', time: '1:30 PM', medicines: [] },
-    { key: 'post_dinner', meal_window: 'Post-Dinner', time: '8:30 PM', medicines: [] },
-    { key: 'bedtime', meal_window: 'Bedtime', time: '10:00 PM', medicines: [] },
-  ],
-  requires_pharmacist_confirmation: [],
-  spacing_and_lifestyle_notes: ['Synthetic example only; no real cabinet was read.'],
-  dose_or_frequency_changed: false,
-  disclaimer: 'Demo fixture only. Confirm all medication timing with your doctor or pharmacist.',
-}
-
 export default function DoseTimelineCard({ isAuthenticated, demoMode = false, userId }) {
-  const [result, setResult] = useState(demoMode ? demoSchedule : null)
-  const [loading, setLoading] = useState(isAuthenticated && !demoMode)
+  const [result, setResult] = useState(null)
+  const [loading, setLoading] = useState(isAuthenticated)
   const [reminders, setReminders] = useState([])
   const [reminderConsent, setReminderConsent] = useState(false)
   const [consentLoading, setConsentLoading] = useState(isAuthenticated)

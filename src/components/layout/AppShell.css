@@ -3,6 +3,10 @@
   min-height: 100dvh;
 }
 
+.unified-app-shell:has(> .unified-consumer-header) .unified-app-shell-content > .storefront-page > .storefront-header {
+  display: none;
+}
+
 .app-route-loading {
   display: grid;
   min-height: 40vh;

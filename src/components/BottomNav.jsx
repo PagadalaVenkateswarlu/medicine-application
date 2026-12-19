@@ -1,10 +1,10 @@
 import { HeartPulse, Package, ShieldCheck, Store } from 'lucide-react'
 
 const destinations = [
-  { label: 'Shop & Compare', href: '/shop', Icon: Store },
-  { label: 'My Orders', href: '/orders', Icon: Package },
-  { label: 'Health Hub', href: '/health-hub', Icon: HeartPulse },
-  { label: 'Account & Privacy', href: '/account', Icon: ShieldCheck },
+  { label: 'Shop', href: '/shop', Icon: Store },
+  { label: 'Orders', href: '/orders', Icon: Package },
+  { label: 'Health', href: '/health-hub', Icon: HeartPulse },
+  { label: 'Account', href: '/account', Icon: ShieldCheck },
 ]
 
 export default function BottomNav() {

@@ -4,8 +4,7 @@ import { apiRequest } from '../lib/api'
 import './MarketParityTools.css'
 
 const CONSENT_NOTICE = 'market-parity-clinic-pad-v1'
-const LOCAL_DEMO = import.meta.env.VITE_DEMO_BUILD === 'true'
-  || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
+const LOCAL_DEMO = false
 
 function makeDemoCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(18))

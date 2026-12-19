@@ -7,20 +7,7 @@ import BrandMark from './ui/BrandMark'
 import './CaregiverAndSosPanel.css'
 
 const SOS_STORAGE_KEY = 'med_app_offline_sos_v1'
-const DEMO_MODE = import.meta.env.VITE_DEMO_BUILD === 'true'
-  || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
-const OFFLINE_FAMILY_FIXTURES = [{
-  id: 'offline-family-sample',
-  name: 'Offline sample (not a linked profile)',
-  city: null,
-  adherencePct: null,
-  daysOfStockLeft: null,
-  nextRefillTotal: null,
-}]
-function getLocalFallback(profiles) {
-  return profiles.length ? profiles : OFFLINE_FAMILY_FIXTURES
-}
-
+const DEMO_MODE = false
 function getEmergencyCardData(profile) {
   if (profile) {
     return {
@@ -74,7 +61,7 @@ export default function CaregiverAndSosPanel({
   const dashboardMembers = demoMode
     ? currentDashboard?.items || []
     : useLocalProfiles
-      ? (isOffline ? getLocalFallback(familyProfiles) : familyProfiles)
+      ? familyProfiles
     : currentDashboard?.items || []
   const dashboardError = currentDashboard?.error || ''
   const dashboardLoading = !useLocalProfiles && !currentDashboard

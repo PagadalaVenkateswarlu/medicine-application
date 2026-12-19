@@ -232,3 +232,42 @@
 .unified-app-shell-consumer_mobile .app-site-footer {
   margin-bottom: calc(66px + env(safe-area-inset-bottom));
 }
+
+.app-site-footer-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.app-site-footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.app-site-footer-support-icons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-site-footer-support-icons a {
+  min-width: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+@media (max-width: 760px) {
+  .app-site-footer-brand-row { margin-bottom: 10px; }
+}

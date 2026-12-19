@@ -1809,7 +1809,7 @@ function App() {
 
   if (signedIn && workspaceLoading) return <main className="auth-page auth-loading"><p>{t('Loading your private store workspace…')}</p></main>
 
-  if (signedIn && workspaceError) return <main className="auth-page auth-loading"><section className="auth-form-wrap"><h2>{t('Store data unavailable')}</h2><p className="auth-alert auth-alert-error">{workspaceError}</p><button className="primary-button auth-submit" onClick={() => window.location.reload()}>{t('Retry')}</button>{import.meta.env.DEV && devAuthEnabled && import.meta.env.VITE_LOCAL_DEMO_DATA === 'true' && <button className="text-button" onClick={() => continueAsDevelopmentRole('owner')}>{t(isLocalDemoBuild() ? 'Continue with local mock data' : 'Continue with local development demo')}</button>}<button className="text-button" onClick={signOut}>{t('Sign out')}</button></section></main>
+  if (signedIn && workspaceError) return <main className="auth-page auth-loading"><section className="auth-form-wrap"><h2>{t('Store data unavailable')}</h2><p className="auth-alert auth-alert-error">{workspaceError}</p><button className="primary-button auth-submit" onClick={() => window.location.reload()}>{t('Retry')}</button><button className="text-button" onClick={signOut}>{t('Sign out')}</button></section></main>
 
   if (!signedIn) return <main
     className={`auth-page minimal-auth-page ${theme === 'dark' ? 'dark-theme' : ''} palette-${palette}`}
@@ -1898,12 +1898,12 @@ function App() {
 
   return <div className={`app-shell antialiased ${theme === 'dark' ? 'dark-theme' : ''} palette-${palette}`} style={{ display: 'block', minHeight: '100vh' }}>
     <main className="main-panel" style={{ minWidth: 0 }}>
-      <header className="topbar" style={{ position: 'sticky', top: 0, zIndex: 20, height: 56, minHeight: 56, padding: isCompactShell ? '0 12px' : '0 24px' }}>
+      <header className="topbar" style={{ position: 'sticky', top: 0, zIndex: 20, height: 'auto', minHeight: 56, padding: isCompactShell ? '6px 12px' : '6px 24px' }}>
         {!isCompactShell && <div className="breadcrumb">
           {active !== 'Overview' && <button type="button" className="topbar-back" onClick={goBackInWorkspace} aria-label={t('Back')}>←</button>}
           <span>{t(activeWorkspace.label)}</span><span className="crumb-slash">/</span><strong>{t(active)}</strong>
         </div>}
-        <div className="topbar-actions" style={isCompactShell ? { width: 'auto', flex: 1, justifyContent: 'flex-end' } : undefined}>
+        <div className="topbar-actions" style={isCompactShell ? { width: 'auto', minWidth: 0, flex: 1, flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 } : { minWidth: 0, flexWrap: 'wrap', gap: 8 }}>
           <span className="today-label">{formatLocalizedDate(new Date(), language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
           {authRole !== 'platform_admin' && <button className="tour-button" onClick={startTour} aria-label={`${t('Tour section')}: ${t(active)}`} aria-expanded={tourOpen}><span className="tour-button-icon"><Icon name="compass" size={16} /><i><Icon name="spark" size={9} /></i></span><span className="tour-button-copy"><strong>{t('Tour section')}</strong></span><Icon name="arrow" size={14} /></button>}
           {!isCompactShell && <button className="icon-button" aria-label={t('Get help')} title={t('Get help')} onClick={() => setPageGuideOpen(true)}><Icon name="spark" size={16} /></button>}
@@ -1961,11 +1961,11 @@ function App() {
         {active === 'Smart import' && authRole === 'owner' && <>
           <StoreOperationsWorkbench
             medicines={medicines}
-            demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+            demoMode={false}
           />
           <FdeOnboardingCopilot
             storeId={authUser?.uid || ''}
-            demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+            demoMode={false}
           />
         </>}
         {active === 'Feature status' && authRole === 'owner' && <StoreFeatureAvailability />}
@@ -1984,9 +1984,9 @@ function App() {
             orders={onlineOrders}
             sales={sales}
             initialTab={active === 'Compliance' ? 'compliance' : 'orders'}
-            demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+            demoMode={false}
           />
-          <OutbreakSignals demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'} />
+          <OutbreakSignals demoMode={false} />
         </>}
         {active === 'AI insights' && authRole === 'owner' && <Insights medicines={medicines} lowStock={lowStock} outOfStock={outOfStock} onSelectInsight={(insight) => setDetailView({ type: 'insight', data: insight })} />}
         {active === 'Connections' && authRole === 'owner' && <Connections medicines={medicines} onPurchase={(company, medicineId) => openTransaction('purchase', company, medicineId)} />}

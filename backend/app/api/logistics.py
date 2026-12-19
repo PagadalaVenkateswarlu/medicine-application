@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -47,9 +47,18 @@ class SplitOrderInput(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     customer_name: str = Field(min_length=1, max_length=100)
     customer_phone: str = Field(min_length=7, max_length=32)
-    delivery_address: str = Field(min_length=1, max_length=600)
+    delivery_address: str | None = Field(default=None, max_length=600)
+    pickup_mode: Literal["DELIVERY", "CLICK_AND_PICK"] = "DELIVERY"
     patient_egfr: float | None = Field(default=None, ge=0, le=250)
     items: list[SplitOrderItem] = Field(min_length=2, max_length=40)
+
+    @model_validator(mode="after")
+    def validate_fulfillment_address(self):
+        if self.pickup_mode == "DELIVERY" and not (self.delivery_address or '').strip():
+            raise ValueError("delivery_address is required for DELIVERY.")
+        if self.pickup_mode == "CLICK_AND_PICK":
+            self.delivery_address = None
+        return self
 
 
 class DeliveryQuoteInput(BaseModel):
@@ -69,8 +78,10 @@ def create_split_orders(
     db: Session = Depends(get_customer_db),
 ) -> dict[str, object]:
     require_feature("logistics")
-    if any(not value.strip() for value in (body.customer_name, body.customer_phone, body.delivery_address)):
-        raise HTTPException(status_code=422, detail="Customer contact and delivery details cannot be blank.")
+    if not body.customer_name.strip() or not body.customer_phone.strip():
+        raise HTTPException(status_code=422, detail="Customer contact details cannot be blank.")
+    if body.pickup_mode == "DELIVERY" and not (body.delivery_address or '').strip():
+        raise HTTPException(status_code=422, detail="Delivery address cannot be blank.")
     if len({item.medicine_id for item in body.items}) != len(body.items):
         raise HTTPException(status_code=422, detail="Each medicine may appear only once in a split order.")
 
@@ -148,12 +159,13 @@ def create_split_orders(
     guardrail_status = "FLAGGED_PHARMACIST_REVIEW" if requires_review else "PASSED"
     encrypted_name = field_encryptor.encrypt_field(body.customer_name.strip())
     encrypted_phone = field_encryptor.encrypt_field(body.customer_phone.strip())
-    encrypted_address = field_encryptor.encrypt_field(body.delivery_address.strip())
+    encrypted_address = field_encryptor.encrypt_field((body.delivery_address or '').strip())
     order_group_id = uuid4()
     created_orders: list[dict[str, str]] = []
 
     for store_id, items in grouped.items():
         store = by_id[int(items[0]["medicine_id"])]
+        pickup_token = f"MVD-{uuid4().hex[:12].upper()}-{str(store_id)[-6:]}" if body.pickup_mode == "CLICK_AND_PICK" else None
         if str(store["owner_id"]) != store_id:
             raise HTTPException(status_code=409, detail="Store ownership changed during order validation.")
         if reserve_stock:
@@ -199,13 +211,15 @@ def create_split_orders(
                     customer_name, customer_phone, delivery_address, items,
                     customer_notice_version, customer_name_enc, customer_phone_enc,
                     delivery_address_enc, clinical_guardrail_status, payment_status,
-                    requires_pharmacist_review, order_group_id, stock_reserved
+                    requires_pharmacist_review, order_group_id, stock_reserved,
+                    fulfillment_preference, pickup_token
                 )
                 VALUES (
                     :owner_id, :customer_uid, '', :store_name, :region,
                     '', '', '', :items, '2026-12-05-v2', :customer_name_enc,
                     :customer_phone_enc, :delivery_address_enc, :guardrail_status,
-                    'UNPAID', :requires_review, :order_group_id, :stock_reserved
+                    'UNPAID', :requires_review, :order_group_id, :stock_reserved,
+                    :fulfillment_preference, :pickup_token
                 )
                 RETURNING id
                 """
@@ -232,11 +246,16 @@ def create_split_orders(
                 "requires_review": requires_review,
                 "order_group_id": order_group_id,
                 "stock_reserved": reserve_stock,
+                "fulfillment_preference": "store_pickup" if body.pickup_mode == "CLICK_AND_PICK" else "home_delivery",
+                "pickup_token": pickup_token,
             },
         )
-        created_orders.append(
-            {"store_id": store_id, "order_id": str(result.scalar_one())}
-        )
+        order_id = str(result.scalar_one())
+        created_orders.append({
+            "store_id": store_id,
+            "order_id": order_id,
+            "pickup_token": pickup_token,
+        })
 
     db.commit()
     return {

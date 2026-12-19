@@ -12,17 +12,24 @@ from scripts.import_master_catalog import _row_parameters, import_rows
 
 
 def _csv(*rows):
+    normalized = []
+    for row in rows:
+        fields = [field.strip() for field in row.split(",")]
+        if len(fields) == 7:
+            canonical, generic, strength, hsn, gst, schedule, source = fields
+            fields = [canonical, canonical, generic, strength, "tablet", hsn, gst, schedule, "AMBIENT", source]
+        normalized.append(",".join(fields))
     return (
-        "canonical_name,generic_salt,strength,hsn_code,gst_slab,schedule_type,source_name\n"
-        + "\n".join(rows)
+        "canonical_name,brand_name,generic_salt,strength,dosage_form,hsn_code,gst_slab,schedule_type,storage_type,source_name\n"
+        + "\n".join(normalized)
     )
 
 
 def test_catalog_importer_parses_active_and_quarantines_schedule_x_rows():
     rows = parse_master_catalog_csv(
         _csv(
-            "Example tablet,Example salt,500 mg,300490,5,H,Reviewed source",
-            "Restricted tablet,Restricted salt,10 mg,300490,12,Schedule X,Reviewed source",
+            "Example tablet,Example Brand,Example salt,500 mg,tablet,300490,5,H,AMBIENT,Reviewed source",
+            "Restricted tablet,Restricted Brand,Restricted salt,10 mg,tablet,300490,12,Schedule X,AMBIENT,Reviewed source",
         )
     )
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { onAuthStateChanged } from '@firebase/auth'
-import { Moon, Sun, Sunrise, Sunset } from 'lucide-react'
+import { Bell, BellOff, Moon, Sun, Sunrise, Sunset, TrendingDown } from 'lucide-react'
 import { pushAppView } from '../utils/platformNavigation'
 import { publicApiRequest } from '../lib/api'
 import { devAuthChangeEvent, getDevAuthUser } from '../lib/devAuth'
@@ -8,9 +8,10 @@ import { identityPlatformAuth } from '../lib/identityPlatform'
 import { isLocalDemoBuild } from '../lib/localDemoMode'
 import { KpiStatCard, StatusBadge } from '../components/ui/DashboardPrimitives'
 import ModernSubTabs from '../components/ui/ModernSubTabs'
-import InteractionCheckerDemo from '../components/InteractionCheckerDemo'
 import VisionPillScanner from '../components/VisionPillScanner'
+import InteractionCheckerDemo from '../components/InteractionCheckerDemo'
 import ReadAloudButton from '../ReadAloudButton'
+import { summarizePriceRange } from '../lib/catalogPriceComparison'
 import './MedicineAwarenessHub.css'
 
 const zones = [
@@ -49,11 +50,14 @@ const literacyCards = [
   },
 ]
 
-const tabIds = ['search-guide', 'identify-pill-strip', 'interaction-check']
+const tabIds = ['price-salt-compare', '30-sec-guide', 'pill-identifier']
 const legacyTabAliases = {
-  decoder: 'search-guide',
-  parity: 'search-guide',
-  literacy: 'search-guide',
+  decoder: '30-sec-guide',
+  parity: 'price-salt-compare',
+  literacy: '30-sec-guide',
+  'search-guide': '30-sec-guide',
+  'identify-pill-strip': 'pill-identifier',
+  'interaction-check': 'pill-identifier',
 }
 const noReviewedUseSummary = 'The intended use depends on the exact medicine and is listed in its reviewed label. No reviewed label is selected here, so this guide does not state a treatment or recommend a product.'
 const missingLabelSummary = 'No pharmacist-reviewed manufacturer label is available for this listing. Ask a pharmacist to explain its use and confirm the exact product.'
@@ -61,7 +65,74 @@ const missingLabelSummary = 'No pharmacist-reviewed manufacturer label is availa
 function tabFromUrl() {
   const requested = new URLSearchParams(window.location.search).get('tab')
   if (tabIds.includes(requested)) return requested
-  return legacyTabAliases[requested] || 'search-guide'
+  return legacyTabAliases[requested] || '30-sec-guide'
+}
+
+function renderPriceComparison(result, alertEnabled, setAlertEnabled) {
+  if (!result) return null
+  const source = result.source_medicine
+  const references = [...(result.alternatives || []), ...(result.jan_aushadhi || [])]
+  if (!source && !references.length) {
+    return <p role="status">{result.message || 'No exact matches were returned.'}</p>
+  }
+  const prices = [
+    Number(source?.price),
+    ...references.map((item) => Number(item.price_inr)),
+  ].filter((price) => Number.isFinite(price) && price >= 0)
+  const mrps = [
+    Number(source?.mrp ?? source?.mrp_price),
+    ...references.map((item) => Number(item.mrp ?? item.mrp_price)),
+  ].filter((price) => Number.isFinite(price) && price >= 0)
+  const range = summarizePriceRange(prices, mrps)
+  const lowestRatio = range && range.highest > 0 ? (range.lowest / range.highest) * 100 : 0
+
+  return (
+    <div className="awareness-price-comparison">
+      <div className="awareness-price-range" aria-label="Local medicine price range">
+        <div className="awareness-price-range-labels">
+          <span>Lowest local price <strong>₹{range ? range.lowest.toFixed(2) : '—'}</strong></span>
+          <span>{range?.averageMrp ? 'Average MRP' : 'Average listed price'} <strong>₹{range ? (range.averageMrp ?? (prices.reduce((sum, price) => sum + price, 0) / prices.length)).toFixed(2) : '—'}</strong></span>
+        </div>
+        <div className="awareness-price-range-track">
+          <span className="awareness-price-range-fill" style={{ width: `${Math.max(8, lowestRatio)}%` }} />
+          <span className="awareness-price-range-low" style={{ left: `${Math.max(2, lowestRatio)}%` }}>Lowest</span>
+        </div>
+        {range?.averageMrp && <b className="awareness-savings-badge">Save up to {range.savingsPercent}%</b>}
+      </div>
+
+      <button
+        type="button"
+        className={`awareness-price-alert-toggle ${alertEnabled ? 'is-on' : ''}`}
+        aria-pressed={alertEnabled}
+        onClick={() => setAlertEnabled((enabled) => !enabled)}
+      >
+        {alertEnabled ? <Bell aria-hidden="true" size={18} /> : <BellOff aria-hidden="true" size={18} />}
+        <span>{alertEnabled ? 'Stock / price alerts on' : 'Notify on Stock / Price Drop'}</span>
+      </button>
+
+      <div className="awareness-comparison-cards">
+        {source && (
+          <article className="awareness-comparison-card is-branded">
+            <span>BRANDED REFERENCE</span>
+            <h3>{source.name}</h3>
+            <p>{source.strength || 'Strength not listed'} · {source.dosage_form || 'Form not listed'}</p>
+            <strong>₹{source.price != null ? Number(source.price).toFixed(2) : 'Price not listed'}</strong>
+            <small>{source.store_name || 'Public reference'}</small>
+          </article>
+        )}
+        {references.map((item, index) => (
+          <article className="awareness-comparison-card" key={`${item.medicine_id || item.name || 'reference'}-${index}`}>
+            <span>EXACT-SALT GENERIC REFERENCE</span>
+            <h3>{item.name || 'Jan Aushadhi reference'}</h3>
+            <p>{item.strength || 'Strength not listed'} · {item.dosage_form || 'Form not listed'}</p>
+            <strong>{item.price_inr != null ? `₹${Number(item.price_inr).toFixed(2)}` : 'Price not listed'}</strong>
+            <small>{item.store_name || item.source || 'Public reference'}</small>
+          </article>
+        ))}
+      </div>
+      <p className="awareness-card-footnote"><TrendingDown aria-hidden="true" size={16} /> Exact matches do not establish bioequivalence or authorize substitution. Confirm every product and pack with a pharmacist.</p>
+    </div>
+  )
 }
 
 export default function MedicineAwarenessHub() {
@@ -71,6 +142,7 @@ export default function MedicineAwarenessHub() {
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [stockPriceAlert, setStockPriceAlert] = useState(false)
   const [customerAuthenticated, setCustomerAuthenticated] = useState(() => {
     const user = getDevAuthUser() || identityPlatformAuth?.currentUser
     return Boolean(user?.devRole === 'customer' || user?.emailVerified || user?.phoneNumber)
@@ -152,18 +224,46 @@ export default function MedicineAwarenessHub() {
         value={activeTab}
         onChange={selectTab}
         tabs={[
-          { id: tabIds[0], label: 'Search Guide', controls: 'awareness-panel-search-guide' },
-          { id: tabIds[1], label: 'Identify Pill/Strip', controls: 'awareness-panel-identify-pill-strip' },
-          { id: tabIds[2], label: 'Interaction Check', controls: 'awareness-panel-interaction-check' },
+          { id: tabIds[0], label: 'Price & Salt Compare', controls: 'awareness-panel-price-salt-compare' },
+          { id: tabIds[1], label: '30-Sec Medicine Guide', controls: 'awareness-panel-30-sec-guide' },
+          { id: tabIds[2], label: 'Pill Identifier', controls: 'awareness-panel-pill-identifier' },
         ]}
       />
 
       <div
-        id="awareness-panel-search-guide"
+        id="awareness-panel-price-salt-compare"
         role="tabpanel"
-        aria-label="Search Guide"
+        aria-label="Price & Salt Compare"
         tabIndex={0}
-        hidden={activeTab !== 'search-guide'}
+        hidden={activeTab !== 'price-salt-compare'}
+      >
+        <section className="awareness-price-compare" aria-labelledby="awareness-price-compare-title">
+          <div className="awareness-price-compare-heading">
+            <div>
+              <span className="awareness-eyebrow">LOCAL EXACT-SALT EXPLORER</span>
+              <h2 id="awareness-price-compare-title">Medicine price &amp; salt comparison</h2>
+            </div>
+            <StatusBadge status="emergency">Not a substitution recommendation</StatusBadge>
+          </div>
+          <form onSubmit={exploreParity} className="awareness-search-form awareness-price-search">
+            <label>
+              Branded medicine or generic salt
+              <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Enter medicine name or exact salt" />
+            </label>
+            <button type="submit" className="primary-button" disabled={busy}>{busy ? 'Comparing…' : 'Compare prices'}</button>
+          </form>
+          {error && <p className="awareness-error" role="alert">{error}</p>}
+          {renderPriceComparison(result, stockPriceAlert, setStockPriceAlert)}
+          {!result && !busy && <p className="awareness-card-footnote">Search a public listing to compare exact generic, strength, and dosage-form references. Product and pack details must be confirmed with a pharmacist.</p>}
+        </section>
+      </div>
+
+      <div
+        id="awareness-panel-30-sec-guide"
+        role="tabpanel"
+        aria-label="30-Sec Medicine Guide"
+        tabIndex={0}
+        hidden={activeTab !== '30-sec-guide'}
       >
         <section className="awareness-bento-grid" aria-label="30-second medicine literacy guide">
           <article className="awareness-bento-card">
@@ -321,6 +421,8 @@ export default function MedicineAwarenessHub() {
           <KpiStatCard label="Schedule warning" value="H / H1 / X" delta="Pharmacist" deltaTone="caution" caption="Prescription handling may apply." />
         </aside>
 
+        <InteractionCheckerDemo isAuthenticated={customerAuthenticated} />
+
         <details className="awareness-literacy">
           <summary>Myth, fact, and safe-disposal guides</summary>
           <div className="awareness-literacy-grid">
@@ -336,11 +438,11 @@ export default function MedicineAwarenessHub() {
       </div>
 
       <div
-        id="awareness-panel-identify-pill-strip"
+        id="awareness-panel-pill-identifier"
         role="tabpanel"
-        aria-label="Identify Pill/Strip"
+        aria-label="Pill Identifier"
         tabIndex={0}
-        hidden={activeTab !== 'identify-pill-strip'}
+        hidden={activeTab !== 'pill-identifier'}
       >
         <p className="awareness-scan-warning">
           Shape, color, imprint, and OCR cannot confirm a medicine. Any scan output is unverified; match the exact packaging with a pharmacist before taking or dispensing anything.
@@ -351,19 +453,6 @@ export default function MedicineAwarenessHub() {
           isAuthenticated={customerAuthenticated}
           offline={isLocalDemoBuild()}
           showPrescriptionOption={false}
-        />
-      </div>
-
-      <div
-        id="awareness-panel-interaction-check"
-        role="tabpanel"
-        aria-label="Interaction Check"
-        tabIndex={0}
-        hidden={activeTab !== 'interaction-check'}
-      >
-        <InteractionCheckerDemo
-          demoMode={isLocalDemoBuild()}
-          isAuthenticated={customerAuthenticated && Boolean(getDevAuthUser())}
         />
       </div>
     </main>

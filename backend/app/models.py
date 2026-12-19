@@ -688,6 +688,7 @@ class OnlineOrder(Base):
     fulfillment_preference: Mapped[str] = mapped_column(
         String(20), nullable=False, default="home_delivery", server_default="home_delivery"
     )
+    pickup_token: Mapped[str | None] = mapped_column(String(40))
     requested_fulfillment_window: Mapped[str | None] = mapped_column(String(120))
     customer_name_enc: Mapped[str | None] = mapped_column(Text)
     customer_phone_enc: Mapped[str | None] = mapped_column(Text)
@@ -724,6 +725,22 @@ class OnlineOrder(Base):
     prescription_scan: Mapped["PrescriptionScan | None"] = relationship(
         back_populates="order", uselist=False, lazy="selectin"
     )
+
+
+class CatalogPriceAlert(Base):
+    __tablename__ = "catalog_price_alerts"
+    __table_args__ = (
+        Index("ix_catalog_price_alerts_customer", "customer_uid"),
+        Index("ix_catalog_price_alerts_medicine", "medicine_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    customer_uid: Mapped[str] = mapped_column(String(128), nullable=False)
+    medicine_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    exact_salt: Mapped[str] = mapped_column(String(160), nullable=False)
+    alert_types: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
 class OrderItem(Base):

@@ -18,7 +18,7 @@ import './ProviderMockWorkspace.css'
 const AIMockWorkbench = lazy(() => import('./AIMockWorkbench'))
 const MarketplacePrototype = lazy(() => import('./MarketplacePrototype'))
 const MedicineShareOperations = lazy(() => import('./MedicineShareOperations'))
-const demoBuildEnabled = import.meta.env.VITE_DEMO_BUILD === 'true'
+const demoBuildEnabled = false
 
 const workflows = {
   teleconsultation: {

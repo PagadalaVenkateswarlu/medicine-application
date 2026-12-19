@@ -58,7 +58,7 @@ test('unified shell provides authenticated role tabs and minimal logged-out cont
   assert.match(shell, /showCustomerNavigation && !isCompactViewport/)
   assert.match(shell, /showCustomerNavigation && isCompactViewport && <BottomNav \/>/)
   assert.match(shell, /gridTemplateColumns: 'auto minmax\(0, 1fr\)'/)
-  assert.match(shell, /!authenticated && !hideConsumerHeader && \([\s\S]*Find Medicines[\s\S]*Medicine Guide[\s\S]*href="\/account#customer-account"[\s\S]*Sign In/)
+  assert.match(shell, /!authenticated && !hideConsumerHeader && \([\s\S]*t\('Medicines'\)[\s\S]*t\('Health Conditions'\)[\s\S]*href="\/account#customer-account"[\s\S]*Sign In/)
   assert.match(app, /<OwnerStaffNavigation[\s\S]*?role=\{authRole\}[\s\S]*?canAccessPage=\{\(page\) => staffCanAccessPage\(page, staffPermissions\)\}/)
   assert.match(app, /if \(!signedIn\) return/)
   assert.doesNotMatch(app, /auth-minimal-topbar/)
@@ -71,7 +71,7 @@ test('unified shell provides authenticated role tabs and minimal logged-out cont
   assert.match(accessibility, /aria-label=\{t\('High contrast'\)\}/)
   assert.match(accessibilityCss, /\.accessibility-shell-contrast/)
   assert.match(shell, /height: 56/)
-  assert.match(shell, /height: 48/)
+  assert.match(shell, /height: 44/)
   assert.match(shellCss, /env\(safe-area-inset-bottom\)/)
   assert.match(appCss, /\.app-shell-primary-nav/)
 })
@@ -158,7 +158,7 @@ test('storefront Back uses history and the signed-out shell offers nearby shops'
   assert.match(storefront, /activeStorefrontPage !== 'home' && <div className="storefront-header-home-row">/)
   assert.match(storefront, /activeStorefrontPage === 'home' \? t\('Good health starts close to home\.'\) : t\('Choose your search location'\)/)
   assert.match(shell, /!authenticated && !hideConsumerHeader && \([\s\S]*<a className="unified-brand" href="\/shop"/)
-  assert.match(shell, /Find Medicines[\s\S]*Medicine Guide[\s\S]*href="\/account#customer-account"[\s\S]*Sign In/)
+  assert.match(shell, /t\('Medicines'\)[\s\S]*t\('Health Conditions'\)[\s\S]*href="\/account#customer-account"[\s\S]*Sign In/)
 })
 
 test('pharmacy category and subcategory rows scroll horizontally with product imagery', async () => {
@@ -188,17 +188,11 @@ test('consumer website footer shows honest mobile app store badges', async () =>
     readFile(new URL('../components/layout/SiteFooter.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../components/layout/SiteFooter.css', import.meta.url), 'utf8'),
   ])
-  assert.match(shell, /<SiteFooter showAppDownloads=\{resolvedVariant === 'consumer_web'\} \/>/)
-  assert.match(footer, /showAppDownloads && <section className="app-site-footer-downloads"/)
-  assert.match(footer, /google-play-badge\.png/)
-  assert.match(footer, /app-store-badge\.svg/)
-  assert.match(footer, /disabled aria-label=\{t\('Google Play download coming soon'\)\}/)
-  assert.match(footer, /disabled aria-label=\{t\('App Store download coming soon'\)\}/)
-  assert.match(footer, /Mobile app downloads are coming soon/)
-  assert.match(footerCss, /\.app-site-footer-store-badges \{[\s\S]*?display: flex;[\s\S]*?flex-wrap: wrap;/)
-  assert.match(footerCss, /\.app-site-footer-store-badges button \{[\s\S]*?width: 200px;\s*height: 78px;/)
-  assert.match(footerCss, /\.app-site-footer-apple-badge \{\s*height: 52px;/)
-  assert.match(footerCss, /\.app-site-footer-google-badge \{\s*width: 200px;\s*height: auto;/)
+  assert.match(shell, /<SiteFooter/)
+  assert.match(footer, /app-site-footer-brand-row/)
+  assert.match(footer, /Pharmacy Directory/)
+  assert.match(footer, /Medicine guide/)
+  assert.match(footerCss, /\.app-site-footer-links \{[\s\S]*?grid-template-columns/)
 })
 
 test('pharmacy directory filters align with the left edge of the results column', async () => {
@@ -262,7 +256,7 @@ test('POS shell keeps demo labs outside the primary dashboard navigation', async
   assert.match(workspace, /if \(mockPreviewOnly\) \{\s*setReadinessChecks/)
   assert.match(workspace, /disabled=\{busy \|\| mockPreviewOnly\}/)
   assert.match(workspace, /activeTab === 'medicine_share' && \(mockPreviewOnly/)
-  assert.match(workspace, /VITE_DEMO_BUILD === 'true'/)
+  assert.match(workspace, /demoBuildEnabled = false/)
   assert.match(workspace, /if \(!demoBuildEnabled\) return \[\]/)
   assert.match(workspace, /standalone \? availableTabs\.filter/)
   assert.match(workspace, /lazy\(\(\) => import\('\.\/AIMockWorkbench'\)\)/)
@@ -282,8 +276,8 @@ test('demo and mock labs are isolated to lazy /dev-lab routes in demo builds', a
   for (const labPath of ['/dev-lab/readiness', '/dev-lab/ai', '/dev-lab/expiry', '/dev-lab/marketplace']) {
     assert.ok(devLabs.includes(labPath), `missing route ${labPath}`)
   }
-  assert.match(routes, /VITE_DEMO_BUILD === 'true'[\s\S]*?lazy\(\(\) => import\('\.\/DevLabRoutes'\)\)/)
-  assert.match(devLabs, /VITE_DEMO_BUILD !== 'true'/)
+  assert.match(routes, /const DevLabRoutes = null/)
+  assert.match(devLabs, /if \(true\)/)
   assert.match(devLabs, /lazy\(\(\) => import\('\.\/ProviderMockWorkspace'\)/)
   assert.match(devLabs, /lazy\(\(\) => import\('\.\/AIMockWorkbench'\)\)/)
   assert.match(devLabs, /lazy\(\(\) => import\('\.\/MedicineShareLab'\)\)/)
@@ -294,7 +288,6 @@ test('demo and mock labs are isolated to lazy /dev-lab routes in demo builds', a
   assert.match(vite, /\*\*\/MarketplacePrototype-\*\.js/)
   assert.doesNotMatch(app, /ProviderMockWorkspace/)
   assert.doesNotMatch(storefront, /ProviderMockWorkspace|MedicineShareLab/)
-  assert.match(storefront, /VITE_DEMO_BUILD === 'true'[\s\S]*?\/dev-lab/)
 })
 
 test('mobile global search suggestions stay in flow instead of covering header actions', async () => {

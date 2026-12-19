@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Search, ShoppingCart } from 'lucide-react'
 import ModernSubTabs from '../components/ui/ModernSubTabs'
 import { EmptyStatePanel, KpiStatCard, StatusBadge, SlideOverDrawer } from '../components/ui/DashboardPrimitives'
 import { apiRequest } from '../lib/api'
+import StoreDemandForecast from '../components/StoreDemandForecast'
+import StoreComplianceAudit from '../components/StoreComplianceAudit'
 import './PharmacyCommandCenter.css'
 
 function daysUntilExpiry(value) {
@@ -82,7 +84,10 @@ export default function PharmacyCommandCenter({
     date.setHours(0, 0, 0, 0)
     return date
   })
-  const [activeTab, setActiveTab] = useState('orders')
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab')
+    return ['pos', 'orders', 'inventory', 'compliance', 'analytics'].includes(tab) ? tab : 'orders'
+  })
   const [query, setQuery] = useState('')
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -95,6 +100,68 @@ export default function PharmacyCommandCenter({
     taxAmount: '0',
     paymentDetails: '',
   })
+  const [readiness, setReadiness] = useState(null)
+  const [readinessError, setReadinessError] = useState('')
+  const [offlineQueueCount, setOfflineQueueCount] = useState(0)
+  const [posMode, setPosMode] = useState('Strip')
+  const [posMedicineId, setPosMedicineId] = useState('')
+  const [posQuantity, setPosQuantity] = useState(1)
+  const [prescriber, setPrescriber] = useState('')
+  const [pickupToken, setPickupToken] = useState('')
+  const [pickupVerification, setPickupVerification] = useState('')
+
+  useEffect(() => {
+    if (activeTab !== 'analytics') return
+    let active = true
+    apiRequest('/api/system/readiness')
+      .then((result) => { if (active) setReadiness(result) })
+      .catch((cause) => { if (active) setReadinessError(cause instanceof Error ? cause.message : 'System readiness is unavailable.') })
+    return () => { active = false }
+  }, [activeTab])
+
+  useEffect(() => {
+    if (!('indexedDB' in window)) return
+    const open = indexedDB.open('medv-pos-offline', 1)
+    open.onupgradeneeded = () => {
+      if (!open.result.objectStoreNames.contains('sync_queue')) open.result.createObjectStore('sync_queue', { keyPath: 'id', autoIncrement: true })
+    }
+    open.onsuccess = () => {
+      const db = open.result
+      const request = db.transaction('sync_queue', 'readonly').objectStore('sync_queue').count()
+      request.onsuccess = () => setOfflineQueueCount(request.result)
+    }
+  }, [])
+
+  useEffect(() => {
+    function handleShortcut(event) {
+      if (event.key === 'F2') {
+        event.preventDefault()
+        selectCommandTab('pos')
+      }
+    }
+    window.addEventListener('keydown', handleShortcut)
+    return () => window.removeEventListener('keydown', handleShortcut)
+  }, [])
+
+  function selectCommandTab(tab) {
+    setActiveTab(tab)
+    const url = new URL(window.location.href)
+    url.searchParams.set('tab', tab)
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+  }
+
+  function saveOfflineSale() {
+    if (!navigator.onLine && 'indexedDB' in window) {
+      const open = indexedDB.open('medv-pos-offline', 1)
+      open.onsuccess = () => {
+        const db = open.result
+        const transaction = db.transaction('sync_queue', 'readwrite')
+        transaction.objectStore('sync_queue').add({ createdAt: new Date().toISOString(), type: 'counter-sale', status: 'pending' })
+        transaction.oncomplete = () => setOfflineQueueCount((count) => count + 1)
+      }
+    }
+    onCounterSale?.()
+  }
 
   const nearExpiry = useMemo(() => medicines.filter((medicine) => {
     const days = daysUntilExpiry(medicine.batch_expiry_date || medicine.expiry)
@@ -142,6 +209,16 @@ export default function PharmacyCommandCenter({
       const rightDays = daysUntilExpiry(right.batch_expiry_date || right.expiry)
       return (leftDays ?? Number.MAX_SAFE_INTEGER) - (rightDays ?? Number.MAX_SAFE_INTEGER)
     })
+  const selectedPosMedicine = medicines.find((medicine) => String(medicine.id) === String(posMedicineId))
+  const posSubtotal = selectedPosMedicine
+    ? Number(selectedPosMedicine.price || 0) * Math.max(0, Number(posQuantity) || 0)
+    : 0
+  const posGstRate = selectedPosMedicine ? Number(selectedPosMedicine.gst_slab ?? selectedPosMedicine.gstSlab ?? 0) : 0
+  const posGst = [5, 12, 18].includes(posGstRate) ? posSubtotal * posGstRate / 100 : 0
+  const posPrescriberRequired = Boolean(selectedPosMedicine && (
+    ['H', 'H1', 'X'].includes(String(selectedPosMedicine.schedule || '').toUpperCase())
+    || selectedPosMedicine.prescription_required
+  ))
 
   async function updateOrder(status) {
     if (!selectedOrder?.id) return
@@ -226,8 +303,8 @@ export default function PharmacyCommandCenter({
 
       <section className="pharmacy-kpi-grid" aria-label="Store operational metrics">
         <KpiStatCard label="Pending customer requests" value={pendingOrders.length} delta={pendingOrders.length ? 'Review' : 'Clear'} deltaTone={pendingOrders.length ? 'caution' : 'safe'} caption="Not yet confirmed" onClick={() => setActiveTab('orders')} />
-        <KpiStatCard label="Near-expiry stock" value={nearExpiry.length} delta="< 90 days" deltaTone={nearExpiry.length ? 'caution' : 'safe'} caption="FEFO review required" onClick={() => setActiveTab('stock')} />
-        <KpiStatCard label="Out of stock SKUs" value={outOfStock.length} delta="Action" deltaTone={outOfStock.length ? 'danger' : 'safe'} caption="Unavailable now" onClick={() => setActiveTab('stock')} />
+        <KpiStatCard label="Near-expiry stock" value={nearExpiry.length} delta="< 90 days" deltaTone={nearExpiry.length ? 'caution' : 'safe'} caption="FEFO review required" onClick={() => setActiveTab('inventory')} />
+        <KpiStatCard label="Out of stock SKUs" value={outOfStock.length} delta="Action" deltaTone={outOfStock.length ? 'danger' : 'safe'} caption="Unavailable now" onClick={() => setActiveTab('inventory')} />
         <KpiStatCard label="H1 / compliance flags" value={h1Flags.length} delta="Review" deltaTone={h1Flags.length ? 'caution' : 'safe'} caption="Pharmacist-controlled" onClick={() => setActiveTab('orders')} />
       </section>
 
@@ -307,10 +384,13 @@ export default function PharmacyCommandCenter({
         <ModernSubTabs
           label="Store command center views"
           value={activeTab}
-          onChange={setActiveTab}
+          onChange={selectCommandTab}
           tabs={[
-            { id: 'orders', label: 'Order & Rx Inbox', count: pendingOrders.length },
-            { id: 'stock', label: 'FEFO & Stock Alerts', count: nearExpiry.length + outOfStock.length },
+            { id: 'pos', label: 'Counter POS (F2)' },
+            { id: 'orders', label: 'Live Orders', count: pendingOrders.length },
+            { id: 'inventory', label: 'Batch & FEFO Inventory', count: nearExpiry.length + outOfStock.length },
+            { id: 'compliance', label: 'Compliance & GST' },
+            { id: 'analytics', label: 'Decision BI & System Health' },
           ]}
         />
         <label className="pharmacy-command-search">
@@ -328,8 +408,19 @@ export default function PharmacyCommandCenter({
       </section>
       {actionStatus && <p className="pharmacy-action-status" role="status">{actionStatus}</p>}
 
-      {activeTab === 'orders' ? (
-        visibleOrders.length ? (
+      {activeTab === 'orders' && (
+        <>
+          <ol className="pharmacy-live-order-pipeline" aria-label="Live order pipeline">
+            {['New Request', 'Pharmacist Check', 'GST Billed', 'Ready / Delivered'].map((label, index) => (
+              <li key={label}><span>{index + 1}</span><strong>{label}</strong></li>
+            ))}
+          </ol>
+          <div className="pharmacy-pickup-verification">
+            <label>Click &amp; Pick counter token<input value={pickupToken} onChange={(event) => setPickupToken(event.target.value)} placeholder="MVD-..." /></label>
+            <button type="button" className="secondary-button" onClick={() => setPickupVerification(pickupToken.trim() ? 'Token format captured for counter verification; pharmacy confirmation is still required.' : 'Enter a counter token.')}>Verify pickup pass</button>
+            {pickupVerification && <p role="status">{pickupVerification}</p>}
+          </div>
+          {visibleOrders.length ? (
           <div className="pharmacy-order-table table-scroll">
             <table className="data-table">
               <thead>
@@ -355,16 +446,20 @@ export default function PharmacyCommandCenter({
               </tbody>
             </table>
           </div>
-        ) : (
+          ) : (
           <EmptyStatePanel
             title="No pending requests"
             description="Customer requests appear here after a pharmacy is selected and a request is submitted."
             actionLabel="View online inbox"
             onAction={() => onNavigate?.('Online orders')}
           />
-        )
-      ) : (
-        visibleStock.length ? (
+          )}
+        </>
+      )}
+      {activeTab === 'inventory' && (
+        <>
+          <StoreDemandForecast />
+          {visibleStock.length ? (
           <div className="pharmacy-stock-table table-scroll">
             <table className="data-table">
               <thead>
@@ -391,14 +486,89 @@ export default function PharmacyCommandCenter({
               </tbody>
             </table>
           </div>
-        ) : (
+          ) : (
           <EmptyStatePanel
             title="No stock matches"
             description="Adjust the search or add inventory to populate FEFO stock alerts."
             actionLabel="Open inventory"
             onAction={() => onNavigate?.('Inventory')}
           />
-        )
+          )}
+        </>
+      )}
+
+      {activeTab === 'pos' && (
+        <section className="pharmacy-pos-cockpit" aria-label="Counter POS">
+          <div className="pharmacy-pos-billing">
+            <div className="pharmacy-pos-toolbar">
+              <strong>Counter billing</strong>
+              <div className="pharmacy-pos-mode" role="group" aria-label="Sell unit">
+                <button type="button" className={posMode === 'Strip' ? 'is-active' : ''} aria-pressed={posMode === 'Strip'} onClick={() => setPosMode('Strip')}>Strip</button>
+                <button type="button" className={posMode === 'Loose Tablet' ? 'is-active' : ''} aria-pressed={posMode === 'Loose Tablet'} onClick={() => setPosMode('Loose Tablet')}>Loose Tablet</button>
+              </div>
+            </div>
+            <label>Medicine / barcode search
+              <input list="pharmacy-pos-medicines" value={query} onChange={(event) => {
+                setQuery(event.target.value)
+                const match = medicines.find((medicine) => medicine.name?.toLocaleLowerCase() === event.target.value.toLocaleLowerCase())
+                setPosMedicineId(match?.id || '')
+              }} placeholder="Search recorded inventory" />
+              <datalist id="pharmacy-pos-medicines">{medicines.map((medicine) => <option value={medicine.name} key={medicine.id} />)}</datalist>
+            </label>
+            <label>Quantity<input className="tabular-clinical" type="number" min="1" value={posQuantity} onChange={(event) => setPosQuantity(event.target.value)} /></label>
+            {posPrescriberRequired && <label>Prescriber / registration (required for H/H1/X)<input value={prescriber} onChange={(event) => setPrescriber(event.target.value)} placeholder="Prescriber name and registration" /></label>}
+            <div className="pharmacy-pos-actions">
+              <button type="button" className="primary-button" disabled={!selectedPosMedicine || (posPrescriberRequired && !prescriber.trim())} onClick={saveOfflineSale}>Open counter sale</button>
+              <button type="button" className="secondary-button" onClick={() => window.print()}>80mm thermal print</button>
+            </div>
+            <p className="pharmacy-pos-sync">Offline sync queue: {offlineQueueCount} saved action{offlineQueueCount === 1 ? '' : 's'}</p>
+          </div>
+          <aside className="pharmacy-pos-summary" aria-label="Bill summary">
+            <h2>Bill summary</h2>
+            <p>Totals use recorded medicine price and GST slab; unavailable classifications are shown as 0 GST.</p>
+            <dl><div><dt>Subtotal</dt><dd className="tabular-nums">₹{posSubtotal.toFixed(2)}</dd></div><div><dt>GST ({posGstRate || '—'}%)</dt><dd className="tabular-nums">₹{posGst.toFixed(2)}</dd></div><div><dt>Total</dt><dd className="tabular-nums">₹{(posSubtotal + posGst).toFixed(2)}</dd></div></dl>
+          </aside>
+        </section>
+      )}
+
+      {activeTab === 'compliance' && (
+        <section className="pharmacy-compliance-cockpit" aria-label="Compliance and GST">
+          <article><span>H / H1 / X REGISTER</span><h2>Schedule dispensing register</h2><p>{h1Flags.length} inventory items currently require pharmacist-controlled review.</p><button type="button" className="secondary-button" onClick={() => onNavigate?.('Compliance')}>Open compliance register</button></article>
+          <article><span>GST SLABS</span><h2>Monthly GST review</h2><div className="pharmacy-gst-slabs">{[5, 12, 18].map((slab) => <strong key={slab}>{slab}%</strong>)}</div><button type="button" className="secondary-button" onClick={() => onNavigate?.('Compliance')}>Export GSTR-1 CSV</button></article>
+          <article><span>CDSCO</span><h2>Recall review</h2><p>Open the authoritative recall registry and verify notices against your batches.</p><button type="button" className="secondary-button" onClick={() => onNavigate?.('Recall registry')}>Open recall registry</button></article>
+          <div className="pharmacy-compliance-audit"><StoreComplianceAudit demoMode={isDemoMode} sales={sales} /></div>
+        </section>
+      )}
+
+      {activeTab === 'analytics' && (
+        <section className="pharmacy-analytics-cockpit" aria-label="Decision analytics and system health">
+          <section className="pharmacy-analytics-chart">
+            <div><span>RECORDED POS PERFORMANCE</span><h2>7-day revenue &amp; margin</h2></div>
+            <p>Margin is not available unless authenticated sales/purchase cost records are present.</p>
+            <div className="pharmacy-sales-chart">
+              <svg viewBox="0 0 700 160" role="img" aria-label="Recorded sales amount for the last seven days">
+                {salesByDay.map((day, index) => {
+                  const height = day.amount ? Math.max(3, (day.amount / maxDailySales) * 112) : 0
+                  const x = 36 + index * 104
+                  return <g key={day.date.toISOString()}><rect x={x} y={136 - height} width="44" height={height} rx="6" /><text x={x + 22} y="154" textAnchor="middle">{day.label}</text></g>
+                })}
+              </svg>
+            </div>
+          </section>
+          <section className="pharmacy-integration-grid" aria-label="Integration status">
+            {readinessError && <p role="alert">{readinessError}</p>}
+            {[
+              ['PostgreSQL RLS', readiness?.checks?.postgres_rls],
+              ['Redis', readiness?.checks?.redis],
+              ['Cloud KMS', readiness?.checks?.cloud_kms],
+              ['Vertex AI', null],
+              ['Payments provider', null],
+              ['WhatsApp', null],
+            ].map(([name, status]) => (
+              <article key={name}><strong>{name}</strong><span className={status?.ready ? 'is-healthy' : 'is-unverified'}>{status?.ready ? 'Healthy' : 'Status unavailable'}</span>{status?.latency_ms != null && <small>{status.latency_ms} ms</small>}</article>
+            ))}
+          </section>
+        </section>
       )}
 
       {selectedOrder && (

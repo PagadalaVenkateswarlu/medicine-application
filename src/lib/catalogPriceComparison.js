@@ -136,3 +136,41 @@ export function groupExactCatalogListings(stores) {
       || left.dosageForm.localeCompare(right.dosageForm, undefined, { sensitivity: 'base' })
     )
 }
+
+export function summarizePriceRange(prices, mrpValues = []) {
+  const listed = (Array.isArray(prices) ? prices : [])
+    .map((price) => Number(price))
+    .filter((price) => Number.isFinite(price) && price >= 0)
+  const mrps = (Array.isArray(mrpValues) ? mrpValues : [])
+    .map((price) => Number(price))
+    .filter((price) => Number.isFinite(price) && price >= 0)
+  if (!listed.length) return null
+  const lowest = Math.min(...listed)
+  const highest = Math.max(...listed)
+  const averageMrp = mrps.length
+    ? mrps.reduce((sum, price) => sum + price, 0) / mrps.length
+    : null
+  return {
+    lowest,
+    highest,
+    averageMrp,
+    savingsPercent: averageMrp && averageMrp > 0 ? Math.max(0, Math.round((1 - lowest / averageMrp) * 100)) : 0,
+  }
+}
+
+export function getExactSaltCostBreakdown(comparison) {
+  if (!comparison || !Number.isFinite(comparison.sourcePrice) || !Number.isFinite(comparison.alternativePrice)) return null
+  const branded = comparison.sourcePrice
+  const generic = comparison.alternativePrice
+  if (branded <= 0 || generic < 0) return null
+  const difference = Math.max(0, branded - generic)
+  const genericShare = branded + generic > 0 ? Math.round((generic / (branded + generic)) * 100) : 50
+  return {
+    branded,
+    generic,
+    retailMarkupAmount: difference,
+    brandedShare: branded ? 100 - genericShare : 50,
+    genericShare,
+    savingsPercent: branded ? Math.max(0, Math.round((difference / branded) * 100)) : 0,
+  }
+}

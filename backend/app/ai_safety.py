@@ -3,6 +3,32 @@ from __future__ import annotations
 import unicodedata
 
 
+LIFESTYLE_INTERACTION_RULES = {
+    "Alcohol": ("MAJOR", "Alcohol can intensify sedation or impair judgement with some medicines. Confirm with a pharmacist or doctor."),
+    "Caffeine / dairy": ("MODERATE", "Caffeine or dairy timing can affect absorption or effects of some medicines. Check the exact pack and pharmacist guidance."),
+    "Driving": ("MODERATE", "Some medicines can cause drowsiness or blurred vision. Do not drive until effects are known and a clinician confirms it is safe."),
+    "Pregnancy / breastfeeding": ("MAJOR", "Pregnancy or breastfeeding requires individual clinician review before medicine use or continuation."),
+    "Kidney / eGFR": ("MODERATE", "Kidney function can change medicine selection and dose. Use only after renal-function review by a clinician."),
+}
+
+
+def evaluate_lifestyle_interactions(salts: list[str], factors: list[str]) -> list[dict[str, str]]:
+    normalized = {unicodedata.normalize("NFKC", str(salt)).strip().casefold() for salt in salts}
+    results = []
+    for factor in factors:
+        rule = LIFESTYLE_INTERACTION_RULES.get(factor)
+        if not rule:
+            continue
+        severity, guidance = rule
+        results.append({
+            "factor": factor,
+            "severity": severity,
+            "guidance": guidance,
+            "basis": "Deterministic safety prompt, not a licensed interaction-database clearance.",
+        })
+    return results
+
+
 EMERGENCY_PHRASES: dict[str, tuple[str, ...]] = {
     "en": (
         "chest pain",

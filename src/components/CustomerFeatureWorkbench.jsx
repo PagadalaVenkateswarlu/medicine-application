@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import ModernSubTabs from './ui/ModernSubTabs'
+import ClinicalFlowMap from './ui/ClinicalFlowMap'
 import { apiRequest, publicApiRequest } from '../lib/api'
 import './AdvancedAiCards.css'
 
@@ -569,6 +570,7 @@ export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = f
       />
 
       {['care', 'guidance', 'mcp'].includes(activeTab) && <div className="specialized-workbench-panel">
+        <ClinicalFlowMap context="customer" />
         <h3 className="specialized-workbench-heading">Optional AI care-data consent</h3>
         <p className="advanced-ai-disclaimer">{demoMode
           ? 'Local previews use synthetic fixtures only; this checkbox is temporary and is not saved. Do not enter diagnoses, symptoms, or dosing instructions.'

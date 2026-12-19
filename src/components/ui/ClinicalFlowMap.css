@@ -1,0 +1,20 @@
+.clinical-flow-map { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--border-subtle); border-radius: 14px; background: var(--bg-surface); }
+.clinical-flow-map-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.clinical-flow-map-heading > div { display: grid; gap: 3px; }
+.clinical-flow-map-heading span { color: var(--text-secondary); font-size: 11px; letter-spacing: .08em; }
+.clinical-flow-map-heading h3 { margin: 0; }
+.clinical-flow-status { padding: 4px 8px; border-radius: 999px; font-size: 11px; text-transform: capitalize; }
+.clinical-flow-status.is-passed, .clinical-flow-status.is-active { background: #15803d; color: #fff; }
+.clinical-flow-status.is-warning { background: #b45309; color: #fff; }
+.clinical-flow-status.is-blocked { background: #b91c1c; color: #fff; }
+.clinical-flow-map-rail { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 18px; overflow-x: auto; padding-bottom: 6px; }
+.clinical-flow-map-step { position: relative; min-width: 150px; }
+.clinical-flow-map-link { position: absolute; z-index: 0; top: 50%; left: -18px; width: 18px; border-top: 2px solid var(--border-subtle); }
+.clinical-flow-map-node { position: relative; z-index: 1; width: 100%; min-height: 112px; display: grid; align-content: start; gap: 6px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-elevated); color: var(--text-primary); text-align: left; }
+.clinical-flow-map-node > span { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 999px; background: var(--bg-surface); }
+.clinical-flow-map-node.is-passed, .clinical-flow-map-node.is-active { border-color: #15803d; }
+.clinical-flow-map-node.is-warning { border-color: #b45309; }
+.clinical-flow-map-node.is-blocked { border-color: #b91c1c; }
+.clinical-flow-map-node[aria-pressed="true"] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.clinical-flow-map-node small { color: var(--text-secondary); }
+.clinical-flow-map-detail { margin: 0; color: var(--text-secondary); }

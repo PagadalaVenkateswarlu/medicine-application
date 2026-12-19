@@ -258,7 +258,7 @@ export default function PlatformAdmin() {
     </>}
     <AdminFeedbackTriagePanel />
     <PharmacovigilanceSignals
-      demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+      demoMode={false}
     />
     <ClinicVerificationAdmin />
   </section>

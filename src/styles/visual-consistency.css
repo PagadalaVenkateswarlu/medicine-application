@@ -602,6 +602,61 @@ html[data-theme="dark"] #root .storefront-prescription-extracted td {
   color: var(--text-primary);
 }
 
+/* Obsidian dark-mode normalization. Keep legacy surfaces opaque and readable,
+   regardless of which component or utility class originally styled them. */
+[data-theme="dark"] :is(.card, .panel, .modal, .table,
+  .storefront-card, .cabinet-card, .health-hub-card,
+  .ui-card, .ui-kpi-card, .stat-card, .data-table,
+  .bg-white) {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-subtle) !important;
+  box-shadow: none !important;
+}
+
+[data-theme="dark"] :is(.bg-slate-50, .bg-slate-100,
+  .surface-raised, .surface-inset) {
+  background-color: var(--bg-elevated) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+[data-theme="dark"] :is(input, select, textarea) {
+  background-color: var(--bg-elevated) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-subtle) !important;
+  color-scheme: dark;
+}
+
+[data-theme="dark"] :is(.card, .panel, .modal, .table, .ui-card,
+  .ui-kpi-card, .stat-card, .data-table) :is(p, span, label, small,
+  dt, dd, th, td, strong, h1, h2, h3, h4, h5, h6) {
+  color: var(--text-primary) !important;
+}
+
+[data-theme="dark"] :is(.text-slate-500, .text-slate-600,
+  .text-slate-700, .text-slate-800, .text-slate-900) {
+  color: var(--text-secondary) !important;
+}
+
+[data-theme="dark"] :is(.border-slate-100, .border-slate-200,
+  .border-slate-300) {
+  border-color: var(--border-subtle) !important;
+}
+
+#root :where([class*="-toolbar"], [class*="-actions"], [class*="-buttons"],
+  .button-group, .button-row, .form-actions, .topbar-actions) {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+#root :where([class*="-toolbar"], [class*="-actions"], [class*="-buttons"],
+  .button-group, .button-row, .form-actions, .topbar-actions) > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
 @media (max-width: 720px) {
   #root :is(.health-hub-dashboard, .awareness-hub, .pharmacy-command-center) {
     padding: 20px 16px;

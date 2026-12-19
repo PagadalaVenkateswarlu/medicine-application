@@ -55,10 +55,10 @@ export function OwnerStaffNavigation({ role, activePage, canAccessPage, onNaviga
       top: 56,
       zIndex: 19,
       display: 'flex',
-      height: 48,
-      minHeight: 48,
+      height: 44,
+      minHeight: 44,
       alignItems: 'stretch',
-      gap: 6,
+      gap: 8,
       margin: 0,
       padding: '0 16px',
       overflowX: 'auto',
@@ -86,7 +86,7 @@ export function OwnerStaffNavigation({ role, activePage, canAccessPage, onNaviga
           alignItems: 'center',
           justifyContent: 'center',
           gap: 8,
-          minHeight: 47,
+          minHeight: 44,
           padding: '0 14px',
           border: 0,
           borderBottom: active ? '2px solid var(--color-primary, #0f766e)' : '2px solid transparent',
@@ -259,10 +259,12 @@ export default function AppShell({
             <MedVBrand compact={isCompactViewport} />
           </a>
           <nav aria-label={t('Public destinations')} style={{ display: 'flex', minWidth: 0, alignItems: 'center', justifyContent: 'flex-end', gap: isCompactViewport ? 5 : 12, overflowX: 'auto', whiteSpace: 'nowrap' }}>
-            <a href="/shop" style={{ color: 'var(--color-primary, #0f766e)', fontSize: isCompactViewport ? 10 : 12, fontWeight: 700, textDecoration: 'none' }}>{t('Find Medicines')}</a>
-            <a href="/awareness" style={{ color: 'var(--color-primary, #0f766e)', fontSize: isCompactViewport ? 10 : 12, fontWeight: 700, textDecoration: 'none' }}>{t('Medicine Guide')}</a>
+            <a href="/shop" style={{ color: 'var(--color-primary, #0f766e)', fontSize: isCompactViewport ? 10 : 12, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>{t('Medicines')}</a>
+            <a href="/awareness" style={{ color: 'var(--color-primary, #0f766e)', fontSize: isCompactViewport ? 10 : 12, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>{t('Health Conditions')}</a>
             <div className="unified-sos-pill" role="group" aria-label={t('Emergency calls')} style={{ minWidth: 0, gap: 0 }}>
+              <span style={{ fontSize: isCompactViewport ? 9 : 11, fontWeight: 750 }}>{t('SOS')}</span>
               <a href="tel:112" aria-label={t('Call emergency services at 112')}>112</a>
+              <span aria-hidden="true">/</span>
               <a href="tel:108" aria-label={t('Call ambulance at 108')}>108</a>
             </div>
             <a href="/account#customer-account" className="unified-sign-in-button" style={{ minHeight: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '0 10px', borderRadius: 9, color: '#fff', background: 'var(--color-primary, #0f766e)', fontSize: 11, fontWeight: 750, textDecoration: 'none' }}>{t('Sign In')}</a>
@@ -319,9 +321,9 @@ export default function AppShell({
               top: 56,
               zIndex: 49,
               display: 'flex',
-              height: 48,
+              height: 44,
               alignItems: 'stretch',
-              gap: 6,
+              gap: 8,
               padding: '0 12px',
               overflowX: 'auto',
               borderBottom: '1px solid var(--color-border, #e2e8f0)',

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Camera, HeartPulse, ShieldCheck } from 'lucide-react'
+import { Camera, ChevronRight, CircleHelp, FileText, HeartPulse, Languages, ShieldCheck, Users } from 'lucide-react'
+import { signOut as identityPlatformSignOut } from '@firebase/auth'
 import { KpiStatCard, ModernSubTabs, StatusBadge, SlideOverDrawer } from '../components/ui/DashboardPrimitives'
 import MedicineCabinet from '../MedicineCabinet'
 import CaregiverAndSosPanel from '../components/CaregiverAndSosPanel'
@@ -14,16 +15,16 @@ import VisionPillScanner from '../components/VisionPillScanner'
 import PushNotificationsOptIn from '../components/PushNotificationsOptIn'
 import { apiRequest } from '../lib/api'
 import { identityPlatformAuth } from '../lib/identityPlatform'
-import { getDevAuthUser } from '../lib/devAuth'
+import { clearDevAuthSession, getDevAuthUser } from '../lib/devAuth'
 import { isLocalDemoEnabled, isLocalDemoMode } from '../lib/localDemoMode'
 import { pushAppView } from '../utils/platformNavigation'
 import './HealthHubDashboard.css'
 
 const tabs = [
-  { id: 'cabinet', label: 'Cabinet & Daily Doses' },
-  { id: 'labs', label: 'Lab Ranges & Reports' },
+  { id: 'cabinet', label: 'Daily Doses & Voice Log' },
+  { id: 'labs', label: 'Lab Ranges & Rx Vault' },
   { id: 'sos', label: 'Family & Emergency SOS' },
-  { id: 'privacy', label: 'AI Care & Privacy' },
+  { id: 'privacy', label: 'Privacy & Consents' },
 ]
 
 export default function HealthHubDashboard({ childrenSlots = {} }) {
@@ -259,9 +260,43 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
     pushAppView({ tab: id, workspace: 'health-hub' })
   }
 
+  async function signOut() {
+    if (devUser) clearDevAuthSession()
+    if (identityPlatformAuth) await identityPlatformSignOut(identityPlatformAuth)
+    window.location.replace('/account')
+  }
+
   const reminderCount = useMemo(() => reminderLog.filter((entry) =>
     entry?.status === 'Taken'
   ).length, [reminderLog])
+  const adherenceScore = useMemo(() => {
+    const recent = reminderLog.slice(-7)
+    if (!recent.length) return null
+    const scheduled = recent.filter((entry) => entry?.status).length
+    if (!scheduled) return null
+    return Math.round((recent.filter((entry) => entry.status === 'Taken').length / scheduled) * 100)
+  }, [reminderLog])
+  const adherenceStreak = useMemo(() => {
+    const takenDates = new Set(reminderLog
+      .filter((entry) => entry?.status === 'Taken')
+      .map((entry) => {
+        const raw = entry.taken_at || entry.completed_at || entry.updated_at || entry.created_at
+        const date = raw ? new Date(raw) : null
+        return date && !Number.isNaN(date.getTime()) ? date.toISOString().slice(0, 10) : null
+      })
+      .filter(Boolean))
+    if (!takenDates.size) return 0
+    let count = 0
+    const cursor = new Date()
+    for (;;) {
+      const key = cursor.toISOString().slice(0, 10)
+      if (!takenDates.has(key)) break
+      count += 1
+      cursor.setUTCDate(cursor.getUTCDate() - 1)
+    }
+    return count
+  }, [reminderLog])
+  const wellnessPoints = Math.min(100, reminderCount * 10)
 
   async function runErasureDryRun() {
     if (!window.confirm('Run a DPDP erasure dry run? No account data is deleted when the server is in dry-run mode.')) return
@@ -355,6 +390,39 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
           </button>
         </div>
       </header>
+
+      <section className="health-hub-streak-banner" aria-label="Wellness and adherence summary">
+        <div>
+          <span>7-DAY ADHERENCE</span>
+          <strong>{adherenceScore == null ? 'No logs yet' : `${adherenceScore}%`}</strong>
+          <small>{reminderCount ? `${reminderCount} doses recorded` : 'Confirm doses to begin tracking'}</small>
+        </div>
+        <div className="health-hub-streak-actions">
+          <span className="health-hub-streak-badge">Streak · {adherenceStreak} day{adherenceStreak === 1 ? '' : 's'}</span>
+          <span className="health-hub-streak-badge">{wellnessPoints} PTS</span>
+          <button type="button" onClick={() => selectTab('cabinet')}>Log dose</button>
+          <button type="button" onClick={() => setSosOpen(true)}>SOS</button>
+        </div>
+      </section>
+
+      <nav className="health-hub-profile-settings" aria-label="Health profile and settings">
+        {[
+          { label: 'My Prescriptions', href: '/cabinet', Icon: FileText },
+          { label: 'Family Profiles', href: '/health-hub?tab=sos', Icon: Users },
+          { label: 'DPDP Privacy Log', href: '/health-hub?tab=privacy', Icon: ShieldCheck },
+          { label: 'Language & Text Size', href: '/account', Icon: Languages },
+          { label: 'Help & SOS', href: '/health-hub?tab=sos', Icon: CircleHelp },
+        ].map(({ label, href, Icon }) => (
+          <a href={href} key={label}>
+            <span className="health-hub-settings-icon"><Icon size={18} aria-hidden="true" /></span>
+            <strong>{label}</strong>
+            <ChevronRight size={18} aria-hidden="true" />
+          </a>
+        ))}
+        <button type="button" className="health-hub-signout" onClick={() => void signOut()}>
+          Sign Out
+        </button>
+      </nav>
 
       <section className="health-hub-kpis" aria-label="Health hub metrics">
         <KpiStatCard label="Private cabinet items" value={cabinetItems.length} delta={cabinetItems.length ? 'Private' : 'Empty'} deltaTone="safe" caption="Consent-protected" onClick={() => selectTab('cabinet')} />

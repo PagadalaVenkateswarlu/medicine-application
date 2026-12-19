@@ -562,3 +562,160 @@
     padding: 15px;
   }
 }
+
+.awareness-price-compare {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.awareness-price-compare-heading,
+.awareness-price-range-labels,
+.awareness-comparison-cards {
+  display: flex;
+  gap: 12px;
+}
+
+.awareness-price-compare-heading {
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.awareness-price-search {
+  max-width: 720px;
+}
+
+.awareness-price-comparison {
+  display: grid;
+  gap: 14px;
+}
+
+.awareness-price-range {
+  position: relative;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+}
+
+.awareness-price-range-labels {
+  justify-content: space-between;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.awareness-price-range-labels strong {
+  display: block;
+  color: var(--text-primary);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.awareness-price-range-track {
+  position: relative;
+  height: 8px;
+  margin: 18px 8px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border-subtle) 75%, var(--bg-canvas));
+}
+
+.awareness-price-range-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.awareness-price-range-low {
+  position: absolute;
+  top: 10px;
+  transform: translateX(-50%);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.awareness-savings-badge {
+  display: inline-flex;
+  margin-top: 18px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #15803d;
+  color: #fff;
+  font-size: 12px;
+}
+
+.awareness-price-alert-toggle {
+  min-height: 44px;
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-weight: 750;
+}
+
+.awareness-price-alert-toggle.is-on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-surface));
+}
+
+.awareness-comparison-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.awareness-comparison-card {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--bg-surface);
+}
+
+.awareness-comparison-card.is-branded {
+  border-top: 3px solid var(--accent);
+}
+
+.awareness-comparison-card > span {
+  color: var(--text-secondary);
+  font-size: 10px;
+  letter-spacing: .08em;
+}
+
+.awareness-comparison-card h3 {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.awareness-comparison-card p,
+.awareness-comparison-card small {
+  color: var(--text-secondary);
+}
+
+.awareness-comparison-card strong {
+  color: var(--text-primary);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 620px) {
+  .awareness-price-compare-heading,
+  .awareness-price-range-labels {
+    flex-direction: column;
+  }
+
+  .awareness-price-compare {
+    padding: 16px;
+  }
+}
