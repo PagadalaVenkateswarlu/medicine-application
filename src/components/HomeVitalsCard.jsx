@@ -3,15 +3,20 @@ import { apiRequest } from '../lib/api'
 import BiomarkerRangeBars from './BiomarkerRangeBars'
 import './AdvancedAiCards.css'
 
+const localDemoDataEnabled = import.meta.env.VITE_DEMO_BUILD === 'true'
+  && import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
+  && import.meta.env.VITE_DEV_AUTH_BYPASS === 'true'
+
 export default function HomeVitalsCard({
   isAuthenticated,
-  demoMode = false,
+  demoMode: requestedDemoMode = false,
   reportedTests = [],
   reportedTestsLoading = false,
   reportedTestsError = '',
   reportedTestsNote = '',
   userId,
 }) {
+  const demoMode = localDemoDataEnabled && requestedDemoMode
   const [deviceType, setDeviceType] = useState('glucometer')
   const [values, setValues] = useState({})
   const [history, setHistory] = useState([])
@@ -191,7 +196,7 @@ export default function HomeVitalsCard({
         </>}
         {deviceType === 'pulse_oximeter' && <label>SpO₂ (%)<input required type="number" min="0" max="100" step="0.1" value={values.spo2_pct || ''} disabled={demoMode && !healthTrackerConsent || saving} onChange={(event) => setField('spo2_pct', event.target.value)} /></label>}
         <button type="submit" className="advanced-ai-secondary-button" disabled={saving || demoMode && !healthTrackerConsent || !isAuthenticated}>{saving ? 'Saving…' : 'Save reading'}</button>
-        <button type="button" className="advanced-ai-secondary-button" disabled={saving || demoMode && !healthTrackerConsent || !isAuthenticated} onClick={() => void runSyntheticOcrFixture()}>Use synthetic device-screen sample</button>
+        {demoMode && <button type="button" className="advanced-ai-secondary-button" disabled={saving || !healthTrackerConsent || !isAuthenticated} onClick={() => void runSyntheticOcrFixture()}>Use synthetic device-screen sample</button>}
       </form>
       {error && <p className="advanced-ai-error" role="alert">{error}</p>}
       {result?.emergency_warning && (

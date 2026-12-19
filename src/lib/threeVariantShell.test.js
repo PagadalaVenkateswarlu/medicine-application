@@ -10,8 +10,11 @@ test('customer dashboard uses one compact tab set and keeps mobile safe-area lay
     readFile(new URL('../Storefront.css', import.meta.url), 'utf8'),
     readFile(new URL('../Storefront.jsx', import.meta.url), 'utf8'),
   ])
-  for (const href of ['/shop', '/orders', '/health-hub', '/account']) {
-    assert.match(navigation, new RegExp(`href: '${href.replaceAll('/', '\\/')}'`))
+  for (const href of ['/shop', '/shop?page=pharmacies', '/orders', '/cabinet', '/health-hub', '/account']) {
+    assert.ok(navigation.includes(`href: '${href}'`), `navigation should link to ${href}`)
+  }
+  for (const destination of ['Shop', 'Pharmacies', 'Orders', 'Cabinet', 'Health', 'Account']) {
+    assert.match(navigation, new RegExp(`label: '${destination}'`))
   }
   assert.match(navigation, /className="unified-mobile-tabbar"/)
   assert.match(shell, /showCustomerNavigation && isCompactViewport && <BottomNav \/>/)
@@ -55,8 +58,10 @@ test('unified shell provides authenticated role tabs and minimal logged-out cont
   assert.match(shell, /Icon: ShieldCheck/)
   assert.match(shell, /Icon: BarChart3/)
   assert.match(shell, /authenticated = Boolean\(user && \(user\.emailVerified === true \|\| user\.phoneNumber \|\| isDevAuthUser\(user\)\)\)/)
+  assert.match(shell, /showCustomerNavigation = isConsumerShell && \(role === undefined \|\| role === 'customer'\)/)
   assert.match(shell, /showCustomerNavigation && !isCompactViewport/)
   assert.match(shell, /showCustomerNavigation && isCompactViewport && <BottomNav \/>/)
+  assert.match(shellCss, /@media \(min-width: 701px\) and \(max-width: 767px\) \{\s*\.unified-mobile-tabbar \{\s*display: flex;/)
   assert.match(shell, /gridTemplateColumns: 'auto minmax\(0, 1fr\)'/)
   assert.match(shell, /!authenticated && !hideConsumerHeader && \([\s\S]*t\('Medicines'\)[\s\S]*t\('Health Conditions'\)[\s\S]*href="\/account#customer-account"[\s\S]*Sign In/)
   assert.match(app, /<OwnerStaffNavigation[\s\S]*?role=\{authRole\}[\s\S]*?canAccessPage=\{\(page\) => staffCanAccessPage\(page, staffPermissions\)\}/)
@@ -129,8 +134,7 @@ test('consumer Back row, language menu, and location landing align across shared
   const backRowIndex = shell.indexOf('className="unified-consumer-back-row"', shellHeaderEnd)
   assert.ok(shellHeaderEnd >= 0 && backRowIndex > shellHeaderEnd)
   const mobileShellStart = shell.indexOf('showCustomerNavigation && isCompactViewport && <BottomNav />')
-  const mobileBackRowIndex = shell.indexOf('className="unified-consumer-back-row"', mobileShellStart)
-  assert.ok(mobileShellStart >= 0 && mobileBackRowIndex > mobileShellStart)
+  assert.ok(mobileShellStart > backRowIndex)
   assert.match(shellCss, /\.unified-consumer-header \.storefront-language-menu \{\s*top: calc\(100% \+ 66px\);/)
   assert.match(languageSelector, /import '\.\/LanguageSelector\.css'/)
   assert.match(languageCss, /\.storefront-language-menu \{\s*position: absolute;[\s\S]*?max-height: min\(320px, 45vh\);[\s\S]*?overflow-y: auto;/)
@@ -182,7 +186,7 @@ test('compact shared footer does not advertise payment options that are not enab
   assert.match(footer, /No online payment/)
 })
 
-test('consumer website footer shows honest mobile app store badges', async () => {
+test('consumer website footer exposes existing and added customer feature links', async () => {
   const [shell, footer, footerCss] = await Promise.all([
     readFile(new URL('../components/layout/AppShell.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../components/layout/SiteFooter.jsx', import.meta.url), 'utf8'),
@@ -192,7 +196,26 @@ test('consumer website footer shows honest mobile app store badges', async () =>
   assert.match(footer, /app-site-footer-brand-row/)
   assert.match(footer, /Pharmacy Directory/)
   assert.match(footer, /Medicine guide/)
+  assert.doesNotMatch(footer, /app-site-footer-feature-actions/)
+  assert.ok(footer.indexOf('app-site-footer-brand-row') < footer.indexOf('app-site-footer-links'))
+  assert.match(footer, /app-site-footer-social-icons/)
+  assert.match(footer, /app-site-footer-downloads/)
+  for (const label of ['Facebook', 'Instagram', 'X', 'LinkedIn', 'YouTube', 'Telegram', 'Apple App Store', 'Google Play']) {
+    assert.ok(footer.includes(label), `footer should show the ${label} control`)
+  }
+  assert.match(footer, /src="\/images\/brand-icons\/app-store-badge\.svg"/)
+  assert.match(footer, /src="\/images\/brand-icons\/google-play-badge\.png"/)
+  assert.match(footer, /button key=\{label\} type="button" disabled/)
+  assert.match(footer, /button type="button" disabled aria-label="Apple App Store download unavailable until app release"/)
+  assert.match(footer, /button type="button" disabled aria-label="Google Play download unavailable until app release"/)
+  for (const href of ['/shop?page=pharmacies', '/shop', '/awareness', '/orders', '/cabinet', '/health-hub', '/account', '/store', 'tel:112', 'tel:108']) {
+    assert.ok(footer.includes(href), `footer should link to ${href}`)
+  }
+  for (const title of ['Explore', 'Tools', 'Company', 'Help & policies', 'Health & safety']) {
+    assert.ok(footer.includes(title), `footer should keep the ${title} group`)
+  }
   assert.match(footerCss, /\.app-site-footer-links \{[\s\S]*?grid-template-columns/)
+  assert.match(footerCss, /\.app-site-footer-resource-row \{\s*display: grid;/)
 })
 
 test('pharmacy directory filters align with the left edge of the results column', async () => {

@@ -7,6 +7,10 @@ import StoreDemandForecast from '../components/StoreDemandForecast'
 import StoreComplianceAudit from '../components/StoreComplianceAudit'
 import './PharmacyCommandCenter.css'
 
+const localDemoDataEnabled = import.meta.env.VITE_DEMO_BUILD === 'true'
+  && import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
+  && import.meta.env.VITE_DEV_AUTH_BYPASS === 'true'
+
 function daysUntilExpiry(value) {
   if (!value) return null
   const text = String(value).trim()
@@ -77,8 +81,9 @@ export default function PharmacyCommandCenter({
   onCounterSale,
   onNavigate,
   canManagePharmacistActions = true,
-  isDemoMode = false,
+  isDemoMode: requestedDemoMode = false,
 }) {
+  const isDemoMode = localDemoDataEnabled && requestedDemoMode
   const [today] = useState(() => {
     const date = new Date()
     date.setHours(0, 0, 0, 0)

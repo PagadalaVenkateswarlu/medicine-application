@@ -5,6 +5,9 @@ import { apiRequest, publicApiRequest } from '../lib/api'
 import './AdvancedAiCards.css'
 
 const CONSENT_NOTICE = 'customer-feature-workbench-v1'
+const localDemoDataEnabled = import.meta.env.VITE_DEMO_BUILD === 'true'
+  && import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
+  && import.meta.env.VITE_DEV_AUTH_BYPASS === 'true'
 const tabs = [
   ['care', 'Care coordination'],
   ['guidance', 'Cited guidance'],
@@ -78,7 +81,14 @@ function GenericComparisonTable({ value, catalogSelection }) {
   )
 }
 
-export default function CustomerFeatureWorkbench({ isAuthenticated, demoMode = false, medicines = [], stores = [], tabGroup = 'all' }) {
+export default function CustomerFeatureWorkbench({
+  isAuthenticated,
+  demoMode: requestedDemoMode = false,
+  medicines = [],
+  stores = [],
+  tabGroup = 'all',
+}) {
+  const demoMode = localDemoDataEnabled && requestedDemoMode
   const visibleTabs = tabGroups[tabGroup] || tabs
   const [activeTab, setActiveTab] = useState(() => {
     const requestedTab = new URLSearchParams(window.location.search).get('tab')

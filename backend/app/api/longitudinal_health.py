@@ -15,7 +15,12 @@ from sqlalchemy.orm import Session
 from app.auth import AuthenticatedUser, require_customer
 from app.core.kms_crypto import field_encryptor
 from app.database import get_customer_db
-from app.feature_flags import feature_enabled, require_feature
+from app.feature_flags import (
+    feature_enabled,
+    require_feature,
+    require_synthetic_test_identity,
+    synthetic_test_environment,
+)
 from app.api.home_vitals import decode_vital_values
 
 router = APIRouter(prefix="/api/health", tags=["health timeline"])
@@ -75,6 +80,17 @@ def _synthetic_trend_fixture(now: datetime) -> list[dict[str, object]]:
             "biomarkers": {"egfr": 86.0, "hba1c": 5.8},
         },
     ]
+
+
+def _synthetic_trend_fixture_for_test_user(
+    now: datetime,
+    timeline_count: int,
+    user: AuthenticatedUser,
+) -> list[dict[str, object]]:
+    if timeline_count >= 2 or not synthetic_test_environment():
+        return []
+    require_synthetic_test_identity(user)
+    return _synthetic_trend_fixture(now)
 
 
 def _recorded_taken_pct(taken: int, total: int) -> float | None:
@@ -200,7 +216,11 @@ def get_longitudinal_summary(
         latest_vitals_by_device.setdefault(str(reading["device_type"]), reading)
 
     now = datetime.now(timezone.utc)
-    synthetic_fixture = _synthetic_trend_fixture(now) if len(timeline) < 2 else []
+    synthetic_fixture = _synthetic_trend_fixture_for_test_user(
+        now,
+        len(timeline),
+        user,
+    )
     return {
         "timeline": timeline,
         "synthetic_trend_fixture": synthetic_fixture,

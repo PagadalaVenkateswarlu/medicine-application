@@ -18,7 +18,6 @@ from app.database import get_tenant_db
 router = APIRouter(prefix="/api/store/analytics", tags=["store analytics"])
 _FORECAST_DAYS = 7
 _STOCKOUT_WINDOW_DAYS = 5
-_SYNTHETIC_DAILY_BASELINE = 1.0
 _TOPIC_TERMS = {
     "fever": (
         "fever", "malaria", "dengue", "chikungunya", "mosquito",
@@ -133,16 +132,12 @@ def build_demand_forecast(
     history_days: int,
 ) -> list[dict[str, object]]:
     divisor = max(1, min(_FORECAST_DAYS, history_days))
-    short_history = history_days < _FORECAST_DAYS
     forecasts: list[dict[str, object]] = []
     for medicine in medicines:
         medicine_id = int(medicine["id"])
         available_stock = max(0, int(medicine["stock"]) - int(medicine["reserved_qty"]))
         units = max(0, units_sold.get(medicine_id, 0))
         daily_burn_rate = units / divisor
-        used_synthetic_baseline = short_history and units == 0
-        if used_synthetic_baseline:
-            daily_burn_rate = _SYNTHETIC_DAILY_BASELINE
         if daily_burn_rate <= 0:
             continue
         days_until_stockout = available_stock / daily_burn_rate
@@ -160,7 +155,7 @@ def build_demand_forecast(
                 "daily_burn_rate": round(daily_burn_rate, 2),
                 "days_until_stockout": round(days_until_stockout, 1),
                 "suggested_reorder_qty": suggested_reorder_qty,
-                "synthetic_baseline": used_synthetic_baseline,
+                "synthetic_baseline": False,
             }
         )
     return sorted(
@@ -256,7 +251,7 @@ def get_demand_forecast(
     if not medicines:
         return {
             "history_days": history_days,
-            "synthetic_baseline": history_days < _FORECAST_DAYS,
+            "synthetic_baseline": False,
             "forecasts": [],
             "disclaimer": "No medicines are recorded for this store.",
         }
@@ -331,20 +326,15 @@ def get_demand_forecast(
         for row in refill_rows
         if row["medicine_id"] is not None
     ]
-    uses_synthetic_baseline = history_days < _FORECAST_DAYS and any(
-        int(medicine["id"]) not in units_sold or units_sold[int(medicine["id"])] <= 0
-        for medicine in medicines
-    )
     return {
         "history_days": history_days,
-        "synthetic_baseline": uses_synthetic_baseline,
+        "synthetic_baseline": False,
         "forecasts": forecasts,
         "anonymized_refill_demand": depletion_demand,
         "disclaimer": (
-            "Forecasts use a clearly synthetic one-unit-per-day baseline for SKUs without recorded demand "
-            "when the store has less than seven days of history. They are operational estimates, not purchase orders."
-            if uses_synthetic_baseline
-            else "Forecasts use recorded sales and confirmed or completed online-order quantities; they are not purchase orders."
+            "Forecasts use recorded sales and confirmed or completed online-order quantities only. "
+            "Products without recorded demand are omitted; insufficient history is not imputed. "
+            "These are operational estimates, not purchase orders."
         ),
     }
 

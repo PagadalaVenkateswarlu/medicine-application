@@ -2,8 +2,13 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { fileURLToPath } from 'node:url'
 
-export default defineConfig({
+const productionLocalOnlyStub = fileURLToPath(
+  new URL('./src/lib/productionLocalOnlyStubs.js', import.meta.url),
+)
+
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
@@ -33,6 +38,17 @@ export default defineConfig({
       },
     }),
   ],
+  resolve: {
+    alias: mode === 'production'
+      ? [
+          { find: /.+\/devAuth(?:\.js)?$/, replacement: productionLocalOnlyStub },
+          { find: /.+\/localDemoApi(?:\.js)?$/, replacement: productionLocalOnlyStub },
+          { find: /.+\/localDemoData(?:\.js)?$/, replacement: productionLocalOnlyStub },
+          { find: /.+\/demoDiagnosticCategories(?:\.js)?$/, replacement: productionLocalOnlyStub },
+          { find: /.+\/demoDiagnosticListings(?:\.js)?$/, replacement: productionLocalOnlyStub },
+        ]
+      : [],
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,
@@ -55,4 +71,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

@@ -3,6 +3,10 @@ import ModernSubTabs from './ui/ModernSubTabs'
 import { apiRequest } from '../lib/api'
 import './AdvancedAiCards.css'
 
+const localDemoDataEnabled = import.meta.env.VITE_DEMO_BUILD === 'true'
+  && import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
+  && import.meta.env.VITE_DEV_AUTH_BYPASS === 'true'
+
 const tabs = [
   ['erp', 'POS / ERP stock sync'],
   ['copilot', 'Pharmacist verification'],
@@ -17,7 +21,12 @@ function ResponsePanel({ value }) {
   return value && <pre className="specialized-workbench-output" role="status">{JSON.stringify(value, null, 2)}</pre>
 }
 
-export default function StoreOperationsWorkbench({ medicines = [], demoMode = false, initialTab }) {
+export default function StoreOperationsWorkbench({
+  medicines = [],
+  demoMode: requestedDemoMode = false,
+  initialTab,
+}) {
+  const demoMode = localDemoDataEnabled && requestedDemoMode
   const [activeTab, setActiveTab] = useState(() => {
     if (initialTab && ['erp', 'copilot', 'shipments'].includes(initialTab)) return initialTab
     const tab = new URL(window.location.href).searchParams.get('tool')

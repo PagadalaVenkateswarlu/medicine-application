@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, FileUp, ShoppingCart } from 'lucide-react'
 import { apiRequest } from '../lib/api'
-import { isLocalDemoMode } from '../lib/localDemoMode'
 import { useLocalization } from '../lib/localization'
 import { SlideOverDrawer } from './ui/DashboardPrimitives'
+
+const demoMode = import.meta.env.VITE_DEMO_BUILD === 'true'
+  && import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
+  && import.meta.env.VITE_DEV_AUTH_BYPASS === 'true'
 
 function getSyntheticForecast() {
   return {
@@ -24,7 +27,6 @@ function getSyntheticForecast() {
 
 export default function StoreDemandForecast() {
   const { t } = useLocalization()
-  const [demoMode] = useState(isLocalDemoMode)
   const [demandForecast, setDemandForecast] = useState(() => demoMode ? getSyntheticForecast() : null)
   const [forecastLoading, setForecastLoading] = useState(() => !demoMode)
   const [forecastError, setForecastError] = useState('')
@@ -69,7 +71,7 @@ export default function StoreDemandForecast() {
         if (active) setVelocityLoading(false)
       })
     return () => { active = false }
-  }, [demoMode])
+  }, [])
 
   const realForecastRows = (demandForecast?.forecasts || []).filter((item) => !item.synthetic_baseline)
   const velocityTotal = ['fast', 'slow', 'dead', 'unclassified']

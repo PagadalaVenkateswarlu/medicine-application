@@ -2,25 +2,7 @@ import { useState } from 'react'
 import { apiRequest } from '../lib/api'
 import './AdvancedAiCards.css'
 
-const syntheticReport = {
-  report_type: 'PvPI_DRAFT_SIGNAL_REPORT',
-  synthetic: true,
-  pii_included: false,
-  minimum_cluster_size: 2,
-  signals: [{
-    signal_type: 'ADVERSE_REACTION_CLUSTER',
-    salt: 'Synthetic test salt',
-    batch_number: 'SYN-TEST-BATCH',
-    report_count: 2,
-    time_window_days: 30,
-    cdsco_recall_link: null,
-    pii_included: false,
-    synthetic: true,
-  }],
-  disclaimer: 'Synthetic example only. Preliminary, PII-free draft signals require qualified human review; not a causality finding or regulatory report.',
-}
-
-export default function PharmacovigilanceSignals({ demoMode = false }) {
+export default function PharmacovigilanceSignals() {
   const [report, setReport] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -30,7 +12,7 @@ export default function PharmacovigilanceSignals({ demoMode = false }) {
     setError('')
     setReport(null)
     try {
-      setReport(demoMode ? syntheticReport : await apiRequest('/api/admin/pharmacovigilance/signals'))
+      setReport(await apiRequest('/api/admin/pharmacovigilance/signals'))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'PvPI draft signals could not be loaded.')
     } finally {
@@ -45,7 +27,6 @@ export default function PharmacovigilanceSignals({ demoMode = false }) {
           <span className="advanced-ai-eyebrow">PLATFORM ADMIN · HUMAN REVIEW REQUIRED</span>
           <h2 id="pv-signals-title">PvPI pharmacovigilance draft signals</h2>
         </div>
-        {demoMode && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
       </div>
       <p className="advanced-ai-disclaimer">PII-free cluster summaries only. Live access requires platform-admin authorization and an MFA claim; signals are not proof of causality or a regulatory report.</p>
       <button className="advanced-ai-secondary-button" type="button" onClick={() => void loadSignals()} disabled={loading}>

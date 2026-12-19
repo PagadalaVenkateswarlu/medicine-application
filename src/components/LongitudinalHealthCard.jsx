@@ -3,6 +3,10 @@ import { apiRequest } from '../lib/api'
 import BiomarkerRangeBars from './BiomarkerRangeBars'
 import './AdvancedAiCards.css'
 
+const localDemoDataEnabled = import.meta.env.VITE_DEMO_BUILD === 'true'
+  && import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
+  && import.meta.env.VITE_DEV_AUTH_BYPASS === 'true'
+
 const demoSummary = {
   timeline: [],
   synthetic_trend_fixture: [
@@ -39,13 +43,14 @@ function biomarkerValue(record, key) {
 
 export default function LongitudinalHealthCard({
   isAuthenticated,
-  demoMode = false,
+  demoMode: requestedDemoMode = false,
   reportedTests = [],
   reportedTestsLoading = false,
   reportedTestsError = '',
   reportedTestsNote = '',
   userId,
 }) {
+  const demoMode = localDemoDataEnabled && requestedDemoMode
   const [summary, setSummary] = useState(demoMode ? demoSummary : null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(isAuthenticated && !demoMode)

@@ -10,18 +10,43 @@
   padding: 14px clamp(16px, 2.4vw, 36px) 12px;
 }
 
+.app-site-footer-intro {
+  max-width: 100ch;
+  margin: 0 0 14px;
+  color: var(--color-muted);
+  font-size: .76rem;
+  line-height: 1.5;
+}
+
 .app-site-footer-links {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px 24px;
+  padding-bottom: clamp(140px, 14vw, 190px);
+}
+
+.app-site-footer-resource-row {
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) minmax(0, 4fr);
+  align-items: start;
+  gap: 20px;
 }
 
 .app-site-footer-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   cursor: pointer;
 }
 
 .app-site-footer-group > summary h2 {
   margin: 0 0 6px;
+}
+
+.app-site-footer-group > summary svg {
+  flex: 0 0 auto;
+  color: var(--color-primary);
 }
 
 @media (min-width: 761px) {
@@ -73,12 +98,14 @@
 
 .app-site-footer-downloads {
   display: grid;
-  justify-items: center;
-  gap: 10px;
-  margin-top: 14px;
-  padding: 14px 12px;
-  border-top: 1px solid var(--color-line);
-  text-align: center;
+  justify-items: stretch;
+  gap: 12px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  text-align: left;
 }
 
 .app-site-footer-downloads h2 {
@@ -93,23 +120,23 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 .app-site-footer-store-badges button {
-  display: inline-flex;
-  width: 200px;
-  height: 78px;
-  min-width: 0;
-  min-height: 0;
+  flex: 1 1 145px;
+  width: 100%;
+  max-width: 180px;
+  height: 74px;
+  min-width: 130px;
+  min-height: 74px;
+  display: flex;
   align-items: center;
   justify-content: center;
   padding: 0;
   border: 0;
-  border-radius: 0;
   background: transparent;
-  opacity: 1;
+  opacity: .68;
 }
 
 .app-site-footer-store-badges button:disabled {
@@ -118,17 +145,29 @@
 
 .app-site-footer-store-badges img {
   display: block;
-  width: auto;
+  width: 100%;
+  height: auto;
+  max-height: 100%;
   object-fit: contain;
 }
 
-.app-site-footer-apple-badge {
-  height: 52px;
+.app-site-footer-store-badges button:last-child img {
+  /* The Google Play PNG includes transparent side padding absent from the SVG. */
+  width: 115%;
+  max-width: none;
+  max-height: none;
 }
 
-.app-site-footer-google-badge {
-  width: 200px;
-  height: auto;
+.app-site-footer-illustration {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: clamp(140px, 14vw, 190px);
+  border-radius: 20px;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
 }
 
 .app-site-footer-downloads > p {
@@ -136,6 +175,50 @@
   color: var(--color-muted);
   font-size: .72rem;
   line-height: 1.4;
+}
+
+.app-site-footer-brand-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.app-site-footer-social-icons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-site-footer-social-icons button {
+  width: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  color: var(--color-primary-dark);
+  background: var(--color-primary-soft);
+  font-size: .85rem;
+  font-weight: 800;
+  opacity: .65;
+}
+
+.app-site-footer-social-icons button:disabled {
+  cursor: not-allowed;
+}
+
+.app-site-footer-social-icons button span {
+  line-height: 1;
+}
+
+.app-site-footer-social-icons button img {
+  display: block;
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
 }
 
 .app-site-footer-bottom {
@@ -188,6 +271,34 @@
 }
 
 @media (max-width: 760px) {
+  .app-site-footer-resource-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-site-footer-links {
+    padding-bottom: 0;
+  }
+
+  .app-site-footer-illustration {
+    display: none;
+  }
+
+  .app-site-footer-brand-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .app-site-footer-brand-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px 18px;
+  }
+
+  .app-site-footer-social-icons {
+    flex-wrap: wrap;
+  }
+
   .app-site-footer-links {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px 18px;
@@ -196,7 +307,7 @@
   .app-site-footer-group > summary h2 {
     margin-bottom: 0;
     font-size: .72rem;
-    white-space: nowrap;
+    white-space: normal;
   }
 
   .app-site-footer-group:not([open]) > ul,
@@ -238,7 +349,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 14px;
+  margin: 0 0 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
 }
 
 .app-site-footer-brand {
@@ -256,8 +370,8 @@
 }
 
 .app-site-footer-support-icons a {
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 40px;
+  min-height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -269,5 +383,5 @@
 }
 
 @media (max-width: 760px) {
-  .app-site-footer-brand-row { margin-bottom: 10px; }
+  .app-site-footer-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

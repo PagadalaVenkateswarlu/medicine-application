@@ -9,7 +9,7 @@ import { isLocalDemoBuild } from '../lib/localDemoMode'
 import { KpiStatCard, StatusBadge } from '../components/ui/DashboardPrimitives'
 import ModernSubTabs from '../components/ui/ModernSubTabs'
 import VisionPillScanner from '../components/VisionPillScanner'
-import InteractionCheckerDemo from '../components/InteractionCheckerDemo'
+import InteractionChecker from '../components/InteractionChecker'
 import ReadAloudButton from '../ReadAloudButton'
 import { summarizePriceRange } from '../lib/catalogPriceComparison'
 import './MedicineAwarenessHub.css'
@@ -421,7 +421,7 @@ export default function MedicineAwarenessHub() {
           <KpiStatCard label="Schedule warning" value="H / H1 / X" delta="Pharmacist" deltaTone="caution" caption="Prescription handling may apply." />
         </aside>
 
-        <InteractionCheckerDemo isAuthenticated={customerAuthenticated} />
+        <InteractionChecker isAuthenticated={customerAuthenticated} />
 
         <details className="awareness-literacy">
           <summary>Myth, fact, and safe-disposal guides</summary>

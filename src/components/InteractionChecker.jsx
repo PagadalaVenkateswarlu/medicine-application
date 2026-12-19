@@ -9,7 +9,7 @@ const lifestyleOptions = [
   'Kidney / eGFR',
 ]
 
-export default function InteractionCheckerDemo({ isAuthenticated = false }) {
+export default function InteractionChecker({ isAuthenticated = false }) {
   const [medicineNames, setMedicineNames] = useState([])
   const [draftName, setDraftName] = useState('')
   const [lifestyleFactors, setLifestyleFactors] = useState([])

@@ -3,7 +3,16 @@ import { apiRequest } from '../lib/api'
 import VoiceInputButton from '../VoiceInputButton'
 import './AdvancedAiCards.css'
 
-export default function DoseTimelineCard({ isAuthenticated, demoMode = false, userId }) {
+const localDemoDataEnabled = import.meta.env.VITE_DEMO_BUILD === 'true'
+  && import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
+  && import.meta.env.VITE_DEV_AUTH_BYPASS === 'true'
+
+export default function DoseTimelineCard({
+  isAuthenticated,
+  demoMode: requestedDemoMode = false,
+  userId,
+}) {
+  const demoMode = localDemoDataEnabled && requestedDemoMode
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(isAuthenticated)
   const [reminders, setReminders] = useState([])

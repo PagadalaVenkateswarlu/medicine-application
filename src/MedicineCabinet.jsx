@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { apiRequest } from './lib/api'
-import { isLocalDemoMode } from './lib/localDemoMode'
 import { translateTemplate, useLocalization } from './lib/localization'
 import './MedicineCabinet.css'
+
+const offlineDemoEnabled = import.meta.env.VITE_DEMO_BUILD === 'true'
+  && import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
+  && import.meta.env.VITE_DEV_AUTH_BYPASS === 'true'
 
 const emptyForm = {
   medicine_name: '',
@@ -27,7 +30,7 @@ function reasonMessage(reasons, code) {
 
 export default function MedicineCabinet() {
   const { t } = useLocalization()
-  const offlineDemo = isLocalDemoMode()
+  const offlineDemo = offlineDemoEnabled
   const [items, setItems] = useState([])
   const [detailsExpanded, setDetailsExpanded] = useState(false)
   const [form, setForm] = useState(emptyForm)

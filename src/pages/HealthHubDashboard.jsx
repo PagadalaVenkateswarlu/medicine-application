@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Camera, ChevronRight, CircleHelp, FileText, HeartPulse, Languages, ShieldCheck, Users } from 'lucide-react'
 import { signOut as identityPlatformSignOut } from '@firebase/auth'
 import { KpiStatCard, ModernSubTabs, StatusBadge, SlideOverDrawer } from '../components/ui/DashboardPrimitives'
@@ -7,9 +7,7 @@ import CaregiverAndSosPanel from '../components/CaregiverAndSosPanel'
 import DoseTimelineCard from '../components/DoseTimelineCard'
 import LongitudinalHealthCard from '../components/LongitudinalHealthCard'
 import HomeVitalsCard from '../components/HomeVitalsCard'
-import HealthRecordShareDemo from '../components/HealthRecordShareDemo'
-import MedicalReportDemo from '../components/MedicalReportDemo'
-import InteractionCheckerDemo from '../components/InteractionCheckerDemo'
+import InteractionChecker from '../components/InteractionChecker'
 import CustomerFeatureWorkbench from '../components/CustomerFeatureWorkbench'
 import VisionPillScanner from '../components/VisionPillScanner'
 import PushNotificationsOptIn from '../components/PushNotificationsOptIn'
@@ -26,6 +24,17 @@ const tabs = [
   { id: 'sos', label: 'Family & Emergency SOS' },
   { id: 'privacy', label: 'Privacy & Consents' },
 ]
+
+const HealthRecordShareDemo = import.meta.env.VITE_DEMO_BUILD === 'true'
+  && import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
+  && import.meta.env.VITE_DEV_AUTH_BYPASS === 'true'
+  ? lazy(() => import('../components/HealthRecordShareDemo'))
+  : null
+const MedicalReportDemo = import.meta.env.VITE_DEMO_BUILD === 'true'
+  && import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
+  && import.meta.env.VITE_DEV_AUTH_BYPASS === 'true'
+  ? lazy(() => import('../components/MedicalReportDemo'))
+  : null
 
 export default function HealthHubDashboard({ childrenSlots = {} }) {
   const devUser = getDevAuthUser()
@@ -480,8 +489,12 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
             reportedTestsError={reportedTestsError}
             reportedTestsNote={reportedTestsNote}
           />}
-          <HealthRecordShareDemo isAuthenticated={isAuthenticated} demoMode={demoMode} />
-          <MedicalReportDemo isAuthenticated={isAuthenticated} demoMode={demoMode} />
+          {HealthRecordShareDemo && <Suspense fallback={<p role="status">Loading local demo…</p>}>
+            <HealthRecordShareDemo isAuthenticated={isAuthenticated} demoMode={demoMode} />
+          </Suspense>}
+          {MedicalReportDemo && <Suspense fallback={<p role="status">Loading local demo…</p>}>
+            <MedicalReportDemo isAuthenticated={isAuthenticated} demoMode={demoMode} />
+          </Suspense>}
         </section>
       )}
 
@@ -573,7 +586,7 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
           </section>
           <PushNotificationsOptIn isAuthenticated={isAuthenticated} />
           <CustomerFeatureWorkbench isAuthenticated={isAuthenticated} demoMode={demoMode} tabGroup="ai" />
-          <InteractionCheckerDemo demoMode={demoMode} isAuthenticated={isAuthenticated} />
+          <InteractionChecker isAuthenticated={isAuthenticated} />
           <CustomerFeatureWorkbench isAuthenticated={isAuthenticated} demoMode={demoMode} tabGroup="privacy" />
           <section className="health-hub-audit-panel" aria-labelledby="health-hub-audit-title">
             <header>

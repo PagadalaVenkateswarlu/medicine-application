@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react'
 import { apiRequest } from '../lib/api'
 import './AdvancedAiCards.css'
 
+const localDemoDataEnabled = import.meta.env.VITE_DEMO_BUILD === 'true'
+  && import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
+  && import.meta.env.VITE_DEV_AUTH_BYPASS === 'true'
+
 const demoData = {
   h1: {
     records: [{
@@ -107,9 +111,10 @@ function exportGstr1Draft(records, month) {
 }
 
 export default function StoreComplianceAudit({ demoMode = false, sales = [] }) {
-  const [data, setData] = useState(demoMode ? demoData : null)
+  const localDemoMode = localDemoDataEnabled && demoMode
+  const [data, setData] = useState(localDemoMode ? demoData : null)
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(!demoMode)
+  const [loading, setLoading] = useState(!localDemoMode)
   const [selectedMonth, setSelectedMonth] = useState(localMonthValue)
   const [receiptSettings, setReceiptSettings] = useState({
     form20_license_number: '',
@@ -117,14 +122,14 @@ export default function StoreComplianceAudit({ demoMode = false, sales = [] }) {
     gstin: '',
     upi_vpa: '',
   })
-  const [receiptSettingsLoading, setReceiptSettingsLoading] = useState(!demoMode)
+  const [receiptSettingsLoading, setReceiptSettingsLoading] = useState(!localDemoMode)
   const [receiptSettingsBusy, setReceiptSettingsBusy] = useState(false)
   const [receiptSettingsError, setReceiptSettingsError] = useState('')
   const [receiptSettingsMessage, setReceiptSettingsMessage] = useState('')
   const [confirmSelfReported, setConfirmSelfReported] = useState(false)
 
   useEffect(() => {
-    if (demoMode) return undefined
+    if (localDemoMode) return undefined
     const controller = new AbortController()
     Promise.all([
       apiRequest('/api/store/compliance/h1-register', { signal: controller.signal }),
@@ -136,10 +141,10 @@ export default function StoreComplianceAudit({ demoMode = false, sales = [] }) {
       })
       .finally(() => setLoading(false))
     return () => controller.abort()
-  }, [demoMode])
+  }, [localDemoMode])
 
   useEffect(() => {
-    if (demoMode) return undefined
+    if (localDemoMode) return undefined
     let active = true
     apiRequest('/api/store/compliance/receipt-settings')
       .then((response) => {
@@ -157,7 +162,7 @@ export default function StoreComplianceAudit({ demoMode = false, sales = [] }) {
         if (active) setReceiptSettingsLoading(false)
       })
     return () => { active = false }
-  }, [demoMode])
+  }, [localDemoMode])
 
   async function saveReceiptSettings(event) {
     event.preventDefault()
@@ -213,7 +218,7 @@ export default function StoreComplianceAudit({ demoMode = false, sales = [] }) {
           <span className="advanced-ai-eyebrow">OWNER WORKSPACE · SOURCE DATA LIMITATIONS APPLY</span>
           <h2 id="store-compliance-title">Dispensing & near-expiry review</h2>
         </div>
-        {demoMode && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
+        {localDemoMode && <span className="advanced-ai-badge is-preview">Preview Mode</span>}
       </div>
       {loading && <p role="status">Loading owner-scoped audit records…</p>}
       {error && <p className="advanced-ai-error" role="alert">{error}</p>}
@@ -223,10 +228,10 @@ export default function StoreComplianceAudit({ demoMode = false, sales = [] }) {
             <div><h3 id="receipt-settings-title">Store receipt identifiers</h3><span>Owner-entered, not independently verified</span></div>
           </div>
           {receiptSettingsLoading && <p role="status">Loading private store receipt settings…</p>}
-          {demoMode && <p className="advanced-ai-disclaimer">Receipt settings require the authenticated owner API and are unavailable in local demo mode.</p>}
+          {localDemoMode && <p className="advanced-ai-disclaimer">Receipt settings require the authenticated owner API and are unavailable in local demo mode.</p>}
           {receiptSettingsError && <p className="advanced-ai-error" role="alert">{receiptSettingsError}</p>}
           {receiptSettingsMessage && <p role="status">{receiptSettingsMessage}</p>}
-          {!demoMode && !receiptSettingsLoading && <form className="receipt-settings-form" onSubmit={(event) => void saveReceiptSettings(event)}>
+          {!localDemoMode && !receiptSettingsLoading && <form className="receipt-settings-form" onSubmit={(event) => void saveReceiptSettings(event)}>
             <label>Form 20 drug licence number<input name="form20_license_number" maxLength="80" value={receiptSettings.form20_license_number} onChange={(event) => setReceiptSettings((current) => ({ ...current, form20_license_number: event.target.value }))} /></label>
             <label>Form 21 drug licence number<input name="form21_license_number" maxLength="80" value={receiptSettings.form21_license_number} onChange={(event) => setReceiptSettings((current) => ({ ...current, form21_license_number: event.target.value }))} /></label>
             <label>GSTIN<input name="gstin" maxLength="15" pattern="[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z]Z[0-9A-Za-z]" value={receiptSettings.gstin} onChange={(event) => setReceiptSettings((current) => ({ ...current, gstin: event.target.value }))} /></label>
@@ -257,7 +262,7 @@ export default function StoreComplianceAudit({ demoMode = false, sales = [] }) {
             </article>
           </div>
           <div className="owner-analytics-action-footer">
-            <button type="button" className="advanced-ai-secondary-button" disabled={!monthSales.length || demoMode} onClick={() => exportGstr1Draft(monthSales, selectedMonth)}>Export GSTR-1 draft CSV</button>
+            <button type="button" className="advanced-ai-secondary-button" disabled={!monthSales.length || localDemoMode} onClick={() => exportGstr1Draft(monthSales, selectedMonth)}>Export GSTR-1 draft CSV</button>
           </div>
           <p className="advanced-ai-disclaimer">The optional POS GST slab is owner-entered. The app does not capture tax-inclusive/exclusive price basis, taxable values, or CGST/SGST splits. The CSV includes recorded gross amounts and leaves unavailable tax fields blank; reconcile with your books and a qualified tax professional before filing.</p>
         </section>

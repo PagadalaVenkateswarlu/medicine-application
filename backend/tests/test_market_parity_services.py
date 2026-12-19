@@ -11,6 +11,7 @@ from app.api.orders_and_shipments import (
     _simulated_telemetry,
     _synthetic_drop_coordinates,
 )
+from app.api.longitudinal_health import _synthetic_trend_fixture_for_test_user
 from app.api.store_analytics import build_demand_forecast, build_inventory_velocity
 from app.jobs import cdsco_sync
 from app.jobs.erasure_worker import (
@@ -122,13 +123,13 @@ def test_checkout_safety_uses_latest_encrypted_egfr(monkeypatch):
     assert any("SELECT values_enc" in sql for sql in db.statements)
 
 
-def test_forecast_uses_short_history_baseline_and_unreserved_stock_only():
+def test_forecast_uses_recorded_demand_only_and_unreserved_stock():
     forecasts = build_demand_forecast(
         [
             {"id": 1, "name": "Low stock", "stock": 5, "reserved_qty": 2},
             {"id": 2, "name": "Plenty", "stock": 20, "reserved_qty": 0},
         ],
-        units_sold={},
+        units_sold={1: 3},
         history_days=3,
     )
 
@@ -140,9 +141,26 @@ def test_forecast_uses_short_history_baseline_and_unreserved_stock_only():
             "daily_burn_rate": 1.0,
             "days_until_stockout": 3.0,
             "suggested_reorder_qty": 4,
-            "synthetic_baseline": True,
+            "synthetic_baseline": False,
         }
     ]
+    assert build_demand_forecast(
+        [{"id": 3, "name": "No recorded demand", "stock": 3, "reserved_qty": 0}],
+        units_sold={},
+        history_days=3,
+    ) == []
+
+
+def test_synthetic_health_trend_is_restricted_to_synthetic_test_environments(monkeypatch):
+    now = datetime.now(timezone.utc)
+    user = SimpleNamespace(uid="synthetic-test-user")
+    monkeypatch.setenv("APP_ENV", "production")
+
+    assert _synthetic_trend_fixture_for_test_user(now, 0, user) == []
+
+    monkeypatch.setenv("APP_ENV", "development")
+    assert len(_synthetic_trend_fixture_for_test_user(now, 0, user)) == 2
+    assert _synthetic_trend_fixture_for_test_user(now, 2, user) == []
 
 
 def test_inventory_velocity_uses_recorded_sales_and_marks_short_history_unclassified():

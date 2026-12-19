@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { apiRequest } from './lib/api'
 import ClinicVerificationAdmin from './ClinicVerificationAdmin'
 import PharmacovigilanceSignals from './components/PharmacovigilanceSignals'
-import { isLocalDemoBuild } from './lib/localDemoMode'
 import AdminFeedbackTriagePanel from './components/admin/AdminFeedbackTriagePanel'
 import { formatLocalizedDateTime, useLocalization } from './lib/localization'
 import './PlatformAdmin.css'
@@ -257,9 +256,7 @@ export default function PlatformAdmin() {
       </section>
     </>}
     <AdminFeedbackTriagePanel />
-    <PharmacovigilanceSignals
-      demoMode={false}
-    />
+    <PharmacovigilanceSignals />
     <ClinicVerificationAdmin />
   </section>
 }

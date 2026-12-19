@@ -28,7 +28,9 @@ export { UiAppShell }
 
 const customerDestinations = [
   { label: 'Shop & Compare', href: '/shop', Icon: Store },
+  { label: 'Pharmacies', href: '/shop?page=pharmacies', Icon: Store },
   { label: 'My Orders', href: '/orders', Icon: Package },
+  { label: 'Medicine Cabinet', href: '/cabinet', Icon: Pill },
   { label: 'Health Hub', href: '/health-hub', Icon: HeartPulse },
   { label: 'Account & Privacy', href: '/account', Icon: User },
 ]
@@ -146,7 +148,7 @@ export default function AppShell({
   const [sosOpen, setSosOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const authenticated = Boolean(user && (user.emailVerified === true || user.phoneNumber || isDevAuthUser(user)))
-  const showCustomerNavigation = isConsumerShell && authenticated && (role === undefined || role === 'customer')
+  const showCustomerNavigation = isConsumerShell && (role === undefined || role === 'customer')
 
   useEffect(() => {
     const syncDevUser = () => setDetectedUser(getDevAuthUser() || identityPlatformAuth?.currentUser || null)
@@ -314,44 +316,6 @@ export default function AppShell({
               </div>
             </>
           </header>
-          {showCustomerNavigation && !isCompactViewport && <nav
-            aria-label={t('Customer destinations')}
-            style={{
-              position: 'sticky',
-              top: 56,
-              zIndex: 49,
-              display: 'flex',
-              height: 44,
-              alignItems: 'stretch',
-              gap: 8,
-              padding: '0 12px',
-              overflowX: 'auto',
-              borderBottom: '1px solid var(--color-border, #e2e8f0)',
-              background: 'var(--color-surface, #fff)',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {customerDestinations.map(({ label, href, Icon }) => {
-              const active = window.location.pathname === href
-                || (href === '/health-hub' && ['/health-hub', '/cabinet', '/awareness'].includes(window.location.pathname))
-              return <a key={href} href={href} aria-current={active ? 'page' : undefined} style={{
-                display: 'inline-flex',
-                flex: '0 0 auto',
-                alignItems: 'center',
-                gap: 8,
-                padding: '0 14px',
-                borderBottom: active ? '2px solid var(--color-primary, #0f766e)' : '2px solid transparent',
-                color: active ? 'var(--color-primary, #0f766e)' : 'var(--color-muted, #475569)',
-                fontSize: 13,
-                fontWeight: active ? 750 : 650,
-                textDecoration: 'none',
-              }}>
-                <Icon aria-hidden="true" size={16} />
-                {t(label)}
-              </a>
-            })}
-          </nav>}
-          {showCustomerNavigation && isCompactViewport && <BottomNav />}
           {authenticated && !isConsumerRoot() && !['/shop', '/orders', '/account'].includes(window.location.pathname) && <div className="unified-consumer-back-row">
             <button
               type="button"
@@ -376,6 +340,49 @@ export default function AppShell({
           )}
         </>
       )}
+      {showCustomerNavigation && !isCompactViewport && <nav
+        aria-label={t('Customer destinations')}
+        style={{
+          position: 'sticky',
+          top: 56,
+          zIndex: 49,
+          display: 'flex',
+          height: 44,
+          alignItems: 'stretch',
+          gap: 8,
+          padding: '0 12px',
+          overflowX: 'auto',
+          borderBottom: '1px solid var(--color-border, #e2e8f0)',
+          background: 'var(--color-surface, #fff)',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {customerDestinations.map(({ label, href, Icon }) => {
+          const pathname = window.location.pathname
+          const searchParams = new URLSearchParams(window.location.search)
+          const active = href === '/shop'
+            ? pathname === '/shop' && searchParams.get('page') !== 'pharmacies'
+            : href === '/shop?page=pharmacies'
+              ? pathname === '/shop' && (searchParams.get('page') === 'pharmacies' || searchParams.has('pharmacy'))
+              : pathname === href || (href === '/health-hub' && pathname === '/awareness')
+          return <a key={href} href={href} aria-current={active ? 'page' : undefined} style={{
+            display: 'inline-flex',
+            flex: '0 0 auto',
+            alignItems: 'center',
+            gap: 8,
+            padding: '0 14px',
+            borderBottom: active ? '2px solid var(--color-primary, #0f766e)' : '2px solid transparent',
+            color: active ? 'var(--color-primary, #0f766e)' : 'var(--color-muted, #475569)',
+            fontSize: 13,
+            fontWeight: active ? 750 : 650,
+            textDecoration: 'none',
+          }}>
+            <Icon aria-hidden="true" size={16} />
+            {t(label)}
+          </a>
+        })}
+      </nav>}
+      {showCustomerNavigation && isCompactViewport && <BottomNav />}
 
       <div className="unified-app-shell-content">{children}</div>
       <SiteFooter showAppDownloads={resolvedVariant === 'consumer_web'} />

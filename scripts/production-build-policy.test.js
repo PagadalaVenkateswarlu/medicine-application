@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { assertProductionBuildPolicy } from './production-build-policy.mjs'
+import {
+  assertProductionBuildPolicy,
+  assertProductionBundlePolicy,
+} from './production-build-policy.mjs'
 
 test('allows production builds when local-only flags are disabled', () => {
   assert.doesNotThrow(() => assertProductionBuildPolicy({
@@ -17,4 +20,23 @@ test('blocks production builds when any local-only flag is enabled', () => {
       new RegExp(`${flag} must not be enabled`),
     )
   }
+})
+
+test('rejects production assets containing local-only fixture or dev-auth data', () => {
+  for (const marker of [
+    'localDemoWorkspace',
+    'DEMO ONLY - Paracetamol 500 mg',
+    'local-dev-owner-session',
+  ]) {
+    assert.throws(
+      () => assertProductionBundlePolicy([{ path: 'assets/app.js', content: marker }]),
+      /contains local-only fixture marker/,
+    )
+  }
+})
+
+test('allows production assets without local-only fixture or dev-auth data', () => {
+  assert.doesNotThrow(() => assertProductionBundlePolicy([
+    { path: 'assets/app.js', content: 'production API and identity client' },
+  ]))
 })

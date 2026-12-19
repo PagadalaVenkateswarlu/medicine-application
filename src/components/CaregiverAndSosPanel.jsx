@@ -8,6 +8,9 @@ import './CaregiverAndSosPanel.css'
 
 const SOS_STORAGE_KEY = 'med_app_offline_sos_v1'
 const DEMO_MODE = false
+const localDemoDataEnabled = import.meta.env.VITE_DEMO_BUILD === 'true'
+  && import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'
+  && import.meta.env.VITE_DEV_AUTH_BYPASS === 'true'
 function getEmergencyCardData(profile) {
   if (profile) {
     return {
@@ -33,7 +36,7 @@ export default function CaregiverAndSosPanel({
   activeProfile,
   familyProfiles = [],
   isAuthenticated = false,
-  demoMode = DEMO_MODE,
+  demoMode: requestedDemoMode = DEMO_MODE,
   userId,
   onTriggerRefill,
   showSosCard = true,
@@ -42,6 +45,7 @@ export default function CaregiverAndSosPanel({
   showClinicQr = true,
   showPushNotifications = true,
 }) {
+  const demoMode = localDemoDataEnabled && requestedDemoMode
   const [isOffline, setIsOffline] = useState(typeof navigator !== 'undefined' ? !navigator.onLine : false)
   const [dashboardResult, setDashboardResult] = useState(null)
   const [checkInPending, setCheckInPending] = useState(false)
