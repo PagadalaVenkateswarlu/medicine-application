@@ -52,6 +52,50 @@
   outline-offset: 2px;
 }
 
+.accessibility-controls-shell {
+  gap: 4px;
+}
+
+.accessibility-controls-shell .accessibility-controls-zoom {
+  gap: 2px;
+}
+
+.accessibility-controls-shell .accessibility-controls-zoom output {
+  min-width: 34px;
+  color: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.accessibility-shell-contrast {
+  width: 36px;
+  min-width: 36px;
+  height: 40px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 9px;
+  color: inherit;
+  background: transparent;
+}
+
+.accessibility-shell-contrast svg {
+  width: 16px;
+  height: 16px;
+}
+
+.accessibility-shell-contrast[aria-pressed="true"] {
+  color: #fff;
+  background: var(--color-primary, #0f766e);
+}
+
+.accessibility-shell-contrast:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+
 .storefront-page .accessibility-controls-trigger {
   border-color: #c9d8d0;
   background: #fff;

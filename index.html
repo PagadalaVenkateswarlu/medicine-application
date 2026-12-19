@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0f766e" />
     <meta name="description" content="MedVaidya pharmacy workspace and customer directory." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    />
     <link rel="icon" type="image/svg+xml" href="/medv.svg" />
     <title>MedVaidya | Pharmacy workspace</title>
     <script>
@@ -18,8 +24,10 @@
           if (contrast === "high-contrast") {
             document.documentElement.setAttribute("data-theme", "high-contrast");
             document.documentElement.dataset.accessibilityContrast = "high";
+            document.documentElement.dataset.contrast = "high";
           } else {
             document.documentElement.dataset.accessibilityContrast = "normal";
+            document.documentElement.dataset.contrast = "normal";
           }
           var savedScale = localStorage.getItem("med_ui_text_scale_v1");
           var scale = savedScale === null ? Number.NaN : Number(savedScale);

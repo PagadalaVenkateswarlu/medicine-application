@@ -340,3 +340,331 @@
     display: none;
   }
 }
+
+.unified-app-shell-consumer_web {
+  padding-left: 256px;
+}
+
+.unified-app-shell-consumer_web.hide-consumer-header {
+  padding-top: 64px;
+}
+
+.unified-app-shell-consumer_mobile {
+  padding-top: 64px;
+  padding-left: 256px;
+}
+
+.unified-consumer-header {
+  inset: 0 0 auto 256px;
+  height: 64px;
+}
+
+.unified-mobile-header {
+  position: fixed;
+  z-index: 50;
+  inset: 0 0 auto 256px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px clamp(12px, 3vw, 32px);
+  border-bottom: 1px solid rgb(148 163 184 / 24%);
+  background: rgb(255 255 255 / 90%);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+
+.unified-app-shell-content .storefront-page.storefront-customer-marketplace .storefront-header {
+  top: 64px;
+}
+
+.dark-theme .unified-mobile-header {
+  border-bottom-color: rgb(148 163 184 / 18%);
+  background: rgb(15 23 42 / 90%);
+}
+
+.unified-customer-sidebar {
+  position: fixed;
+  z-index: 55;
+  inset: 0 auto 0 0;
+  width: 256px;
+  padding: 20px 16px;
+  border-right: 1px solid var(--color-border, #e2e8f0);
+  color: var(--color-ink, #0f172a);
+  background: var(--color-surface, #fff);
+}
+
+.unified-customer-sidebar-brand {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 28px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.unified-customer-sidebar nav {
+  display: grid;
+  gap: 6px;
+}
+
+.unified-customer-sidebar nav a {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--color-muted, #475569);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.unified-customer-sidebar nav a svg {
+  width: 16px;
+  height: 16px;
+}
+
+.unified-customer-sidebar nav a:hover,
+.unified-customer-sidebar nav a.is-active {
+  color: var(--color-primary, #0f766e);
+  background: var(--color-primary-soft, #f0fdfa);
+}
+
+.unified-mobile-tabbar {
+  display: none;
+}
+
+.unified-sos-pill {
+  min-width: 108px;
+  min-height: 40px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px;
+  border: 1px solid #fecaca;
+  border-radius: 999px;
+  color: #991b1b;
+  background: #fff1f2;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.unified-sos-pill .unified-sos-button {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+
+.unified-sos-pill a {
+  min-width: 30px;
+  flex: 0 0 30px;
+  display: inline-grid;
+  height: 30px;
+  place-items: center;
+  border-radius: 999px;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.unified-sos-pill a:hover,
+.unified-sos-pill .unified-sos-button:hover {
+  background: #fecaca;
+}
+
+.unified-consumer-actions .accessibility-controls-shell {
+  color: var(--color-primary-dark, #115e59);
+}
+
+.unified-app-shell-pharmacy_pos.is-collapsed .app-shell-primary-nav button {
+  justify-content: center;
+}
+
+@media (max-width: 900px) {
+  .unified-brand strong {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .unified-app-shell-consumer_web,
+  .unified-app-shell-consumer_mobile {
+    padding-left: 0;
+  }
+
+  .unified-app-shell-consumer_web {
+    padding-top: 64px;
+  }
+
+  .unified-app-shell-consumer_mobile {
+    padding-top: 64px;
+  }
+
+  .unified-consumer-header,
+  .unified-mobile-header {
+    inset: 0 0 auto;
+    height: 64px;
+    min-height: 64px;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 4px 6px;
+  }
+
+  .unified-mobile-header {
+    justify-content: flex-end;
+    gap: 3px;
+  }
+
+  .unified-brand strong,
+  .unified-brand-mark,
+  .unified-consumer-actions .unified-icon-button,
+  .unified-consumer-actions .unified-feedback-button {
+    display: none;
+  }
+
+  .unified-consumer-header:has(.unified-consumer-actions) {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .unified-consumer-actions {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 3px;
+  }
+
+  .unified-consumer-actions .app-language-selector,
+  .unified-mobile-header .app-language-selector {
+    width: 72px;
+    min-width: 72px;
+    flex: 0 0 72px;
+  }
+
+  .unified-consumer-actions .storefront-language-toggle,
+  .unified-mobile-header .storefront-language-toggle {
+    min-width: 0;
+    justify-content: center;
+    gap: 2px;
+    padding-inline: 3px;
+  }
+
+  .unified-consumer-actions .storefront-language-label,
+  .unified-mobile-header .storefront-language-label {
+    display: none;
+  }
+
+  .unified-consumer-actions .storefront-language-value,
+  .unified-mobile-header .storefront-language-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .unified-consumer-actions .accessibility-controls-shell,
+  .unified-mobile-header .accessibility-controls-shell {
+    gap: 3px;
+  }
+
+  .unified-consumer-actions .accessibility-controls-shell .accessibility-controls-zoom,
+  .unified-mobile-header .accessibility-controls-shell .accessibility-controls-zoom {
+    gap: 1px;
+  }
+
+  .unified-consumer-actions .accessibility-controls-shell .accessibility-controls-zoom button,
+  .unified-mobile-header .accessibility-controls-shell .accessibility-controls-zoom button {
+    width: 22px;
+    min-width: 22px;
+  }
+
+  .unified-consumer-actions .accessibility-controls-shell .accessibility-controls-zoom output,
+  .unified-mobile-header .accessibility-controls-shell .accessibility-controls-zoom output {
+    min-width: 28px;
+    font-size: 10px;
+  }
+
+  .unified-consumer-actions .accessibility-shell-contrast,
+  .unified-mobile-header .accessibility-shell-contrast {
+    width: 32px;
+    min-width: 32px;
+  }
+
+  .unified-sos-pill {
+    height: 40px;
+    min-width: 108px;
+    gap: 2px;
+    padding-inline: 3px;
+  }
+
+  .unified-sos-pill a {
+    min-width: 30px;
+    flex-basis: 30px;
+  }
+
+  .unified-customer-sidebar {
+    display: none;
+  }
+
+  .unified-mobile-tabbar {
+    position: fixed;
+    z-index: 60;
+    inset: auto 0 0;
+    display: flex;
+    height: calc(64px + env(safe-area-inset-bottom));
+    align-items: stretch;
+    gap: 2px;
+    padding: 4px 6px env(safe-area-inset-bottom);
+    overflow: hidden;
+    border-top: 1px solid rgb(148 163 184 / 28%);
+    background: rgb(255 255 255 / 96%);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  .dark-theme .unified-mobile-tabbar {
+    background: rgb(15 23 42 / 96%);
+  }
+
+  .unified-mobile-tabbar a {
+    min-width: 0;
+    min-height: 54px;
+    display: grid;
+    flex: 1 1 0;
+    align-content: center;
+    justify-items: center;
+    gap: 3px;
+    padding: 2px;
+    border-radius: 8px;
+    color: #475569;
+    font-size: 10px;
+    font-weight: 750;
+    text-decoration: none;
+  }
+
+  .unified-mobile-tabbar a svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .unified-mobile-tabbar a.is-active {
+    color: #0f766e;
+    background: #f0fdfa;
+  }
+
+  .unified-app-shell-content,
+  .unified-app-shell-consumer_mobile .unified-app-shell-content {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+
+  .unified-app-shell .storefront-destination-nav {
+    display: none !important;
+  }
+}

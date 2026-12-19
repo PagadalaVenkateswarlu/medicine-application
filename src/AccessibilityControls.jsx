@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Contrast } from 'lucide-react'
 import { useLocalization } from './lib/localization'
 import {
   adjustTextScale,
@@ -8,7 +9,7 @@ import {
 import './AccessibilityControls.css'
 import { useAccessibility } from './context/AccessibilityContext'
 
-export default function AccessibilityControls({ compact = false }) {
+export default function AccessibilityControls({ compact = false, shellControls = false }) {
   const { t } = useLocalization()
   const {
     themeMode,
@@ -43,6 +44,38 @@ export default function AccessibilityControls({ compact = false }) {
 
   function changeTextScale(direction) {
     setTextScale(adjustTextScale(textScale, direction))
+  }
+
+  if (compact && shellControls) {
+    return <div className="accessibility-controls accessibility-controls-compact accessibility-controls-shell" ref={controlsRef}>
+      <div className="accessibility-controls-zoom" role="group" aria-label={t('Text size')}>
+        <button
+          type="button"
+          aria-label={`${t('Decrease text size')}, ${textScale}%`}
+          title={t('Decrease text size')}
+          disabled={textScale <= TEXT_SCALE_MIN}
+          onClick={() => changeTextScale(-1)}
+        >A−</button>
+        <output aria-live="polite" aria-label={t('Current text size')}>{textScale}%</output>
+        <button
+          type="button"
+          aria-label={`${t('Increase text size')}, ${textScale}%`}
+          title={t('Increase text size')}
+          disabled={textScale >= TEXT_SCALE_MAX}
+          onClick={() => changeTextScale(1)}
+        >A+</button>
+      </div>
+      <button
+        type="button"
+        className="accessibility-shell-contrast"
+        aria-label={t('High contrast')}
+        title={t('High contrast')}
+        aria-pressed={themeMode === 'high-contrast'}
+        onClick={toggleHighContrast}
+      >
+        <Contrast aria-hidden="true" />
+      </button>
+    </div>
   }
 
   return <div className={`accessibility-controls relative inline-flex flex-none items-center${compact ? ' accessibility-controls-compact' : ''}`} ref={controlsRef}>

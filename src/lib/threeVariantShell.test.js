@@ -30,6 +30,48 @@ test('customer dashboard uses one compact tab set and keeps mobile safe-area lay
   assert.doesNotMatch(navigationCss, /storefront-route-nav/)
 })
 
+test('unified shell provides authenticated role tabs and minimal logged-out controls', async () => {
+  const [shell, shellCss, app, appCss, accessibility, accessibilityCss] = await Promise.all([
+    readFile(new URL('../components/layout/AppShell.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../components/layout/AppShell.css', import.meta.url), 'utf8'),
+    readFile(new URL('../App.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../App.css', import.meta.url), 'utf8'),
+    readFile(new URL('../AccessibilityControls.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../AccessibilityControls.css', import.meta.url), 'utf8'),
+  ])
+  for (const destination of ['Shop', 'Orders', 'Health Hub', 'Profile']) {
+    assert.match(shell, new RegExp(`label: '${destination}'`))
+  }
+  for (const destination of ['Counter POS', 'Live Orders', 'Batch Inventory', 'Compliance', 'Analytics']) {
+    assert.match(shell, new RegExp(`label: '${destination}'`))
+  }
+  assert.match(shell, /Icon: ShoppingCart/)
+  assert.match(shell, /Icon: ClipboardList/)
+  assert.match(shell, /Icon: Pill/)
+  assert.match(shell, /Icon: ShieldCheck/)
+  assert.match(shell, /Icon: BarChart3/)
+  assert.match(shell, /authenticated = Boolean\(user\)/)
+  assert.match(shell, /showCustomerNavigation && !isCompactViewport/)
+  assert.match(shell, /showCustomerNavigation && isCompactViewport/)
+  assert.match(shell, /Nearby Shops[\s\S]*href="\/account"[\s\S]*Sign In/)
+  assert.match(app, /<OwnerStaffNavigation[\s\S]*?role=\{authRole\}[\s\S]*?canAccessPage=\{\(page\) => staffCanAccessPage\(page, staffPermissions\)\}/)
+  assert.match(app, /if \(!signedIn\) return[\s\S]*auth-minimal-topbar/)
+  assert.doesNotMatch(app, /<aside className="sidebar">/)
+  assert.match(app, /<LanguageSelector compact \/>/)
+  assert.match(app, /<AccessibilityControls compact shellControls \/>/)
+  assert.match(app, /href="tel:112"/)
+  assert.match(app, /href="tel:108"/)
+  assert.match(accessibility, /textScale}%/)
+  assert.match(accessibility, /aria-label=\{t\('High contrast'\)\}/)
+  assert.match(accessibilityCss, /\.accessibility-shell-contrast/)
+  assert.match(shell, /height: 56/)
+  assert.match(shell, /height: 48/)
+  assert.match(app, /height: 56/)
+  assert.match(shell, /height: 'calc\(64px \+ env\(safe-area-inset-bottom\)\)'/)
+  assert.match(shellCss, /env\(safe-area-inset-bottom\)/)
+  assert.match(appCss, /\.app-shell-primary-nav/)
+})
+
 test('customer dashboard exposes shared search and accessible controls on interior pages', async () => {
   const [storefront, accessibility, visualPolish] = await Promise.all([
     readFile(new URL('../Storefront.jsx', import.meta.url), 'utf8'),
@@ -41,7 +83,9 @@ test('customer dashboard exposes shared search and accessible controls on interi
   assert.match(storefront, /disabled=\{busy\}/)
   assert.match(storefront, /if \(!account\) \{\s*openCustomerAccount\(\)/)
   assert.match(storefront, /AI catalog matching requires a customer account/)
-  assert.match(storefront, /<AccessibilityControls compact \/>/)
+  assert.doesNotMatch(storefront, /<AccessibilityControls compact \/>/)
+  assert.doesNotMatch(storefront, /<LanguageSelector compact \/>/)
+  assert.match(storefront, /<CustomerThemeControls/)
   assert.match(storefront, /storeId: store\.id,/)
   assert.match(storefront, /const checkoutStoreId = checkoutPreview\?\.storeId/)
   assert.match(storefront, /setPopupStoreId\(checkoutStoreId\)/)
@@ -80,10 +124,10 @@ test('consumer Back row, language menu, and location landing align across shared
   const shellHeaderEnd = shell.indexOf('</header>')
   const backRowIndex = shell.indexOf('className="unified-consumer-back-row"', shellHeaderEnd)
   assert.ok(shellHeaderEnd >= 0 && backRowIndex > shellHeaderEnd)
-  const mobileShellStart = shell.indexOf("resolvedVariant === 'consumer_mobile'")
+  const mobileShellStart = shell.indexOf('showCustomerNavigation && isCompactViewport')
   const mobileBackRowIndex = shell.indexOf('className="unified-consumer-back-row"', mobileShellStart)
   const mobileTabbarIndex = shell.indexOf('className="unified-mobile-tabbar"', mobileShellStart)
-  assert.ok(mobileBackRowIndex > mobileShellStart && mobileBackRowIndex < mobileTabbarIndex)
+  assert.ok(mobileTabbarIndex > mobileShellStart && mobileBackRowIndex > mobileTabbarIndex)
   assert.match(shellCss, /\.unified-consumer-header \.storefront-language-menu \{\s*top: calc\(100% \+ 66px\);/)
   assert.match(languageSelector, /import '\.\/LanguageSelector\.css'/)
   assert.match(languageCss, /\.storefront-language-menu \{\s*position: absolute;[\s\S]*?max-height: min\(320px, 45vh\);[\s\S]*?overflow-y: auto;/)
@@ -92,7 +136,7 @@ test('consumer Back row, language menu, and location landing align across shared
   assert.match(storefrontCss, /#root \.storefront-page:has\(\.storefront-location-landing\) \.storefront-header\.storefront-header-location-only \{\s*width: 100%;\s*max-width: none;\s*margin-inline: 0;/)
 })
 
-test('storefront Back uses history and Home branding is limited to the home page', async () => {
+test('storefront Back uses history and the signed-out shell offers nearby shops', async () => {
   const [storefront, shell] = await Promise.all([
     readFile(new URL('../Storefront.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../components/layout/AppShell.jsx', import.meta.url), 'utf8'),
@@ -108,7 +152,8 @@ test('storefront Back uses history and Home branding is limited to the home page
   assert.match(storefront, /activeStorefrontPage === 'home'\s*\? <a className="storefront-brand"/)
   assert.match(storefront, /activeStorefrontPage !== 'home' && <div className="storefront-header-home-row">/)
   assert.match(storefront, /activeStorefrontPage === 'home' \? t\('Good health starts close to home\.'\) : t\('Choose your search location'\)/)
-  assert.match(shell, /isConsumerRoot\(\)\s*\? <a className="unified-brand"/)
+  assert.match(shell, /!authenticated \? <>[\s\S]*<a className="unified-brand" href="\/shop"/)
+  assert.match(shell, /href="\/account"[\s\S]*Sign In/)
 })
 
 test('pharmacy category and subcategory rows scroll horizontally with product imagery', async () => {
@@ -192,17 +237,14 @@ test('pharmacy chat overlays sticky tabs without a duplicate close control', asy
   assert.match(visualPolish, /#root \.storefront-page:not\(\.storefront-theme-dark\) \.storefront-directory-summary \{\s*padding: 14px clamp\(16px, 2\.4vw, 24px\);/)
 })
 
-test('POS shell exposes the non-production workflow workspace in the main dashboard', async () => {
+test('POS shell keeps demo labs outside the primary dashboard navigation', async () => {
   const [shell, app, workspace, workspaceCss] = await Promise.all([
     readFile(new URL('../components/layout/AppShell.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../App.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../ProviderMockWorkspace.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../ProviderMockWorkspace.css', import.meta.url), 'utf8'),
   ])
-  assert.match(app, /VITE_APP_ENV !== 'production'/)
-  assert.match(app, /storeStagingWorkspaceGroup/)
-  assert.match(app, /stagingWorkspaceEnabled && \(active === 'Pharmacy OS' \|\| active === stagingWorkspacePage\)/)
-  assert.match(app, /mockPreviewOnly=\{authRole === 'staff'\}/)
+  assert.doesNotMatch(app, /ProviderMockWorkspace|Staging & AI Lab|Pharmacy services & operations/)
   assert.match(shell, /resolvedVariant === 'pharmacy_pos' && !window\.localStorage\.getItem\('vm-theme'\)\s+\? 'dark'/)
   assert.match(shell, /onOpenFeedback/)
   assert.match(shell, /onOpenSos/)
@@ -213,7 +255,39 @@ test('POS shell exposes the non-production workflow workspace in the main dashbo
   assert.match(workspace, /if \(mockPreviewOnly\) \{\s*setReadinessChecks/)
   assert.match(workspace, /disabled=\{busy \|\| mockPreviewOnly\}/)
   assert.match(workspace, /activeTab === 'medicine_share' && \(mockPreviewOnly/)
+  assert.match(workspace, /VITE_DEMO_BUILD === 'true'/)
+  assert.match(workspace, /if \(!demoBuildEnabled\) return \[\]/)
+  assert.match(workspace, /standalone \? availableTabs\.filter/)
+  assert.match(workspace, /lazy\(\(\) => import\('\.\/AIMockWorkbench'\)\)/)
+  assert.match(workspace, /lazy\(\(\) => import\('\.\/MarketplacePrototype'\)\)/)
+  assert.match(workspace, /export function ReadinessDevLab/)
   assert.match(workspaceCss, /\.provider-mock-categories \{\s*display: flex;[\s\S]*?overflow-x: auto;/)
+})
+
+test('demo and mock labs are isolated to lazy /dev-lab routes in demo builds', async () => {
+  const [routes, devLabs, app, storefront, vite] = await Promise.all([
+    readFile(new URL('../ApplicationRoutes.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../DevLabRoutes.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../App.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../Storefront.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../../vite.config.js', import.meta.url), 'utf8'),
+  ])
+  for (const labPath of ['/dev-lab/readiness', '/dev-lab/ai', '/dev-lab/expiry', '/dev-lab/marketplace']) {
+    assert.ok(devLabs.includes(labPath), `missing route ${labPath}`)
+  }
+  assert.match(routes, /VITE_DEMO_BUILD === 'true'[\s\S]*?lazy\(\(\) => import\('\.\/DevLabRoutes'\)\)/)
+  assert.match(devLabs, /VITE_DEMO_BUILD !== 'true'/)
+  assert.match(devLabs, /lazy\(\(\) => import\('\.\/ProviderMockWorkspace'\)/)
+  assert.match(devLabs, /lazy\(\(\) => import\('\.\/AIMockWorkbench'\)\)/)
+  assert.match(devLabs, /lazy\(\(\) => import\('\.\/MedicineShareLab'\)\)/)
+  assert.match(devLabs, /lazy\(\(\) => import\('\.\/MarketplacePrototype'\)\)/)
+  assert.match(vite, /globIgnores:[\s\S]*?\*\*\/DevLabRoutes-\*\.js/)
+  assert.match(vite, /\*\*\/AIMockWorkbench-\*\.js/)
+  assert.match(vite, /\*\*\/MedicineShareLab-\*\.js/)
+  assert.match(vite, /\*\*\/MarketplacePrototype-\*\.js/)
+  assert.doesNotMatch(app, /ProviderMockWorkspace/)
+  assert.doesNotMatch(storefront, /ProviderMockWorkspace|MedicineShareLab/)
+  assert.match(storefront, /VITE_DEMO_BUILD === 'true'[\s\S]*?\/dev-lab/)
 })
 
 test('mobile global search suggestions stay in flow instead of covering header actions', async () => {

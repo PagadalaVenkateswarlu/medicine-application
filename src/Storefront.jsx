@@ -34,9 +34,7 @@ import ModernSubTabs from './components/ui/ModernSubTabs'
 import SlideOverDrawer from './components/ui/SlideOverDrawer'
 import CustomerFeatureWorkbench from './components/CustomerFeatureWorkbench'
 import BottomNav from './components/BottomNav'
-import MedicineShareLab from './MedicineShareLab'
 import MedicineProductImage from './MedicineProductImage'
-import ProviderMockWorkspace from './ProviderMockWorkspace'
 import { DiagnosticServiceArtwork, HealthCategoryIllustration } from './HealthIllustration'
 import { paletteOptions } from './lib/themePalettes'
 import MedVBrand from './MedVBrand'
@@ -45,7 +43,6 @@ import MedicineLabelInformation from './MedicineLabelInformation'
 import ClinicVerificationApplication from './ClinicVerificationApplication'
 import { clearDevAuthSession, devAuthEnabled, getDevAuthUser, isDevAuthUser, startDevAuthSession } from './lib/devAuth'
 import GoogleLocationPicker from './GoogleLocationPicker'
-import LanguageSelector from './LanguageSelector'
 import VoiceInputButton from './VoiceInputButton'
 import { demoConditionCategories, demoImagingCategories } from './lib/demoDiagnosticCategories'
 import { demoDiagnosticListings } from './lib/demoDiagnosticListings'
@@ -1409,7 +1406,6 @@ export function CustomerStorefront() {
   const paletteMenuRef = useRef(null)
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [authPanelOpen, setAuthPanelOpen] = useState(() => window.location.hash === '#customer-account')
-  const pendingMedicineShareNavigation = useRef(false)
   const [orders, setOrders] = useState([])
   const [familyProfiles, setFamilyProfiles] = useState([])
   const [selectedFamilyProfileId, setSelectedFamilyProfileId] = useState('')
@@ -1472,25 +1468,6 @@ export function CustomerStorefront() {
   const [diagnosticDemoList, setDiagnosticDemoList] = useState(() => new Set())
   const searchInputRef = useRef(null)
   const imagingCarouselRef = useRef(null)
-  const scrollMedicineShareTracker = useCallback((tracker) => {
-    const url = new URL(window.location.href)
-    url.hash = 'medicine-share-tracker'
-    window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`)
-    tracker.scrollIntoView({
-      block: 'start',
-      behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-    })
-  }, [])
-  const handleMedicineShareTrackerReady = useCallback((tracker) => {
-    if (!tracker || !pendingMedicineShareNavigation.current) return
-    pendingMedicineShareNavigation.current = false
-    scrollMedicineShareTracker(tracker)
-  }, [scrollMedicineShareTracker])
-  useEffect(() => {
-    if (!account || !pendingMedicineShareNavigation.current || isLocalDemoMode()) return
-    pendingMedicineShareNavigation.current = false
-  }, [account])
-
   useEffect(() => {
     const syncStorefrontPage = () => {
       const route = getStorefrontRouteFromLocation()
@@ -3200,24 +3177,6 @@ export function CustomerStorefront() {
     }
   }
 
-  function openMedicineShareTracker() {
-    if (!account) {
-      pendingMedicineShareNavigation.current = true
-      openCustomerAccount()
-      return
-    }
-    if (!isLocalDemoMode()) {
-      setMessage('The Medicine Share tracker uses synthetic local demo data. Sign out and choose the local mock customer to open it.')
-      return
-    }
-    const tracker = document.getElementById('medicine-share-tracker')
-    if (!tracker) {
-      setMessage('The local Medicine Share tracker is unavailable. Please try again.')
-      return
-    }
-    scrollMedicineShareTracker(tracker)
-  }
-
   function selectMedicineSuggestion(value) {
     setQuery(value)
     setSuggestionsOpen(false)
@@ -3268,8 +3227,6 @@ export function CustomerStorefront() {
         : <span className="storefront-brand" aria-label="MedVaidya"><MedVBrand /></span>}
       <div className="storefront-header-actions is-signed-out">
         <div className="storefront-header-preferences">
-          <AccessibilityControls compact />
-          <LanguageSelector compact />
           <CustomerThemeControls
             theme={theme}
             palette={palette}
@@ -3466,8 +3423,6 @@ export function CustomerStorefront() {
     </form>}
       <div className={`storefront-header-actions ${account ? 'is-signed-in' : 'is-signed-out is-location-only'}`}>
         <div className="storefront-header-preferences">
-          <AccessibilityControls compact />
-          <LanguageSelector compact />
           <CustomerThemeControls
             theme={theme}
             palette={palette}
@@ -3523,26 +3478,13 @@ export function CustomerStorefront() {
       <p className="storefront-eyebrow">{t(({ 'quick-order': 'QUICK ORDER PREVIEW', pharmacies: 'YOUR NEIGHBOURHOOD PHARMACY DIRECTORY', account: 'YOUR CUSTOMER ACCOUNT', requests: 'ORDERS, BILLS & PAYMENT STATUS', care: 'YOUR CUSTOMER ACCOUNT' })[activeStorefrontPage] || 'MEDVAIDYA CUSTOMER SERVICES')}</p>
       <h1>{activeStorefrontPage === 'pharmacies' && account ? `${t('Welcome back')}, ${customerName}.` : t(({ home: 'Your Medicine Finder', 'quick-order': 'Quick Order', pharmacies: 'Pharmacies in your area', cabinet: 'Your medicine cabinet & SOS card', requests: 'Orders, bills & payments', account: 'My MedVaidya', care: 'Care and health records' })[activeStorefrontPage])}</h1>
       <p>{t(({ home: 'Find listed medicines and explore product categories from participating pharmacies.', 'quick-order': 'Choose a safe demo route to browse listings or contact a pharmacy. No order, upload, call, or payment is submitted here.', pharmacies: account ? `Browse participating pharmacies and medicine listings for ${locationLabel}. Confirm availability and price with the store.` : 'Compare local pharmacies, explore their public listings, and filter by store name, area, or medicine.', cabinet: 'Review your medicine schedule and emergency information. Follow timing instructions from your pharmacist or product label.', requests: 'Review request status, pharmacy bills, and payment instructions. Online payments and delivery are not connected.', account: 'Review your profile, bills, accessibility preferences, and privacy choices.', care: 'Review caregiver coordination, lab records, insurance pre-checks, and clinic tools.' })[activeStorefrontPage])}</p>
-      {activeStorefrontPage === 'care' && <div className={`storefront-care-hero-actions${isLocalDemoBuild() ? ' storefront-care-hero-actions-demo' : ''}`}>
-        {isLocalDemoBuild() && <button type="button" className="storefront-button" onClick={() => selectCareHubTab('ai')}><StorefrontActionIcon name="care" />{t('Explore demo workflows')}</button>}
+      {activeStorefrontPage === 'care' && <div className={`storefront-care-hero-actions${import.meta.env.VITE_DEMO_BUILD === 'true' ? ' storefront-care-hero-actions-demo' : ''}`}>
+        {import.meta.env.VITE_DEMO_BUILD === 'true' && <a className="storefront-button" href="/dev-lab"><StorefrontActionIcon name="care" />{t('Explore demo workflows')}</a>}
         <button type="button" className="storefront-button secondary" onClick={() => navigateStorefrontPage('pharmacies')}><StorefrontActionIcon name="pharmacy" />{t('Browse pharmacies')}</button>
         <a className="storefront-button secondary" href="/health-hub?view=dashboard">Open full Health Hub dashboard</a>
-        {isLocalDemoBuild() && activeCareHubTab === 'cabinet' && <div className="storefront-care-demo-action">
-          <button
-            type="button"
-            className="storefront-button secondary storefront-care-tracker-action"
-            onClick={openMedicineShareTracker}
-            aria-describedby={!account || !isLocalDemoMode() ? 'medicine-share-demo-requirement' : undefined}
-          >Open Medicine Share tracker</button>
-          {(!account || !isLocalDemoMode()) && <small id="medicine-share-demo-requirement">
-            {!account
-              ? 'Sign in with the local mock customer to open synthetic tracker data. Real account data is not supported.'
-              : 'This tracker uses synthetic local data. Sign out and choose the local mock customer to open it.'}
-          </small>}
-        </div>}
+        {import.meta.env.VITE_DEMO_BUILD === 'true' && activeCareHubTab === 'cabinet' && <a className="storefront-button secondary storefront-care-tracker-action" href="/dev-lab/expiry">Open Medicine Share tracker</a>}
       </div>}
     </header>}
-    {activeStorefrontPage === 'care' && activeCareHubTab === 'cabinet' && account && isLocalDemoBuild() && isLocalDemoMode() && <MedicineShareLab onTrackerReady={handleMedicineShareTrackerReady} />}
     {activeStorefrontPage === 'quick-order' && <section className="storefront-quick-order" aria-labelledby="storefront-quick-order-title">
       <div className="storefront-quick-order-layout">
         <aside className="storefront-quick-order-promo">
@@ -4191,10 +4133,6 @@ export function CustomerStorefront() {
         <p>Caregiver, lab, insurance, and clinic tools require a signed-in customer account.</p>
         <button type="button" className="storefront-button" onClick={openCustomerAccount}>Customer sign in</button>
       </section>}
-    <details id="provider-mock-workspace-details" className="storefront-care-drawer">
-      <summary>Preview provider workflows</summary>
-      <ProviderMockWorkspace audience="customer" signedIn={Boolean(account)} mockPreviewOnly />
-    </details>
     {account && <details className="storefront-care-drawer" hidden={activeCareHubTab !== 'labs'}>
       <summary>Recent orders and health records</summary>
       <section className="storefront-health-timeline" aria-labelledby="storefront-health-timeline-title">

@@ -474,12 +474,14 @@ export default function CaregiverAndSosPanel({
                 {((member.daysOfStockLeft != null && member.daysOfStockLeft <= 5)
                   || (DEMO_MODE && member.daysOfStockLeft != null && member.daysOfStockLeft <= 5)
                   || (member.cabinetItems?.length > 0)) && (
-                  <button
-                    type="button"
-                    onClick={() => onTriggerRefill?.(member)}
-                  >
-                    {DEMO_MODE ? 'Preview refill (demo only)' : 'Find refill options'}
-                  </button>
+                  <div className="caregiver-family-card-footer">
+                    <button
+                      type="button"
+                      onClick={() => onTriggerRefill?.(member)}
+                    >
+                      {DEMO_MODE ? 'Preview refill (demo only)' : 'Find refill options'}
+                    </button>
+                  </div>
                 )}
               </article>
             ))}

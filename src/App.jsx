@@ -13,11 +13,12 @@ import MedicineLabelInformation from './MedicineLabelInformation'
 import MedicineProductImage from './MedicineProductImage'
 import PageGuideDialog from './PageGuide'
 import { StoreFeatureAvailability } from './FeatureAvailability'
-import ProviderMockWorkspace from './ProviderMockWorkspace'
 import PlatformAdmin from './PlatformAdmin'
 import FeedbackModal from './components/feedback/FeedbackModal'
+import { OwnerStaffNavigation } from './components/layout/AppShell'
 import OutbreakSignals from './components/OutbreakSignals'
-import StoreComplianceAudit from './components/StoreComplianceAudit'
+import OwnerAnalyticsWorkspace from './components/OwnerAnalyticsWorkspace'
+import StoreDemandForecast from './components/StoreDemandForecast'
 import StoreOperationsWorkbench from './components/StoreOperationsWorkbench'
 import FdeOnboardingCopilot from './components/FdeOnboardingCopilot'
 import { formatLocalizedDate, formatLocalizedDateTime, translateTemplate, useLocalization } from './lib/localization'
@@ -27,7 +28,7 @@ import ReadAloudButton from './ReadAloudButton'
 import { StorefrontAdmin, StorefrontChatInbox, StorefrontProfile } from './Storefront'
 import VoiceInputButton from './VoiceInputButton'
 import { getUrlTab, pushAppView, replaceAppView, isAppHistoryEntry } from './utils/platformNavigation'
-import { storeFeedbackWorkspaceGroup, storeStagingWorkspaceGroup, storeWorkspaceGroups } from './lib/providerFeatureNavigation'
+import { storeFeedbackWorkspaceGroup, storeWorkspaceGroups } from './lib/providerFeatureNavigation'
 import ModernSubTabs from './components/ui/ModernSubTabs'
 import { EmptyStatePanel, KpiStatCard } from './components/ui/DashboardPrimitives'
 import PharmacyCommandCenter from './pages/PharmacyCommandCenter'
@@ -65,15 +66,10 @@ function supplierSearchUrl(supplier, medicine) {
   return `https://www.google.com/search?q=${encodeURIComponent(search)}`
 }
 
-const stagingWorkspaceEnabled = import.meta.env.VITE_APP_ENV !== 'production'
-const navGroups = stagingWorkspaceEnabled
-  ? [...storeWorkspaceGroups, storeFeedbackWorkspaceGroup, storeStagingWorkspaceGroup]
-  : [...storeWorkspaceGroups, storeFeedbackWorkspaceGroup]
-const stagingWorkspacePage = 'Pharmacy services & operations'
+const navGroups = [...storeWorkspaceGroups, storeFeedbackWorkspaceGroup]
 const feedbackWorkspacePage = 'Share feedback'
 
 function workspaceForPage(page) {
-  if (page === 'Pharmacy OS' && stagingWorkspaceEnabled) return storeStagingWorkspaceGroup.id
   return navGroups.find(({ items }) => items.some(([label]) => label === page))?.id || 'orders'
 }
 
@@ -236,7 +232,6 @@ function FilterSelect({ label, value, options, onChange, className = '', suggest
 
 function staffCanAccessPage(page, permissions) {
   if (page === feedbackWorkspacePage) return true
-  if (page === stagingWorkspacePage || page === 'Pharmacy OS') return stagingWorkspaceEnabled
   return staffNavigation.has(page) && permissions.includes(staffSectionPermission[page])
 }
 
@@ -257,7 +252,6 @@ const tourSteps = [
   { page: 'Bills', icon: 'receipt', description: 'Review saved sales and purchases, and print customer-ready sales receipts.' },
   { page: 'Purchases', icon: 'cart', description: 'Store supplier, medicine, quantity, unit cost, and purchase totals.' },
   { page: 'Online orders', icon: 'globe', description: 'Manage storefront requests; prescription review and completion are test simulations only and cannot authorize dispensing.' },
-  { page: stagingWorkspacePage, icon: 'grid', description: 'Explore mock teleconsultation, lab, payment, subscription, delivery, compliance, mobile, and AI workflows without contacting providers.' },
   { page: 'Profile', icon: 'store', description: 'Manage the public store details, customer contact information, and nearby-search location.' },
   { page: 'Calendar', icon: 'calendar', description: 'Browse recorded sales, purchases, and orders received from connected providers.' },
   { page: 'Notifications', icon: 'inbox', description: 'Review saved stock alerts and sale, purchase, and order activity in one place.' },
@@ -496,6 +490,8 @@ function App() {
   const [staffPermissions, setStaffPermissions] = useState([])
   const [authUser, setAuthUser] = useState(null)
   const [authReady, setAuthReady] = useState(() => !identityPlatformAuth)
+  const [isCompactShell, setIsCompactShell] = useState(() =>
+    window.matchMedia('(max-width: 767px)').matches)
   const [authMode, setAuthMode] = useState('sign-in')
   const [authBusy, setAuthBusy] = useState(false)
   const [authError, setAuthError] = useState('')
@@ -535,8 +531,6 @@ function App() {
     ? workspaceSelection.id
     : workspaceForPage(active)
   const activeWorkspace = navGroups.find(({ id }) => id === activeWorkspaceId) || navGroups[0]
-  const visibleWorkspaceGroups = navGroups.filter((group) =>
-    authRole === 'owner' || group.items.some(([label]) => staffCanAccessPage(label, staffPermissions)))
   useEffect(() => {
     // Keep the current history entry in sync without creating extra entries:
     // page navigation pushes an app-view entry in navigateToSection itself.
@@ -594,6 +588,13 @@ function App() {
   const [notice, setNotice] = useState('')
   const [form, setForm] = useState({ name: '', brand: '', strength: '', dosage_form: '', route: '', company: '', category: 'Pain relief', stock: '', price: '', batchNumber: '', batchExpiryDate: '', publicListed: false, prescriptionRequired: false })
   const [savedNotes, setSavedNotes] = useState([])
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(max-width: 767px)')
+    const syncViewport = () => setIsCompactShell(mediaQuery.matches)
+    mediaQuery.addEventListener('change', syncViewport)
+    return () => mediaQuery.removeEventListener('change', syncViewport)
+  }, [])
 
   useEffect(() => {
     if (!signedIn) return undefined
@@ -1115,12 +1116,6 @@ function App() {
     setQuery('')
     setInventorySearchQuery('')
     setWorkspaceSelection(workspaceSelectionFromUrl('Overview'))
-  }
-
-  function navigateToWorkspace(id) {
-    if (!navGroups.some((group) => group.id === id)) return
-    setWorkspaceSelection({ activePage: active, id })
-    pushAppView({ tab: active, workspace: id })
   }
 
   function beginAuthAction() {
@@ -1724,58 +1719,42 @@ function App() {
 
   if (signedIn && workspaceError) return <main className="auth-page auth-loading"><section className="auth-form-wrap"><h2>{t('Store data unavailable')}</h2><p className="auth-alert auth-alert-error">{workspaceError}</p><button className="primary-button auth-submit" onClick={() => window.location.reload()}>{t('Retry')}</button>{import.meta.env.DEV && devAuthEnabled && import.meta.env.VITE_LOCAL_DEMO_DATA === 'true' && <button className="text-button" onClick={() => continueAsDevelopmentRole('owner')}>{t(isLocalDemoBuild() ? 'Continue with local mock data' : 'Continue with local development demo')}</button>}<button className="text-button" onClick={signOut}>{t('Sign out')}</button></section></main>
 
-  if (!signedIn) return <main className={`auth-page ${theme === 'dark' ? 'dark-theme' : ''} palette-${palette}`}>
-    <section className="auth-story">
-      <div className="auth-top">
-        <Brand />
-        <div className="auth-global-actions">
-          <LanguageSelector compact />
-          <AccessibilityControls />
-          <div className="palette-wrap auth-palette-wrap" ref={paletteRef}>
-            <button className="icon-button" aria-label={t('Choose color palette')} aria-expanded={paletteOpen} title={t('Choose color palette')} onClick={() => setPaletteOpen(!paletteOpen)}><Icon name="palette" size={18} /></button>
-            {paletteOpen && <div className="palette-menu"><strong>{t('Workspace colors')}</strong><span>{t('Choose an accent palette')}</span>{paletteOptions.map(([value, label, color]) => <button key={value} className={palette === value ? 'selected' : ''} onClick={() => choosePalette(value)}><i style={{ background: color }} />{t(label)}{palette === value && <Icon name="check" size={14} />}</button>)}</div>}
-          </div>
-          <button className="icon-button theme-toggle" aria-label={t(theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode')} title={t(theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode')} onClick={toggleTheme}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} /></button>
+  if (!signedIn) return <main
+    className={`auth-page minimal-auth-page ${theme === 'dark' ? 'dark-theme' : ''} palette-${palette}`}
+    style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}
+  >
+    <header
+      className="auth-minimal-topbar"
+      aria-label={t('Store access')}
+      style={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 30,
+        minHeight: 56,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        padding: '6px 12px',
+        borderBottom: '1px solid var(--color-border, #e2e8f0)',
+        background: 'var(--color-surface, #fff)',
+      }}
+    >
+      <a href="/shop" aria-label={t('MedVaidya home')} style={{ flex: '0 1 auto', color: 'inherit', textDecoration: 'none' }}>
+        <Brand compact={isCompactShell} />
+      </a>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <a href="/shop" style={{ color: 'var(--color-primary, #0f766e)', fontSize: 12, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>{t('Nearby Shops')}</a>
+        <div role="group" aria-label={t('Emergency calls')} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, minHeight: 38, padding: '3px 4px', border: '1px solid #fecaca', borderRadius: 999, color: '#991b1b', background: '#fff1f2', fontSize: 11, fontWeight: 800 }}>
+          <a href="tel:112" aria-label={t('Call emergency services at 112')} style={{ minWidth: 32, display: 'grid', height: 30, placeItems: 'center', color: 'inherit', fontVariantNumeric: 'tabular-nums', textDecoration: 'none' }}>112</a>
+          <a href="tel:108" aria-label={t('Call ambulance at 108')} style={{ minWidth: 32, display: 'grid', height: 30, placeItems: 'center', color: 'inherit', fontVariantNumeric: 'tabular-nums', textDecoration: 'none' }}>108</a>
         </div>
+        <a href="#auth-form-wrap" style={{ minHeight: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '0 10px', borderRadius: 9, color: '#fff', background: 'var(--color-primary, #0f766e)', fontSize: 12, fontWeight: 750, textDecoration: 'none', whiteSpace: 'nowrap' }}>{t('Sign In')}</a>
       </div>
-      <div className="auth-message">
-        <div className="eyebrow"><span className="eyebrow-line" /> {t('A BETTER WAY TO CARE')}</div>
-        <h1>{t('Your pharmacy,')}<br /><em>{t('in good order.')}</em></h1>
-        <p>{t('Manage inventory, record sales, and follow customer requests from one focused workspace.')}</p>
-        <div className="auth-highlights">
-          <div className="highlight-item"><span className="highlight-icon"><Icon name="box" size={17} /></span><span>{t('Know your stock, at a glance')}</span></div>
-          <div className="highlight-item"><span className="highlight-icon"><Icon name="trend" size={17} /></span><span>{t('Make every sale count')}</span></div>
-        </div>
-      </div>
-      <div className="auth-illustration" aria-hidden="true">
-        <div className="orbit orbit-one" />
-        <div className="orbit orbit-two" />
-        <div className="med-box med-box-back">
-          <span>{t('DAILY CARE')}</span>
-          <b>{t('VITAMIN C')}</b>
-          <i>500 mg</i>
-        </div>
-        <div className="med-box med-box-front">
-          <span>{t('EVERYDAY ESSENTIALS')}</span>
-          <b>{t('CARE,')}<br />{t('MADE SIMPLE.')}</b>
-          <i>VENKATESWARA</i>
-        </div>
-        <div className="med-bottle">
-          <div className="bottle-cap" />
-          <div className="bottle-label">
-            <b>V<span>+</span></b>
-            <small>VENKATESWARA<br />DAILY CARE</small>
-          </div>
-        </div>
-        <div className="floating-pill"><span /></div>
-        <span className="floating-cross">+</span>
-      </div>
-      <div className="auth-bottom"><span>{t('CAREFULLY RUN. THOUGHTFULLY STOCKED.')}</span><span>{t('EST. WITH CARE · HYDERABAD')}</span></div>
-    </section>
-    <section className="auth-panel">
-      <div className="auth-form-wrap">
-        <div className="mobile-brand"><Brand /></div>
-        <a className="auth-back-link" href="/shop">← {t('Customer marketplace')}</a>
+    </header>
+    <section className="auth-panel minimal-auth-panel" style={{ flex: 1, display: 'grid', placeItems: 'center', padding: '24px 16px' }}>
+      <div className="auth-form-wrap" id="auth-form-wrap">
+        <a className="auth-back-link" href="/shop">← {t('Nearby Shops')}</a>
         {mfaResolver || mfaEnrollmentUser
           ? <IdentityPlatformMfa
             user={mfaEnrollmentUser}
@@ -1849,86 +1828,36 @@ function App() {
         <div className="auth-trust"><Icon name="check" size={15} /> {t('A calmer way to run your medical store.')}</div>
           </>}
       </div>
-      <footer className="auth-footer"><span>{t('© 2026 MedVaidya')}</span><a href="mailto:support@venkateswaramedical.com">{t('Need a hand?')}</a></footer>
+      <footer className="auth-footer" style={{ alignSelf: 'stretch' }}><span>{t('© 2026 MedVaidya')}</span><a href="mailto:support@venkateswaramedical.com">{t('Need a hand?')}</a></footer>
     </section>
     {notice && <div className="toast"><span className="toast-check"><Icon name="check" size={15} /></span>{notice}</div>}
   </main>
 
-  return <div className={`app-shell antialiased ${theme === 'dark' ? 'dark-theme' : ''} palette-${palette}`}>
-    <aside className="sidebar">
-      <div className="sidebar-brand"><Brand /></div>
-      <div className="sidebar-nav">
-        {authRole === 'platform_admin' ? <div className="nav-group">
-          <div className="nav-group-label">{t('ADMINISTRATION')}</div>
-          <button className={`nav-item ${active === 'Recall registry' ? 'active' : ''}`} aria-label={t('Recall registry')} title={t('Recall registry')} onClick={() => navigateToSection('Recall registry')}>
-            <Icon name="alert" size={17} /><span>{t('Recall registry')}</span>
-          </button>
-        </div> : <>
-          <div className="owner-workspace-tabs" role="tablist" aria-label={t('Store workspaces')}>
-            {visibleWorkspaceGroups
-              .map((group, index) => <button
-                key={group.id}
-                id={`workspace-tab-${group.id}`}
-                type="button"
-                role="tab"
-                aria-selected={activeWorkspaceId === group.id}
-                aria-controls="owner-workspace-panel"
-                aria-label={t(group.label)}
-                title={t(group.description)}
-                className={activeWorkspaceId === group.id ? 'is-active' : ''}
-                onClick={() => navigateToWorkspace(group.id)}
-                onKeyDown={(event) => {
-                  if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
-                  event.preventDefault()
-                  const nextIndex = event.key === 'Home'
-                    ? 0
-                    : event.key === 'End'
-                      ? visibleWorkspaceGroups.length - 1
-                      : (index + (event.key === 'ArrowRight' ? 1 : -1) + visibleWorkspaceGroups.length) % visibleWorkspaceGroups.length
-                  navigateToWorkspace(visibleWorkspaceGroups[nextIndex].id)
-                  document.getElementById(`workspace-tab-${visibleWorkspaceGroups[nextIndex].id}`)?.focus()
-                }}
-              ><Icon name={group.icon} size={16} /><span><strong>{t(group.label)}</strong><small>{t(group.description)}</small></span></button>)}
-          </div>
-          <div
-            className="nav-group"
-            id="owner-workspace-panel"
-            role="tabpanel"
-            aria-labelledby={`workspace-tab-${activeWorkspace.id}`}
-          >
-            <div className="nav-group-label">{t(activeWorkspace.label)}</div>
-            {activeWorkspace.items
-              .filter(([label]) => authRole === 'owner' || staffCanAccessPage(label, staffPermissions))
-              .map(([label, icon]) => <button key={label} className={`nav-item ${active === label ? 'active' : ''}`} aria-label={t(label)} title={t(label)} aria-current={active === label ? 'page' : undefined} onClick={() => navigateToSection(label)}>
-                <Icon name={icon} size={17} /><span>{t(label)}</span>
-                {label === 'Out of stock' && outOfStock.length > 0 && <span className="nav-count">{outOfStock.length}</span>}
-                {label === 'Online orders' && <span className="nav-count nav-count-green">{onlineOrders.length}</span>}
-                {label === 'Notifications' && unreadNotifications > 0 && <span className="nav-count">{unreadNotifications > 9 ? '9+' : unreadNotifications}</span>}
-              </button>)}
-          </div>
-        </>}
-      </div>
-      <div className="sidebar-bottom">
-        <div className="help-card"><button type="button" aria-label={t('Get help')} aria-expanded={pageGuideOpen} onClick={() => setPageGuideOpen(true)}><Icon name="spark" size={15} /> {t('Get help')} <Icon name="arrow" size={13} /></button></div>
-        <div className="sidebar-copyright">{t('VENKATESWARA · MADE WITH CARE')}</div>
-      </div>
-    </aside>
-
-    <main className="main-panel">
-      <header className="topbar">
-        <div className="breadcrumb">
+  return <div className={`app-shell antialiased ${theme === 'dark' ? 'dark-theme' : ''} palette-${palette}`} style={{ display: 'block', minHeight: '100vh' }}>
+    <main className="main-panel" style={{ minWidth: 0 }}>
+      <header className="topbar" style={{ position: 'sticky', top: 0, zIndex: 20, height: 56, minHeight: 56, padding: isCompactShell ? '0 12px' : '0 24px' }}>
+        {!isCompactShell && <div className="breadcrumb">
           {active !== 'Overview' && <button type="button" className="topbar-back" onClick={goBackInWorkspace} aria-label={t('Back')}>←</button>}
           <span>{t(activeWorkspace.label)}</span><span className="crumb-slash">/</span><strong>{t(active)}</strong>
-        </div>
-        <div className="topbar-actions">
+        </div>}
+        <div className="topbar-actions" style={isCompactShell ? { width: 'auto', flex: 1, justifyContent: 'flex-end' } : undefined}>
           <span className="today-label">{formatLocalizedDate(new Date(), language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
           {authRole !== 'platform_admin' && <button className="tour-button" onClick={startTour} aria-label={`${t('Tour section')}: ${t(active)}`} aria-expanded={tourOpen}><span className="tour-button-icon"><Icon name="compass" size={16} /><i><Icon name="spark" size={9} /></i></span><span className="tour-button-copy"><strong>{t('Tour section')}</strong></span><Icon name="arrow" size={14} /></button>}
+          {!isCompactShell && <button className="icon-button" aria-label={t('Get help')} title={t('Get help')} onClick={() => setPageGuideOpen(true)}><Icon name="spark" size={16} /></button>}
           <button className="icon-button theme-toggle" aria-label={t('Toggle color theme')} title={t('Toggle color theme')} onClick={toggleTheme}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} /></button>
           <div className="palette-wrap" ref={paletteRef}>
             <button className="icon-button" aria-label={t('Choose color palette')} aria-expanded={paletteOpen} title={t('Choose color palette')} onClick={() => setPaletteOpen(!paletteOpen)}><Icon name="palette" size={18} /></button>
             {paletteOpen && <div className="palette-menu"><strong>{t('Workspace colors')}</strong><span>{t('Choose an accent palette')}</span>{paletteOptions.map(([value, label, color]) => <button key={value} className={palette === value ? 'selected' : ''} onClick={() => choosePalette(value)}><i style={{ background: color }}></i>{t(label)}{palette === value && <Icon name="check" size={14} />}</button>)}</div>}
           </div>
-          <AccessibilityControls />
+          <div className="app-shell-utility-controls">
+            <LanguageSelector compact />
+            <AccessibilityControls compact shellControls />
+            <div className="app-shell-sos-pill" role="group" aria-label={t('Emergency calls')}>
+              <strong>{t('SOS')}</strong>
+              <a href="tel:112" aria-label={t('Call emergency services at 112')}>112</a>
+              <a href="tel:108" aria-label={t('Call ambulance at 108')}>108</a>
+            </div>
+          </div>
           {authRole === 'owner' && <div className="notification-wrap" ref={notificationRef}>
             <button className="icon-button notification-button" aria-label={unreadNotifications ? translateTemplate(t, 'Notifications, {count} unread', { count: unreadNotifications }) : t('Notifications')} aria-expanded={notificationOpen} title={t('Notifications')} onClick={() => setNotificationOpen(!notificationOpen)}><Icon name="bell" size={18} />{unreadNotifications > 0 && <span className="notification-count">{unreadNotifications > 9 ? '9+' : unreadNotifications}</span>}</button>
             {notificationOpen && <NotificationPopover notifications={notifications} onOpen={openNotification} onViewAll={() => { setNotificationOpen(false); navigateToSection('Notifications') }} onMarkAllRead={markAllNotificationsRead} />}
@@ -1940,7 +1869,15 @@ function App() {
         </div>
       </header>
 
-      <div className="page-content">
+      <OwnerStaffNavigation
+        role={authRole}
+        activePage={active}
+        canAccessPage={(page) => staffCanAccessPage(page, staffPermissions)}
+        onNavigate={navigateToSection}
+        orderCount={onlineOrders.length}
+      />
+
+      <div className="page-content" style={isCompactShell ? { paddingBottom: 0 } : undefined}>
         {active === 'Overview' && authRole === 'owner' && <PharmacyCommandCenter
           medicines={medicines}
           orders={onlineOrders}
@@ -1956,7 +1893,6 @@ function App() {
         {active === 'Bills' && authRole === 'owner' && <Bills sales={sales} purchases={purchases} onPrintBill={printBill} onRecordSale={() => openTransaction('sale')} onRecordPurchase={() => openTransaction('purchase')} />}
         {active === 'Purchases' && authRole === 'owner' && <Transactions kind="Purchases" records={purchases} onRecord={() => openTransaction('purchase')} />}
         {active === 'Online orders' && authRole === 'owner' && <StorefrontAdmin />}
-        {stagingWorkspaceEnabled && (active === 'Pharmacy OS' || active === stagingWorkspacePage) && (authRole === 'owner' || authRole === 'staff') && <ProviderMockWorkspace audience="store" onNavigate={navigateToSection} mockPreviewOnly={authRole === 'staff'} />}
         {active === feedbackWorkspacePage && <FeedbackModal open inline onClose={goBackInWorkspace} appVariant="pharmacy_pos" />}
         {active === 'Smart import' && authRole === 'owner' && <>
           <StoreOperationsWorkbench
@@ -1977,9 +1913,15 @@ function App() {
         {active === 'Team access' && authRole === 'owner' && <TeamAccess />}
         {active === 'New medicines' && authRole === 'owner' && <NewMedicines onSave={saveNote} notes={savedNotes} />}
         {active === 'Reports' && authRole === 'owner' && <Reports stockCount={stockCount} sales={sales} purchases={purchases} onOpenInventory={() => navigateToSection('Inventory')} />}
-        {active === 'Analytics' && authRole === 'owner' && <>
+        {(active === 'Analytics' || active === 'Compliance') && authRole === 'owner' && <>
+          <OwnerAnalyticsWorkspace
+            key={active}
+            medicines={medicines}
+            orders={onlineOrders}
+            initialTab={active === 'Compliance' ? 'compliance' : 'orders'}
+            demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'}
+          />
           <OutbreakSignals demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'} />
-          <StoreComplianceAudit demoMode={isLocalDemoBuild() || import.meta.env.VITE_DEMO_BUILD === 'true' || import.meta.env.VITE_LOCAL_DEMO_DATA === 'true'} />
         </>}
         {active === 'AI insights' && authRole === 'owner' && <Insights medicines={medicines} lowStock={lowStock} outOfStock={outOfStock} onSelectInsight={(insight) => setDetailView({ type: 'insight', data: insight })} />}
         {active === 'Connections' && authRole === 'owner' && <Connections medicines={medicines} onPurchase={(company, medicineId) => openTransaction('purchase', company, medicineId)} />}
@@ -2032,46 +1974,6 @@ function PageHeading({ eyebrow, title, description, action }) {
 
 function Overview({ medicines, sales, stockCount, lowStock, outOfStock, orderCount, setActive, onNewSale, canRecordSale, isStaff }) {
   const { language, t } = useLocalization()
-  const [demandForecast, setDemandForecast] = useState(null)
-  const [forecastLoading, setForecastLoading] = useState(!isStaff)
-  const [forecastError, setForecastError] = useState('')
-  useEffect(() => {
-    if (isStaff) return undefined
-    if (isLocalDemoMode()) {
-      setDemandForecast({
-        history_days: 3,
-        synthetic_baseline: true,
-        forecasts: [{
-          sku_id: 'demo-1',
-          medicine_name: 'Synthetic Sample Tablets',
-          current_stock: 3,
-          daily_burn_rate: 1,
-          days_until_stockout: 3,
-          suggested_reorder_qty: 4,
-          synthetic_baseline: true,
-        }],
-        disclaimer: 'Local demo fixture only. No store inventory or sales data was read.',
-      })
-      setForecastLoading(false)
-      return undefined
-    }
-    let active = true
-    apiRequest('/api/store/analytics/demand-forecast')
-      .then((response) => {
-        if (!active) return
-        if (!response || !Array.isArray(response.forecasts)) {
-          throw new Error('The demand forecast returned an invalid response.')
-        }
-        setDemandForecast(response)
-      })
-      .catch((error) => {
-        if (active) setForecastError(error.message || 'The demand forecast is unavailable.')
-      })
-      .finally(() => {
-        if (active) setForecastLoading(false)
-      })
-    return () => { active = false }
-  }, [isStaff])
   const saleableCount = medicines.filter((medicine) => medicine.stock > 0 && (!isStaff || !medicine.prescription_required)).length
   const [salesRange, setSalesRange] = useState('7d')
   const now = new Date()
@@ -2147,25 +2049,7 @@ function Overview({ medicines, sales, stockCount, lowStock, outOfStock, orderCou
         <button className="restock-button" onClick={() => setActive('Out of stock')}>{t('Review stock list')} <Icon name="arrow" size={15} /></button>
       </section>
     </div>
-    {!isStaff && <section className="panel stockout-forecast-panel" aria-labelledby="stockout-forecast-heading">
-      <div className="panel-heading">
-        <div><span className="panel-kicker">{t('STOCK & REFILL FORECAST')}</span><h2 id="stockout-forecast-heading">{t('Stockout & Refill Forecast')}</h2></div>
-        <span className="stat-icon icon-peach"><Icon name="alert" size={17} /></span>
-      </div>
-      {forecastLoading && <p role="status">{t('Loading the seven-day demand forecast…')}</p>}
-      {forecastError && <p className="stockout-forecast-error" role="alert">{forecastError}</p>}
-      {demandForecast && <>
-        <p>{t(demandForecast.disclaimer)}</p>
-        {demandForecast.synthetic_baseline && <p className="market-parity-notice">{t('Synthetic baseline in use because this store has less than seven days of recorded history.')}</p>}
-        {demandForecast.forecasts.length ? <div className="stockout-forecast-list">
-          {demandForecast.forecasts.map((item) => <article className="stockout-forecast-row" key={item.sku_id}>
-            <div><strong>{item.medicine_name}</strong><small>SKU #{item.sku_id} · {item.days_until_stockout} days to projected stockout</small></div>
-            <div><span>{item.current_stock} available</span><small>{item.daily_burn_rate} units/day</small></div>
-            <strong>Suggested reorder: {item.suggested_reorder_qty}</strong>
-          </article>)}
-        </div> : <p>{t('No stockouts are projected within five days from the available records.')}</p>}
-      </>}
-    </section>}
+    {!isStaff && <StoreDemandForecast />}
     {isStaff ? <div className="lower-grid">
       <section className="panel best-panel staff-lookup-card"><div className="panel-heading"><div><span className="panel-kicker">{t('STOCK LOOKUP')}</span><h2>{t('Find a medicine')}</h2></div><span className="stat-icon icon-mint"><Icon name="search" size={17} /></span></div><p>{t('Search the store inventory to check current stock and the listed customer price.')}</p><button className="secondary-button" onClick={() => setActive('Inventory')}>{t('Search medicine stock')} <Icon name="arrow" size={14} /></button></section>
     </div> : <div className="lower-grid">

@@ -57,14 +57,21 @@
   gap: 12px;
 }
 
-.health-hub-panel {
+.health-hub-card-grid {
   display: grid;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-panel);
-  background: var(--color-paper);
-  box-shadow: var(--shadow-card);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 16px;
+}
+
+.health-hub-card-grid > * {
+  min-width: 0;
+}
+
+.health-hub-card-grid > .caregiver-sos-panel,
+.health-hub-card-grid > .health-hub-privacy-banner,
+.health-hub-card-grid > .health-hub-medicine-grid {
+  grid-column: 1 / -1;
 }
 
 .health-hub-medicine-grid {
@@ -111,6 +118,11 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+  align-content: start;
+  padding: 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-paper);
 }
 
 .health-hub-consent-switches label {
@@ -209,6 +221,12 @@
 @media (max-width: 900px) {
   .health-hub-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 768px) {
+  .health-hub-card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

@@ -1,10 +1,16 @@
-import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
+import { createElement, isValidElement } from 'react'
+import { Activity, ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import { cn } from './cn'
 import EmptyStatePanel from './EmptyStatePanel'
-import StatusBadge from './StatusBadge'
 import SlideOverDrawer from './SlideOverDrawer'
 
-export function KpiStatCard({
+function renderIcon(icon) {
+  if (!icon) return null
+  if (isValidElement(icon) || typeof icon === 'string' || typeof icon === 'number') return icon
+  return createElement(icon, { 'aria-hidden': true, size: 18, strokeWidth: 1.75 })
+}
+
+function KpiCard({
   label,
   value,
   delta,
@@ -14,13 +20,14 @@ export function KpiStatCard({
   onClick,
   className,
 }) {
+  const renderedIcon = renderIcon(icon)
   const content = (
     <>
       <div className="ui-kpi-heading">
         <span>{label}</span>
-        {icon && <span className="ui-kpi-icon" aria-hidden="true">{icon}</span>}
+        {renderedIcon && <span className="ui-kpi-icon" aria-hidden="true">{renderedIcon}</span>}
       </div>
-      <strong className="ui-kpi-value tabular-clinical">{value}</strong>
+      <strong className="ui-kpi-value tabular-nums">{value}</strong>
       {(delta !== undefined || caption) && (
         <div className="ui-kpi-footer">
           {delta !== undefined && (
@@ -40,4 +47,15 @@ export function KpiStatCard({
     : <article className={cn('ui-kpi-card', className)}>{content}</article>
 }
 
-export { EmptyStatePanel, StatusBadge, SlideOverDrawer }
+export function StatCard({ icon = Activity, ...props }) {
+  return <KpiCard {...props} icon={icon} />
+}
+
+export function KpiStatCard(props) {
+  return <KpiCard {...props} />
+}
+
+export { EmptyStatePanel, SlideOverDrawer }
+export { default as ModernSubTabs } from './ModernSubTabs'
+export { default as SkeletonCard } from './SkeletonCard'
+export { default as StatusBadge } from './StatusBadge'

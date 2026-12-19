@@ -96,7 +96,6 @@ export default function StoreComplianceAudit({ demoMode = false }) {
         <section className="specialized-audit-section" aria-labelledby="h1-register-title">
           <div className="specialized-audit-heading">
             <div><h3 id="h1-register-title">Schedule H1 register draft</h3><span>{data.h1.export_status?.replaceAll('_', ' ')}</span></div>
-            <button type="button" className="advanced-ai-secondary-button" disabled={!data.h1.records?.length} onClick={() => exportRegister(data.h1.records || [])}>Export CSV</button>
           </div>
           {!data.h1.records?.length ? <p>No explicitly H1-tagged order items were found.</p> : (
             <div className="specialized-audit-table-wrap">
@@ -113,6 +112,9 @@ export default function StoreComplianceAudit({ demoMode = false }) {
               </table>
             </div>
           )}
+          <div className="owner-analytics-action-footer">
+            <button type="button" className="advanced-ai-secondary-button" disabled={!data.h1.records?.length} onClick={() => exportRegister(data.h1.records || [])}>Export CSV</button>
+          </div>
           <p className="advanced-ai-disclaimer">{data.h1.disclaimer}</p>
         </section>
         <section className="specialized-audit-section" aria-labelledby="expiry-audit-title">

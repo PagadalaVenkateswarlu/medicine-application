@@ -16,21 +16,22 @@
 .caregiver-family-panel { border: 1px solid #dfe7df; border-radius: 14px; background: #fff; padding: 18px; }
 .caregiver-family-panel h2 { margin: 0 0 12px; }
 .caregiver-link-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0 8px; }
-.caregiver-link-actions form { display: grid; align-content: start; gap: 9px; border: 1px solid #e1e7e1; border-radius: 10px; padding: 13px; }
+.caregiver-link-actions form { display: flex; min-width: 0; flex-direction: column; gap: 9px; border: 1px solid #e1e7e1; border-radius: 10px; padding: 13px; }
 .caregiver-link-actions h3 { margin: 0; font-size: 15px; }
 .caregiver-link-actions label { display: grid; gap: 5px; font-size: 13px; font-weight: 700; }
 .caregiver-link-actions input { min-height: 40px; width: 100%; border: 1px solid #cbd6ce; border-radius: 8px; padding: 8px; font: inherit; }
-.caregiver-link-actions button { min-height: 40px; border: 0; border-radius: 8px; background: #397c64; color: #fff; padding: 8px 12px; font-weight: 800; }
+.caregiver-link-actions button { height: 40px; min-height: 40px; margin-top: auto; border: 0; border-radius: 8px; background: #397c64; color: #fff; padding: 8px 12px; font-weight: 800; }
 .caregiver-link-actions button:disabled { opacity: .6; }
 .caregiver-link-consent-note { color: #69756f; font-size: 13px; }
-.caregiver-family-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.caregiver-family-card { display: flex; min-height: 130px; flex-direction: column; justify-content: space-between; border: 1px solid #e1e7e1; border-radius: 10px; padding: 14px; }
+.caregiver-family-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 16px; }
+.caregiver-family-card { display: grid; min-height: 150px; grid-template-rows: auto 1fr auto; border: 1px solid #e1e7e1; border-radius: 10px; padding: 14px; }
 .caregiver-family-card-heading { display: flex; justify-content: space-between; gap: 10px; }
 .caregiver-family-card-heading span { border-radius: 999px; padding: 3px 7px; font-size: 11px; font-weight: 800; }
 .caregiver-family-card-heading .good { background: #dff3e6; color: #22643f; }
 .caregiver-family-card-heading .review { background: #fde8e6; color: #9b3636; }
 .caregiver-family-card p { color: #69756f; font-size: 13px; }
-.caregiver-family-card button { width: 100%; min-height: 42px; border: 0; border-radius: 8px; background: #397c64; color: #fff; font-weight: 800; }
+.caregiver-family-card-footer { align-self: end; }
+.caregiver-family-card button { width: 100%; height: 40px; min-height: 40px; border: 0; border-radius: 8px; background: #397c64; color: #fff; font-weight: 800; }
 .caregiver-family-empty { color: #69756f; }
 .caregiver-weekly-digest { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; margin: 0 0 14px; padding: 16px; border: 1px solid #e6c991; border-radius: 12px; background: #fff9e9; }
 .caregiver-weekly-digest h3 { margin: 5px 0; }
@@ -48,8 +49,12 @@
 .caregiver-demo-consent-card button.caregiver-demo-revoke { background: #8d3939; }
 .caregiver-demo-consent-card button:disabled { opacity: .6; }
 @media (max-width: 680px) {
-  .caregiver-sos-grid, .caregiver-family-grid, .caregiver-link-actions { grid-template-columns: 1fr; }
+  .caregiver-sos-grid, .caregiver-link-actions { grid-template-columns: 1fr; }
   .caregiver-weekly-digest { grid-template-columns: 1fr; }
   .caregiver-sos-medicines { grid-column: auto; }
   .caregiver-sos-card-heading { flex-direction: row; }
+}
+
+@media (min-width: 768px) {
+  .caregiver-family-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

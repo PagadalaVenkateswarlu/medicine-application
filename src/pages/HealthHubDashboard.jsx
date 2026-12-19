@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Camera, HeartPulse, ShieldCheck } from 'lucide-react'
-import ModernSubTabs from '../components/ui/ModernSubTabs'
-import { KpiStatCard, StatusBadge, SlideOverDrawer } from '../components/ui/DashboardPrimitives'
+import { KpiStatCard, ModernSubTabs, StatusBadge, SlideOverDrawer } from '../components/ui/DashboardPrimitives'
 import MedicineCabinet from '../MedicineCabinet'
 import CaregiverAndSosPanel from '../components/CaregiverAndSosPanel'
 import DoseTimelineCard from '../components/DoseTimelineCard'
@@ -20,10 +19,10 @@ import { pushAppView } from '../utils/platformNavigation'
 import './HealthHubDashboard.css'
 
 const tabs = [
-  { id: 'cabinet', label: 'Medicine Cabinet' },
-  { id: 'sos', label: 'SOS Card & Caregivers' },
-  { id: 'labs', label: 'Labs & Vitals' },
-  { id: 'privacy', label: 'AI & DPDP Privacy' },
+  { id: 'cabinet', label: 'Cabinet & Schedule' },
+  { id: 'labs', label: 'Prescriptions & Labs' },
+  { id: 'sos', label: 'Caregivers & SOS' },
+  { id: 'privacy', label: 'Privacy & Consent' },
 ]
 
 export default function HealthHubDashboard({ childrenSlots = {} }) {
@@ -157,7 +156,7 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
       />
 
       {activeTab === 'cabinet' && (
-        <section className="health-hub-panel" aria-label="Medicine cabinet">
+        <section className="health-hub-card-grid" aria-label="Cabinet and schedule">
           {childrenSlots.medicineCabinet || <MedicineCabinet />}
           <InteractionCheckerDemo demoMode={demoMode} isAuthenticated={isAuthenticated} />
           {childrenSlots.doseTimeline || <DoseTimelineCard isAuthenticated={isAuthenticated} demoMode={demoMode} />}
@@ -175,8 +174,17 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
         </section>
       )}
 
+      {activeTab === 'labs' && (
+        <section className="health-hub-card-grid" aria-label="Prescriptions and labs">
+          {childrenSlots.labTimeline || <LongitudinalHealthCard isAuthenticated={isAuthenticated} demoMode={demoMode} />}
+          {childrenSlots.vitals || <HomeVitalsCard isAuthenticated={isAuthenticated} demoMode={demoMode} />}
+          <HealthRecordShareDemo isAuthenticated={isAuthenticated} demoMode={demoMode} />
+          <MedicalReportDemo isAuthenticated={isAuthenticated} demoMode={demoMode} />
+        </section>
+      )}
+
       {activeTab === 'sos' && (
-        <section className="health-hub-panel" aria-label="Caregiver and SOS">
+        <section className="health-hub-card-grid" aria-label="Caregivers and SOS">
           {childrenSlots.caregiver || <CaregiverAndSosPanel
             demoMode={demoMode}
             isAuthenticated={isAuthenticated}
@@ -192,17 +200,8 @@ export default function HealthHubDashboard({ childrenSlots = {} }) {
         </section>
       )}
 
-      {activeTab === 'labs' && (
-        <section className="health-hub-panel" aria-label="Labs and vitals">
-          {childrenSlots.labTimeline || <LongitudinalHealthCard isAuthenticated={isAuthenticated} demoMode={demoMode} />}
-          {childrenSlots.vitals || <HomeVitalsCard isAuthenticated={isAuthenticated} demoMode={demoMode} />}
-          <HealthRecordShareDemo isAuthenticated={isAuthenticated} demoMode={demoMode} />
-          <MedicalReportDemo isAuthenticated={isAuthenticated} demoMode={demoMode} />
-        </section>
-      )}
-
       {activeTab === 'privacy' && (
-        <section className="health-hub-panel" aria-label="AI and DPDP privacy">
+        <section className="health-hub-card-grid" aria-label="Privacy and consent">
           <div className="health-hub-privacy-banner" role="note">
             <ShieldCheck size={20} />
             <div>

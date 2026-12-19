@@ -146,6 +146,7 @@
 
 .ui-kpi-card {
   min-width: 0;
+  height: 100%;
   min-height: 128px;
   display: flex;
   flex-direction: column;

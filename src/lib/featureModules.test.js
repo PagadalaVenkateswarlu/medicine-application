@@ -19,10 +19,11 @@ test('Health Hub dashboard uses four tabs and emergency SOS drawer', async () =>
     readFile(new URL('../pages/HealthHubDashboard.css', import.meta.url), 'utf8'),
     readFile(new URL('../ApplicationRoutes.jsx', import.meta.url), 'utf8'),
   ])
-  assert.match(page, /Medicine Cabinet/)
-  assert.match(page, /SOS Card & Caregivers/)
-  assert.match(page, /Labs & Vitals/)
-  assert.match(page, /AI & DPDP Privacy/)
+  assert.match(page, /Cabinet & Schedule/)
+  assert.match(page, /Prescriptions & Labs/)
+  assert.match(page, /Caregivers & SOS/)
+  assert.match(page, /Privacy & Consent/)
+  assert.match(page, /health-hub-card-grid/)
   assert.match(page, /SlideOverDrawer/)
   assert.match(page, /112/)
   assert.match(page, /108/)
@@ -33,6 +34,45 @@ test('Health Hub dashboard uses four tabs and emergency SOS drawer', async () =>
   assert.match(page, /Cabinet photo consent/)
   assert.match(routes, /HealthHubDashboard/)
   assert.match(css, /repeat\(4, minmax/)
+  assert.match(css, /repeat\(3, minmax/)
+  assert.match(css, /grid-template-columns: minmax\(0, 1fr\)/)
+  const caregiver = await readFile(new URL('../components/CaregiverAndSosPanel.jsx', import.meta.url), 'utf8')
+  const caregiverCss = await readFile(new URL('../components/CaregiverAndSosPanel.css', import.meta.url), 'utf8')
+  assert.match(caregiver, /caregiver-family-card-footer/)
+  assert.match(caregiverCss, /repeat\(3, minmax\(0, 1fr\)\)/)
+  assert.match(caregiverCss, /height: 40px; min-height: 40px/)
+})
+
+test('owner analytics combines four KPI cards with order, forecast, ERP, and compliance tabs', async () => {
+  const [workspace, forecast, compliance, operations, app, shell, css] = await Promise.all([
+    readFile(new URL('../components/OwnerAnalyticsWorkspace.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../components/StoreDemandForecast.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../components/StoreComplianceAudit.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../components/StoreOperationsWorkbench.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../App.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../components/layout/AppShell.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../components/OwnerAnalyticsWorkspace.css', import.meta.url), 'utf8'),
+  ])
+  for (const label of ['Live Orders', 'Demand Forecast', 'ERP Sync', 'H1 & Expiry']) {
+    assert.match(workspace, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+  }
+  assert.equal([...workspace.matchAll(/<StatCard\b/g)].length, 4)
+  assert.match(workspace, /<ModernSubTabs/)
+  assert.match(workspace, /<StorefrontAdmin/)
+  assert.match(forecast, /\/api\/store\/analytics\/demand-forecast/)
+  assert.match(workspace, /<StoreDemandForecast/)
+  assert.match(workspace, /<StoreOperationsWorkbench/)
+  assert.match(workspace, /<StoreComplianceAudit/)
+  assert.match(app, /<OwnerAnalyticsWorkspace/)
+  assert.match(app, /active === 'Analytics' \|\| active === 'Compliance'/)
+  assert.match(app, /initialTab=\{active === 'Compliance' \? 'compliance' : 'orders'\}/)
+  assert.match(shell, /label: 'Compliance', page: 'Compliance'/)
+  assert.match(shell, /label: 'Analytics', page: 'Analytics'/)
+  assert.match(compliance, /owner-analytics-action-footer/)
+  assert.match(operations, /owner-analytics-action-footer/)
+  assert.match(css, /repeat\(4, minmax\(0, 1fr\)\)/)
+  assert.match(css, /justify-content: flex-end/)
+  assert.match(css, /height: 40px/)
 })
 
 test('customer feature workbenches have category-specific accessible headings', async () => {

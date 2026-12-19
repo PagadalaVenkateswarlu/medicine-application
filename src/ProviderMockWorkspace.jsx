@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest } from './lib/api'
 import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
 import { localDemoProviderNames, localDemoReadinessChecks } from './lib/localDemoData'
@@ -7,16 +7,18 @@ import {
   getFeatureCategories,
   storeTabs,
 } from './lib/providerFeatureNavigation'
-import AIMockWorkbench from './AIMockWorkbench'
 import {
   getMockMarketplaceScenarios,
   mockMarketplaceProviders,
   runMockMarketplaceAcceptanceSuite,
 } from './lib/mockMarketplaceSafety'
 import { formatLocalizedDateTime, useLocalization } from './lib/localization'
-import MarketplacePrototype from './MarketplacePrototype'
-import MedicineShareOperations from './MedicineShareOperations'
 import './ProviderMockWorkspace.css'
+
+const AIMockWorkbench = lazy(() => import('./AIMockWorkbench'))
+const MarketplacePrototype = lazy(() => import('./MarketplacePrototype'))
+const MedicineShareOperations = lazy(() => import('./MedicineShareOperations'))
+const demoBuildEnabled = import.meta.env.VITE_DEMO_BUILD === 'true'
 
 const workflows = {
   teleconsultation: {
@@ -274,9 +276,16 @@ function MockMarketplaceSafetyLab() {
   </section>
 }
 
-export default function ProviderMockWorkspace({ audience, signedIn = true, onNavigate, mockPreviewOnly = false }) {
+export default function ProviderMockWorkspace({
+  audience,
+  signedIn = true,
+  onNavigate,
+  mockPreviewOnly = false,
+  initialTab = 'pharmacy_os',
+  standalone = false,
+}) {
   const { language, t } = useLocalization()
-  const [activeTab, setActiveTab] = useState(audience === 'store' ? 'pharmacy_os' : 'teleconsultation')
+  const [activeTab, setActiveTab] = useState(initialTab)
   const [records, setRecords] = useState([])
   const [auditEvents, setAuditEvents] = useState([])
   const categoryTabRefs = useRef([])
@@ -293,8 +302,12 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
   const isStore = audience === 'store'
   const apiLocalDemo = isLocalDemoBuild() && isLocalDemoMode()
   const localDemo = mockPreviewOnly || apiLocalDemo
-  const tabs = useMemo(() => (isStore ? storeTabs : customerTabs).filter(([id]) =>
-    localDemo || !['marketplace_demo', 'marketplace_safety', 'ai_workbench'].includes(id)), [isStore, localDemo])
+  const tabs = useMemo(() => {
+    if (!demoBuildEnabled) return []
+    const availableTabs = (isStore ? storeTabs : customerTabs).filter(([id]) =>
+      localDemo || !['marketplace_demo', 'marketplace_safety', 'ai_workbench'].includes(id))
+    return standalone ? availableTabs.filter(([id]) => id === initialTab) : availableTabs
+  }, [initialTab, isStore, localDemo, standalone])
   const availableCategories = useMemo(() => getFeatureCategories(tabs), [tabs])
   const activeCategory = availableCategories.find((category) => category.tabs.includes(activeTab))
     || availableCategories[0]
@@ -339,6 +352,20 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
   }, [audience, tabs])
 
   async function refresh() {
+    if (standalone) {
+      if (!apiLocalDemo || !isStore || mockPreviewOnly) return
+      setError('')
+      try {
+        const readiness = await apiRequest('/api/store/readiness-lab')
+        if (!readiness || typeof readiness.checks !== 'object' || Array.isArray(readiness.checks)) {
+          throw new Error(t('Mock readiness data returned an invalid response.'))
+        }
+        setReadinessChecks(readiness.checks)
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : t('Mock readiness data could not be refreshed.'))
+      }
+      return
+    }
     if (mockPreviewOnly) {
       setNotice(t('Mock provider preview refreshed. No external provider was contacted.'))
       return
@@ -369,6 +396,23 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
 
   useEffect(() => {
     let active = true
+    if (standalone) {
+      if (!apiLocalDemo || !isStore || mockPreviewOnly || initialTab !== 'readiness_lab') return undefined
+      apiRequest('/api/store/readiness-lab')
+        .then((readiness) => {
+          if (!readiness || typeof readiness.checks !== 'object' || Array.isArray(readiness.checks)) {
+            throw new Error(t('Mock readiness data returned an invalid response.'))
+          }
+          if (active) {
+            setReadinessChecks(readiness.checks)
+            setError('')
+          }
+        })
+        .catch((cause) => {
+          if (active) setError(cause instanceof Error ? cause.message : t('Mock readiness data could not be loaded.'))
+        })
+      return () => { active = false }
+    }
     if (mockPreviewOnly) {
       setRecords([])
       setAuditEvents([])
@@ -398,7 +442,7 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
       if (active) setError(cause instanceof Error ? cause.message : t('Mock workflow data could not be loaded.'))
     })
     return () => { active = false }
-  }, [audience, isStore, apiLocalDemo, signedIn, mockPreviewOnly, t])
+  }, [audience, initialTab, isStore, apiLocalDemo, signedIn, mockPreviewOnly, standalone, t])
 
   async function setConsent(granted) {
     setBusy(true)
@@ -530,6 +574,8 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
   }
 
   const title = t(isStore ? 'Pharmacy services & operations' : 'Care, records & services')
+  if (!demoBuildEnabled) return null
+
   return <section className="provider-mock-workspace" id={isStore ? undefined : 'provider-mock-workspace'} aria-labelledby="provider-mock-workspace-title">
     <header className="provider-mock-heading">
       <div>
@@ -540,7 +586,7 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
       <span className="provider-mock-badge">{t('MOCK DATA ONLY')}</span>
     </header>
 
-    <div className="provider-mock-categories" role="tablist" aria-label={t('Feature categories')}>
+    {!standalone && <div className="provider-mock-categories" role="tablist" aria-label={t('Feature categories')}>
       {availableCategories.map((category, index) => <button
         key={category.id}
         type="button"
@@ -554,16 +600,17 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
         onKeyDown={(event) => handleCategoryKeyDown(event, index)}
         onClick={() => selectCategory(category)}
       >{t(category.label)} <span aria-hidden="true">{category.tabs.length}</span></button>)}
-    </div>
+    </div>}
 
     <div
       className="provider-mock-category-panel"
-      role="tabpanel"
+      role={standalone ? undefined : 'tabpanel'}
       id={`provider-category-panel-${audience}`}
-      aria-labelledby={`provider-category-tab-${audience}-${activeCategory?.id}`}
+      aria-labelledby={standalone ? undefined : `provider-category-tab-${audience}-${activeCategory?.id}`}
+      aria-label={standalone ? t('Readiness lab') : undefined}
       tabIndex={0}
     >
-      <div className="provider-mock-tabs items-stretch" role="tablist" aria-label={t('{category} features').replace('{category}', t(activeCategory?.label || 'Features'))}>
+      {!standalone && <div className="provider-mock-tabs items-stretch" role="tablist" aria-label={t('{category} features').replace('{category}', t(activeCategory?.label || 'Features'))}>
         {visibleTabs.map(([id, label]) => <button
           key={id}
           type="button"
@@ -574,8 +621,8 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
           className={activeTab === id ? 'is-active' : ''}
           onClick={() => { setActiveTab(id); setError(''); setNotice('') }}
         >{t(label)}</button>)}
-      </div>
-      <p className="provider-mock-tabs-hint">{t('Choose a category, then select a feature. All features remain available.')}</p>
+      </div>}
+      {!standalone && <p className="provider-mock-tabs-hint">{t('Choose a category, then select a feature. All features remain available.')}</p>}
 
       {error && <p className="provider-mock-alert is-error" role="alert">{error}</p>}
       {notice && <p className="provider-mock-alert" role="status">{notice}</p>}
@@ -594,10 +641,10 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
 
       {activeTab === 'medicine_share' && (mockPreviewOnly
         ? <div className="provider-mock-info"><strong>{t('Staff preview only')}</strong><p>{t('This operations lab uses store API data, so it is unavailable in the in-memory staff preview.')}</p></div>
-        : <MedicineShareOperations />)}
+        : <Suspense fallback={<p role="status">{t('Loading lab…')}</p>}><MedicineShareOperations /></Suspense>)}
 
       {activeTab === 'marketplace_demo' && (localDemo
-        ? <MarketplacePrototype />
+        ? <Suspense fallback={<p role="status">{t('Loading lab…')}</p>}><MarketplacePrototype /></Suspense>
         : <div className="provider-mock-info"><strong>Local demo mode required</strong><p>The full marketplace prototype uses synthetic local data and is available only in the local demo build.</p></div>)}
 
       {activeTab === 'marketplace_safety' && (localDemo
@@ -605,7 +652,7 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
         : <div className="provider-mock-info"><strong>Local demo mode required</strong><p>Synthetic marketplace acceptance fixtures are available only in the local demo build.</p></div>)}
 
       {activeTab === 'ai_workbench' && (localDemo
-        ? <AIMockWorkbench />
+        ? <Suspense fallback={<p role="status">{t('Loading lab…')}</p>}><AIMockWorkbench /></Suspense>
         : <div className="provider-mock-info"><strong>Local demo mode required</strong><p>The AI module lab is isolated to the local synthetic demo and makes no provider calls.</p></div>)}
 
       {activeTab === 'pharmacy_os' && <div className="provider-os-grid items-stretch">
@@ -728,4 +775,8 @@ export default function ProviderMockWorkspace({ audience, signedIn = true, onNav
     </div>
     <p className="provider-mock-footnote">{t('These screens are for local acceptance testing only. Do not enter real health, identity, payment, or licensing data. Mock completion is not evidence of payment, fulfillment, clinical review, verification, or legal compliance.')}</p>
   </section>
+}
+
+export function ReadinessDevLab() {
+  return <ProviderMockWorkspace audience="store" initialTab="readiness_lab" standalone />
 }

@@ -231,6 +231,70 @@ class Medicine(Base):
     )
 
 
+class MedicineBatch(Base):
+    __tablename__ = "medicine_batches"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["store_id", "medicine_id"],
+            ["medicines.owner_id", "medicines.id"],
+            name="fk_medicine_batches_store_medicine",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint(
+            "store_id",
+            "medicine_id",
+            "batch_number",
+            name="uq_medicine_batches_store_medicine_number",
+        ),
+        CheckConstraint(
+            "length(trim(batch_number)) > 0",
+            name="ck_medicine_batches_batch_number_nonempty",
+        ),
+        CheckConstraint("mrp >= 0", name="ck_medicine_batches_mrp_nonnegative"),
+        CheckConstraint(
+            "purchase_rate >= 0",
+            name="ck_medicine_batches_purchase_rate_nonnegative",
+        ),
+        CheckConstraint(
+            "gst_slab BETWEEN 0 AND 100",
+            name="ck_medicine_batches_gst_slab_range",
+        ),
+        CheckConstraint(
+            "units_per_strip > 0",
+            name="ck_medicine_batches_units_per_strip_positive",
+        ),
+        CheckConstraint(
+            "total_loose_units >= 0",
+            name="ck_medicine_batches_total_loose_units_nonnegative",
+        ),
+        Index(
+            "ix_medicine_batches_fefo",
+            "store_id",
+            "medicine_id",
+            "expiry_date",
+            "batch_number",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    store_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    medicine_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    batch_number: Mapped[str] = mapped_column(String(80), nullable=False)
+    expiry_date: Mapped[date] = mapped_column(Date, nullable=False)
+    rack_location: Mapped[str | None] = mapped_column(String(120))
+    mrp: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    purchase_rate: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    gst_slab: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
+    hsn_code: Mapped[str | None] = mapped_column(String(16))
+    units_per_strip: Mapped[int] = mapped_column(Integer, nullable=False)
+    total_loose_units: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    is_recalled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+
+
 class Customer(Base):
     __tablename__ = "customers"
     __table_args__ = (

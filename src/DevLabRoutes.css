@@ -1,0 +1,57 @@
+.dev-lab-page {
+  width: min(100% - 32px, 1440px);
+  min-height: 100vh;
+  margin-inline: auto;
+  padding-block: 24px;
+  color: var(--color-ink);
+}
+
+.dev-lab-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.dev-lab-header p {
+  margin: 0 0 4px;
+  color: var(--color-muted);
+  font-size: .75rem;
+  font-weight: 750;
+  letter-spacing: .08em;
+}
+
+.dev-lab-header h1 {
+  margin: 0;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+}
+
+.dev-lab-header a,
+.dev-lab-navigation a {
+  color: var(--color-primary-dark);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dev-lab-navigation {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-block: 14px;
+}
+
+.dev-lab-navigation a {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+
+.dev-lab-navigation a[aria-current="page"] {
+  border-color: var(--color-primary);
+  color: var(--color-primary-dark);
+  background: var(--color-primary-soft);
+}

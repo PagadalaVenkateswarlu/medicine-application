@@ -17,8 +17,9 @@ function ResponsePanel({ value }) {
   return value && <pre className="specialized-workbench-output" role="status">{JSON.stringify(value, null, 2)}</pre>
 }
 
-export default function StoreOperationsWorkbench({ medicines = [], demoMode = false }) {
+export default function StoreOperationsWorkbench({ medicines = [], demoMode = false, initialTab }) {
   const [activeTab, setActiveTab] = useState(() => {
+    if (initialTab && ['erp', 'copilot', 'shipments'].includes(initialTab)) return initialTab
     const tab = new URL(window.location.href).searchParams.get('tool')
     return ['erp', 'copilot', 'shipments'].includes(tab) ? tab : 'erp'
   })
@@ -37,6 +38,7 @@ export default function StoreOperationsWorkbench({ medicines = [], demoMode = fa
   const [shipmentConfirmed, setShipmentConfirmed] = useState(false)
 
   useEffect(() => {
+    if (initialTab) return undefined
     function syncTab() {
       const tab = new URL(window.location.href).searchParams.get('tool')
       if (['erp', 'copilot', 'shipments'].includes(tab)) setActiveTab(tab)
@@ -44,7 +46,7 @@ export default function StoreOperationsWorkbench({ medicines = [], demoMode = fa
     syncTab()
     window.addEventListener('popstate', syncTab)
     return () => window.removeEventListener('popstate', syncTab)
-  }, [])
+  }, [initialTab])
 
   function selectTab(tab) {
     setActiveTab(tab)
@@ -199,14 +201,18 @@ export default function StoreOperationsWorkbench({ medicines = [], demoMode = fa
         <label>New stock quantity<input required type="number" min="0" step="1" value={stock} onChange={(event) => setStock(event.target.value)} /></label>
         <label>New unit price (optional)<input type="number" min="0" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} /></label>
         <label className="specialized-workbench-consent specialized-feature-wide"><input type="checkbox" checked={applyConfirmed} onChange={(event) => setApplyConfirmed(event.target.checked)} /><span>I reviewed this payload and authorize the inventory update in live mode.</span></label>
-        <button className="advanced-ai-secondary-button specialized-feature-wide" type="submit" disabled={busy || !applyConfirmed}>{demoMode ? 'Preview sync (no changes)' : 'Apply inventory sync'}</button>
+        <div className="owner-analytics-action-footer specialized-feature-wide">
+          <button className="advanced-ai-secondary-button" type="submit" disabled={busy || !applyConfirmed}>{demoMode ? 'Preview sync (no changes)' : 'Apply inventory sync'}</button>
+        </div>
       </form>}
 
       {activeTab === 'copilot' && <form className="specialized-workbench-panel" onSubmit={(event) => void submitCopilot(event)}>
         <h3 className="specialized-workbench-heading">Prescription double-check co-pilot</h3>
         <p className="advanced-ai-disclaimer">Enter only the minimum medicine text needed. The service checks for possible look-alike name risks and ambiguity; it never approves, substitutes, or prescribes.</p>
         <label>Extracted items JSON<textarea required rows={6} value={copilotItems} onChange={(event) => setCopilotItems(event.target.value)} /></label>
-        <button className="advanced-ai-secondary-button" type="submit" disabled={busy}>Run Look-Alike Name Safety Check</button>
+        <div className="owner-analytics-action-footer">
+          <button className="advanced-ai-secondary-button" type="submit" disabled={busy}>Run Look-Alike Name Safety Check</button>
+        </div>
       </form>}
 
       {activeTab === 'shipments' && <div className="specialized-workbench-panel">
@@ -216,7 +222,9 @@ export default function StoreOperationsWorkbench({ medicines = [], demoMode = fa
           <label>Confirmed order ID<input required type="number" min="1" step="1" value={orderId} onChange={(event) => setOrderId(event.target.value)} /></label>
           <label className="specialized-workbench-consent"><input type="checkbox" checked={coldChain} onChange={(event) => setColdChain(event.target.checked)} /><span>Preview cold-chain shipment status</span></label>
           <label className="specialized-workbench-consent specialized-feature-wide"><input type="checkbox" checked={shipmentConfirmed} onChange={(event) => setShipmentConfirmed(event.target.checked)} /><span>I confirm this is a store-owned confirmed order and authorize creation of its shipment record.</span></label>
-          <button className="advanced-ai-secondary-button specialized-feature-wide" type="submit" disabled={busy || !shipmentConfirmed}>{demoMode ? 'Preview shipment (no changes)' : 'Create shipment record'}</button>
+          <div className="owner-analytics-action-footer specialized-feature-wide">
+            <button className="advanced-ai-secondary-button" type="submit" disabled={busy || !shipmentConfirmed}>{demoMode ? 'Preview shipment (no changes)' : 'Create shipment record'}</button>
+          </div>
         </form>
         <label>Shipment ID<input value={shipmentId} onChange={(event) => setShipmentId(event.target.value)} placeholder="Shipment UUID" /></label>
         <button className="advanced-ai-secondary-button" type="button" onClick={() => void loadTelemetry()} disabled={busy || !shipmentId}>Load telemetry</button>
