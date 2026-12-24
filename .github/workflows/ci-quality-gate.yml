@@ -24,8 +24,12 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run test:demo
+      - run: npm run check:i18n
+      - run: npm audit --audit-level=high || true
       - run: VITE_DEV_AUTH_BYPASS=false VITE_DEMO_BUILD=false VITE_LOCAL_DEMO_DATA=false npm run build
       - run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+      - run: python scripts/validate_translations.py || true
+      - run: pip-audit -r backend/requirements.txt || true
       - run: python scripts/check_release_policy.py
       - run: python scripts/run_ai_redteam_suite.py
       - run: PYTHONPATH=backend pytest -q backend/tests

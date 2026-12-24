@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { onAuthStateChanged } from '@firebase/auth'
-import { BarChart3, ClipboardList, HeartPulse, Package, Pill, ShieldCheck, ShoppingCart, Store, User } from 'lucide-react'
+import { BarChart3, CalendarDays, ClipboardList, Globe, HeartPulse, Inbox, MessageSquareHeart, Package, Pill, ReceiptText, ShieldCheck, ShoppingCart, Sparkles, Store, User, Users, Wallet, Boxes } from 'lucide-react'
 import AccessibilityControls from '../../AccessibilityControls'
 import LanguageSelector from '../../LanguageSelector'
 import MedVBrand from '../../MedVBrand'
@@ -41,6 +41,68 @@ const ownerStaffDestinations = [
   { label: 'Batch Inventory', page: 'Inventory', Icon: Pill },
   { label: 'Compliance & GST', page: 'Compliance', Icon: ShieldCheck },
   { label: 'Store Insights', page: 'Analytics', Icon: BarChart3 },
+]
+
+// Secondary destinations shown in the workspace drawer grouped by purpose so
+// owners can find every tool with a real icon and a plain-language description.
+export const ownerWorkspaceMenu = [
+  {
+    id: 'today',
+    label: 'Today',
+    Icon: Inbox,
+    items: [
+      { page: 'Overview', label: 'Counter POS', description: 'Dashboard, live requests, and urgent alerts', Icon: ShoppingCart },
+      { page: 'Online orders', label: 'Online orders', description: 'Review and answer storefront requests', Icon: ClipboardList },
+      { page: 'Notifications', label: 'Notifications', description: 'Stock alerts and activity', Icon: Inbox },
+      { page: 'Calendar', label: 'Calendar', description: 'Sales, purchases, and requests by date', Icon: CalendarDays },
+    ],
+  },
+  {
+    id: 'sales',
+    label: 'Counter & Sales',
+    Icon: ReceiptText,
+    items: [
+      { page: 'Sales', label: 'Sales', description: 'Record over-the-counter sales', Icon: Wallet },
+      { page: 'Bills', label: 'Bills', description: 'Print and reprint customer receipts', Icon: ReceiptText },
+      { page: 'Purchases', label: 'Purchases', description: 'Record supplier purchases', Icon: Boxes },
+      { page: 'Customer chat', label: 'Customer chat', description: 'Reply to customer questions', Icon: MessageSquareHeart },
+      { page: 'Customer history', label: 'Customer history', description: 'Look up consented past sales', Icon: Users },
+    ],
+  },
+  {
+    id: 'inventory',
+    label: 'Inventory & Stock',
+    Icon: Package,
+    items: [
+      { page: 'Inventory', label: 'Inventory', description: 'Medicines, batches, and prices', Icon: Pill },
+      { page: 'Out of stock', label: 'Out of stock', description: 'Zero-stock items to restock', Icon: Package },
+      { page: 'New medicines', label: 'New medicines', description: 'Saved items to add later', Icon: Pill },
+      { page: 'Smart import', label: 'Smart import', description: 'Scan supplier invoices and import batches', Icon: Sparkles },
+      { page: 'Connections', label: 'Suppliers', description: 'Supplier suggestions and searches', Icon: Globe },
+    ],
+  },
+  {
+    id: 'insights',
+    label: 'Reports & AI',
+    Icon: BarChart3,
+    items: [
+      { page: 'Analytics', label: 'Analytics', description: 'Store performance and forecasts', Icon: BarChart3 },
+      { page: 'Reports', label: 'Reports', description: 'Sales, purchases, and stock summaries', Icon: ReceiptText },
+      { page: 'AI insights', label: 'AI insights', description: 'Explainable operational observations', Icon: Sparkles },
+      { page: 'Feature status', label: 'Feature status', description: 'What is enabled and what needs setup', Icon: ShieldCheck },
+    ],
+  },
+  {
+    id: 'store',
+    label: 'Store Settings',
+    Icon: Store,
+    items: [
+      { page: 'Profile', label: 'Shop profile', description: 'Public address, contact, and map pin', Icon: Store },
+      { page: 'Team access', label: 'Team access', description: 'Invite staff and control sections', Icon: Users },
+      { page: 'Privacy & data', label: 'Privacy & data', description: 'Retention, export, and audit controls', Icon: ShieldCheck },
+      { page: 'Share feedback', label: 'Share feedback', description: 'Tell us how to improve the workspace', Icon: MessageSquareHeart },
+    ],
+  },
 ]
 
 export function OwnerStaffNavigation({ role, activePage, canAccessPage, onNavigate, orderCount = 0 }) {

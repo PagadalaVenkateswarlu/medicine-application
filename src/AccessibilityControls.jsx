@@ -8,12 +8,15 @@ import {
 } from './lib/accessibilityPreferences'
 import './AccessibilityControls.css'
 import { useAccessibility } from './context/AccessibilityContext'
+import { paletteOptions } from './lib/themePalettes'
 
 export default function AccessibilityControls({ compact = false, shellControls = false }) {
   const { t } = useLocalization()
   const {
     themeMode,
     textScale,
+    palette,
+    setPalette,
     toggleHighContrast,
     setTextScale,
   } = useAccessibility()
@@ -125,6 +128,25 @@ export default function AccessibilityControls({ compact = false, shellControls =
       >
         {t('High contrast')}: {themeMode === 'high-contrast' ? t('On') : t('Off')}
       </button>
+      <div className="accessibility-palette-control grid gap-2" role="group" aria-label={t('Colour theme')}>
+        <span className="text-base font-bold">{t('Colour theme')}</span>
+        <div className="accessibility-palette-options">
+          {paletteOptions.map(([value, label, swatch]) => (
+            <button
+              key={value}
+              type="button"
+              className="accessibility-palette-option"
+              aria-label={t(label)}
+              aria-pressed={palette === value}
+              title={t(label)}
+              onClick={() => setPalette(value)}
+            >
+              <span aria-hidden="true" style={{ backgroundColor: swatch }} />
+              <small>{t(label)}</small>
+            </button>
+          ))}
+        </div>
+      </div>
     </section>}
   </div>
 }

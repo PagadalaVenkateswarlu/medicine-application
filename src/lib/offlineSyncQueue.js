@@ -84,24 +84,45 @@ export async function flushOfflineClinicalQueue(syncAction, passphrase) {
     request.onerror = () => reject(request.error);
   });
   let synced = 0;
+  const failed = [];
   for (const record of records) {
-    const plain = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: new Uint8Array(record.iv) },
-      key,
-      new Uint8Array(record.encrypted_payload),
-    );
-    const action = JSON.parse(new TextDecoder().decode(plain));
-    await syncAction(action);
-    await new Promise((resolve, reject) => {
-      const transaction = db.transaction(STORE_NAME, "readwrite");
-      transaction.objectStore(STORE_NAME).delete(record.id);
-      transaction.oncomplete = resolve;
-      transaction.onerror = () => reject(transaction.error);
-    });
-    synced += 1;
+    try {
+      const plain = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: new Uint8Array(record.iv) },
+        key,
+        new Uint8Array(record.encrypted_payload),
+      );
+      const action = JSON.parse(new TextDecoder().decode(plain));
+      await syncAction(action);
+      await deleteRecord(db, record.id);
+      synced += 1;
+    } catch (error) {
+      // Keep the record queued and continue with the next action so one
+      // rejected action cannot block the rest of the queue. A later flush can
+      // retry the same idempotent action.
+      failed.push({ id: record.id, message: error instanceof Error ? error.message : String(error) });
+    }
   }
   db.close();
-  return { synced, remaining: await countOfflineActions() };
+  return { synced, failed, remaining: await countOfflineActions() };
+}
+
+async function deleteRecord(db, id) {
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, "readwrite");
+    transaction.objectStore(STORE_NAME).delete(id);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error);
+  });
+}
+
+export async function getOfflineQueueStatus() {
+  const pending = typeof navigator !== "undefined" ? navigator.onLine : true;
+  try {
+    return { online: Boolean(pending), pending: await countOfflineActions() };
+  } catch {
+    return { online: Boolean(pending), pending: 0, unavailable: true };
+  }
 }
 
 export async function countOfflineActions() {

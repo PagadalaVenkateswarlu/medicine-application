@@ -27,7 +27,7 @@ def get_accessibility_preferences(
     row = db.execute(
         text(
             """
-            SELECT high_contrast, text_scale, updated_at
+            SELECT high_contrast, text_scale, palette, updated_at
             FROM customer_accessibility_preferences
             WHERE subject_uid = current_setting('app.user_id', true)
             """
@@ -37,11 +37,13 @@ def get_accessibility_preferences(
         return {
             "high_contrast": False,
             "text_scale": 100,
+            "palette": "sage",
             "synced": False,
         }
     return {
         "high_contrast": bool(row["high_contrast"]),
         "text_scale": int(row["text_scale"]),
+        "palette": row["palette"] or "sage",
         "updated_at": row["updated_at"].isoformat(),
         "synced": True,
     }
@@ -58,28 +60,31 @@ def save_accessibility_preferences(
         text(
             """
             INSERT INTO customer_accessibility_preferences (
-                subject_uid, high_contrast, text_scale, updated_at
+                subject_uid, high_contrast, text_scale, palette, updated_at
             )
             VALUES (
                 current_setting('app.user_id', true), :high_contrast,
-                :text_scale, now()
+                :text_scale, :palette, now()
             )
             ON CONFLICT (subject_uid)
             DO UPDATE SET
                 high_contrast = EXCLUDED.high_contrast,
                 text_scale = EXCLUDED.text_scale,
+                palette = EXCLUDED.palette,
                 updated_at = now()
             """
         ),
         {
             "high_contrast": body.high_contrast,
             "text_scale": body.text_scale,
+            "palette": body.palette or "sage",
         },
     )
     db.commit()
     return {
         "high_contrast": body.high_contrast,
         "text_scale": body.text_scale,
+        "palette": body.palette or "sage",
         "synced": True,
     }
 
@@ -131,10 +136,32 @@ class PathwayCheckinInput(BaseModel):
     symptoms: list[dict[str, object]] = Field(default_factory=list)
 
 
+ACCESSIBILITY_PALETTES = (
+    "sage",
+    "ocean",
+    "berry",
+    "amber",
+    "indigo",
+    "teal",
+    "coral",
+    "slate",
+)
+
+
 class AccessibilityPreferencesInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     high_contrast: bool
     text_scale: int = Field(ge=80, le=200)
+    palette: Literal[
+        "sage",
+        "ocean",
+        "berry",
+        "amber",
+        "indigo",
+        "teal",
+        "coral",
+        "slate",
+    ] | None = None
 
 
 @router.post("/health/adherence-checkin")

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
+import { motion } from 'framer-motion'
 import { onAuthStateChanged } from '@firebase/auth'
-import { Bell, BellOff, Moon, Sun, Sunrise, Sunset, TrendingDown } from 'lucide-react'
+import { Bell, BellOff, Moon, Sun, Sunrise, Sunset, TrendingDown, Sparkles } from 'lucide-react'
 import { pushAppView } from '../utils/platformNavigation'
 import { publicApiRequest } from '../lib/api'
 import { devAuthChangeEvent, getDevAuthUser } from '../lib/devAuth'
@@ -135,6 +136,96 @@ function renderPriceComparison(result, alertEnabled, setAlertEnabled) {
   )
 }
 
+const AI_CREATIVE_SVG = (
+  <svg className="awareness-ai-creative" viewBox="0 0 900 420" role="img" aria-label="Advanced AI medicine awareness illustration — neural network, capsule, and safety shield in MedVaidya brand teal">
+    <defs>
+      <linearGradient id="aiHeroGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stopColor="#0F766E" />
+        <stop offset="50%" stopColor="#10B981" />
+        <stop offset="100%" stopColor="#059669" />
+      </linearGradient>
+      <radialGradient id="aiGlowRadial" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stopColor="#10B981" stopOpacity="0.35" />
+        <stop offset="100%" stopColor="#0F766E" stopOpacity="0" />
+      </radialGradient>
+      <filter id="aiNeonGlow" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur stdDeviation="12" result="blur" />
+        <feComposite in="SourceGraphic" in2="blur" operator="over" />
+      </filter>
+      <pattern id="circuitGrid" x="0" y="0" width="30" height="30" patternUnits="userSpaceOnUse">
+        <path d="M30 0 L0 0 0 30" fill="none" stroke="rgba(16, 185, 129, 0.08)" strokeWidth="1" />
+      </pattern>
+    </defs>
+
+    {/* Background circuit pattern */}
+    <rect width="900" height="420" fill="url(#circuitGrid)" />
+    <rect width="900" height="420" fill="url(#aiGlowRadial)" />
+
+    {/* Neural network connections */}
+    <g className="ai-neural-net" filter="url(#aiNeonGlow)">
+      <line x1="60" y1="90" x2="170" y2="130" stroke="#10B981" strokeWidth="2.5" opacity="0.7" />
+      <line x1="170" y1="130" x2="280" y2="100" stroke="#10B981" strokeWidth="2.5" opacity="0.7" />
+      <line x1="280" y1="100" x2="390" y2="160" stroke="#10B981" strokeWidth="2.5" opacity="0.7" />
+      <line x1="390" y1="160" x2="500" y2="130" stroke="#10B981" strokeWidth="2.5" opacity="0.7" />
+      <line x1="500" y1="130" x2="610" y2="190" stroke="#10B981" strokeWidth="2.5" opacity="0.7" />
+      <line x1="610" y1="190" x2="720" y2="150" stroke="#10B981" strokeWidth="2.5" opacity="0.7" />
+      <line x1="720" y1="150" x2="830" y2="210" stroke="#10B981" strokeWidth="2.5" opacity="0.7" />
+      <line x1="170" y1="130" x2="200" y2="260" stroke="#10B981" strokeWidth="2" opacity="0.5" />
+      <line x1="500" y1="130" x2="530" y2="280" stroke="#10B981" strokeWidth="2" opacity="0.5" />
+    </g>
+
+    {/* Neural network nodes */}
+    <g className="ai-nodes">
+      <circle cx="60" cy="90" r="5" fill="#10B981" />
+      <circle cx="170" cy="130" r="5" fill="#10B981" />
+      <circle cx="280" cy="100" r="5" fill="#10B981" />
+      <circle cx="390" cy="160" r="5" fill="#10B981" />
+      <circle cx="500" cy="130" r="5" fill="#10B981" />
+      <circle cx="610" cy="190" r="5" fill="#10B981" />
+      <circle cx="720" cy="150" r="5" fill="#10B981" />
+      <circle cx="830" cy="210" r="5" fill="#10B981" />
+      <circle cx="200" cy="260" r="4" fill="#10B981" opacity="0.6" />
+      <circle cx="530" cy="280" r="4" fill="#10B981" opacity="0.6" />
+    </g>
+
+    {/* Central medicine capsule with AI core */}
+    <g transform="translate(450, 230)">
+      <ellipse cx="0" cy="0" rx="130" ry="78" fill="none" stroke="url(#aiHeroGradient)" strokeWidth="4" filter="url(#aiNeonGlow)" />
+      <ellipse cx="0" cy="0" rx="100" ry="58" fill="none" stroke="rgba(16, 185, 129, 0.35)" strokeWidth="2" />
+      <path d="M-100 0 Q0 -45 100 0" fill="none" stroke="#10B981" strokeWidth="2" opacity="0.5" />
+      <path d="M-100 0 Q0 45 100 0" fill="none" stroke="#10B981" strokeWidth="2" opacity="0.5" />
+      <rect x="-10" y="-32" width="20" height="64" fill="#10B981" filter="url(#aiNeonGlow)" />
+      <circle cx="0" cy="0" r="14" fill="#10B981" filter="url(#aiNeonGlow)" />
+      <circle cx="0" cy="0" r="6" fill="#FFFFFF" />
+      <text x="0" y="40" text-anchor="middle" fill="#0F766E" font-family="var(--font-clinical, system-ui, sans-serif)" font-size="16" font-weight="900" letter-spacing=".06em">MEDVAIDYA</text>
+      <text x="0" y="62" text-anchor="middle" fill="#475569" font-family="var(--font-clinical, system-ui, sans-serif)" font-size="12" font-weight="700" letter-spacing=".08em">ADVANCED AI · MEDICINE LITERACY</text>
+    </g>
+
+    {/* Floating pill elements */}
+    <g className="ai-pills">
+      <ellipse cx="120" cy="100" rx="16" ry="9" fill="#F0FDFA" stroke="#10B981" strokeWidth="2" opacity="0.95" />
+      <ellipse cx="780" cy="140" rx="16" ry="9" fill="#F0FDFA" stroke="#10B981" strokeWidth="2" opacity="0.95" />
+      <ellipse cx="90" cy="300" rx="14" ry="8" fill="#F0FDFA" stroke="#10B981" strokeWidth="2" opacity="0.95" />
+      <ellipse cx="810" cy="320" rx="14" ry="8" fill="#F0FDFA" stroke="#10B981" strokeWidth="2" opacity="0.95" />
+      <ellipse cx="400" cy="340" rx="12" ry="7" fill="#F0FDFA" stroke="#10B981" strokeWidth="2" opacity="0.95" />
+    </g>
+
+    {/* Safety shield badge */}
+    <g transform="translate(700, 300)">
+      <path d="M0 -20 Q20 -10 0 10 Q-20 -10 0 -20 Z" fill="none" stroke="url(#aiHeroGradient)" strokeWidth="2.5" opacity="0.7" filter="url(#aiNeonGlow)" />
+      <path d="M0 -14 L10 0 L0 14 Z" fill="#10B981" filter="url(#aiNeonGlow)" />
+      <circle cx="0" cy="0" r="3" fill="#FFFFFF" />
+    </g>
+
+    {/* Sparkle accents */}
+    <g className="ai-sparkles">
+      <path d="M200 180 L205 185 L210 180 L205 175 Z" fill="#10B981" opacity="0.8" />
+      <path d="M650 240 L655 245 L660 240 L655 235 Z" fill="#10B981" opacity="0.8" />
+      <path d="M300 340 L305 345 L310 340 L305 335 Z" fill="#10B981" opacity="0.8" />
+    </g>
+  </svg>
+)
+
 export default function MedicineAwarenessHub() {
   const [activeZone, setActiveZone] = useState('salt')
   const [activeTab, setActiveTab] = useState(tabFromUrl)
@@ -208,16 +299,30 @@ export default function MedicineAwarenessHub() {
 
   return (
     <main className="awareness-hub">
-      <header className="awareness-heading">
-        <div>
-          <span className="awareness-eyebrow">PUBLIC MEDICINE LITERACY</span>
-          <h1>Understand the medicine pack.</h1>
-          <p>Read printed information, confirm exact details, and call a pharmacist before acting.</p>
+      {/* Hero section with Advanced AI creative image */}
+      <motion.section
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="awareness-hero"
+      >
+        <div className="awareness-hero-inner">
+          <div className="awareness-hero-text">
+            <div className="awareness-hero-badge">
+              <Sparkles size={14} aria-hidden="true" />
+              <span>Advanced AI · Creative Medicine Intelligence</span>
+            </div>
+            <h1>Understand the medicine pack.</h1>
+            <p className="awareness-hero-lead">Read printed information, compare exact salts and prices, and confirm every detail with a pharmacist before acting.</p>
+            <div className="awareness-hero-meta">
+              <span className="awareness-hero-chip">Informational only</span>
+              <span className="awareness-hero-chip">DEMO ONLY — mock data</span>
+            </div>
+          </div>
+          <div className="awareness-hero-visual">
+            {AI_CREATIVE_SVG}
+          </div>
         </div>
-        <div className="awareness-heading-actions">
-          <StatusBadge status="review">Informational only</StatusBadge>
-        </div>
-      </header>
+      </motion.section>
 
       <ModernSubTabs
         label="Medicine awareness sections"

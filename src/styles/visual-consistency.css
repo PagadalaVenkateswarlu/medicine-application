@@ -687,3 +687,53 @@ html[data-theme="dark"] #root .storefront-prescription-extracted td {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Theme-aware polish layer: follows whichever colour palette and light/dark
+   mode is active through the design tokens, so every screen updates together. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: max(8px, var(--radius-control));
+}
+
+:root:not(.dark-theme) .card-clinical,
+:root:not(.dark-theme) .panel,
+:root:not(.dark-theme) .kpi-stat-card {
+  transition: box-shadow var(--transition-base), border-color var(--transition-base), transform var(--transition-base);
+}
+
+:root:not(.dark-theme) .card-clinical:hover,
+:root:not(.dark-theme) .panel:hover {
+  box-shadow: var(--elevation-hover);
+}
+
+/* Active navigation / tab accents derive from the selected palette. */
+#root :is(.ui-modern-subtab[aria-selected="true"], .ui-modern-subtab.is-active) {
+  background: var(--primary-tint-strong);
+  color: var(--color-primary-dark);
+  border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+}
+
+/* Primary call-to-action buttons get a subtle palette gradient. */
+#root :is(.primary-button, .ui-button-primary) {
+  background-image: var(--primary-gradient);
+}
+
+#root .page-heading,
+#root .panel-heading {
+  border-bottom-color: color-mix(in srgb, var(--color-primary) 14%, var(--color-line));
+}
+
+/* Sticky headers pick up the palette tint with a soft blur. */
+#root :is(.app-shell-header, .unified-consumer-header, .storefront-header) {
+  background: var(--header-blur-bg);
+  backdrop-filter: saturate(1.2) blur(10px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not(.dark-theme) .card-clinical,
+  :root:not(.dark-theme) .panel,
+  :root:not(.dark-theme) .kpi-stat-card {
+    transition: none;
+  }
+}

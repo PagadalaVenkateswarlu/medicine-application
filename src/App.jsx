@@ -7,6 +7,7 @@ import { getAuthContinueUrl } from './lib/authContinueUrl'
 import { clearDevAuthSession, devAuthEnabled, getDevAuthUser, isDevAuthUser, startDevAuthSession } from './lib/devAuth'
 import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
 import { followSystemTheme, getInitialTheme, savePalettePreference, saveThemePreference } from './lib/themePreference'
+import { useAccessibility } from './context/AccessibilityContext'
 import AccessibilityControls from './AccessibilityControls'
 import IdentityPlatformMfa from './IdentityPlatformMfa'
 import { paletteOptions } from './lib/themePalettes'
@@ -513,7 +514,9 @@ function App() {
   const [storeName, setStoreName] = useState('')
   const [theme, setTheme] = useState(getInitialTheme)
   useEffect(() => followSystemTheme(setTheme), [])
-  const [palette, setPalette] = useState(() => localStorage.getItem('vm-palette') || 'sage')
+  const { palette: shellPalette, setPalette: setShellPalette } = useAccessibility()
+  const palette = shellPalette || localStorage.getItem('vm-palette') || 'sage'
+  const setPalette = setShellPalette
   const [idleLockMinutes, setIdleLockMinutes] = useState(() => {
     const saved = Number(localStorage.getItem('vm-idle-lock-minutes'))
     return [1, 2, 5, 10].includes(saved) ? saved : 5

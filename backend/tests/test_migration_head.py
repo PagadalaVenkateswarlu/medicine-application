@@ -9,7 +9,31 @@ def test_migration_graph_has_single_head():
     config.set_main_option("script_location", "backend/migrations")
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == ["20270102_0044"]
+    assert script.get_heads() == ["20270103_0045"]
+
+
+VERSIONS_DIR = Path(__file__).parents[1] / "migrations" / "versions"
+
+
+def test_migration_filenames_match_revisions_and_are_unique():
+    revisions = {}
+    for path in sorted(VERSIONS_DIR.glob("*.py")):
+        if path.name.startswith("__"):
+            continue
+        source = path.read_text(encoding="utf-8")
+        revision = None
+        for line in source.splitlines():
+            if line.startswith("revision = "):
+                revision = line.split("=", 1)[1].strip().strip('"\'')
+                break
+        assert revision, f"{path.name}: revision is missing"
+        assert path.name.startswith(f"{revision}_"), (
+            f"{path.name}: filename prefix must match revision '{revision}'"
+        )
+        assert revision not in revisions, (
+            f"Duplicate migration revision '{revision}' in {path.name} and {revisions[revision]}"
+        )
+        revisions[revision] = path.name
 
 
 def test_pos_catalog_migration_scopes_runtime_access_and_quarantines_x():

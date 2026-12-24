@@ -94,9 +94,9 @@ def _community_feedback_migration_errors(root: Path) -> list[str]:
     ]
     if not migration_files:
         return ["Community feedback migration is missing."]
-    exact = migrations_dir / "20261227_0037_community_feedback.py"
+    exact = migrations_dir / "20261230_0040_community_feedback.py"
     if not exact.is_file():
-        errors.append("Expected migration filename is missing: 20261227_0037_community_feedback.py.")
+        errors.append("Expected migration filename is missing: 20261230_0040_community_feedback.py.")
     for path in migration_files:
         text = path.read_text(encoding="utf-8")
         if "FORCE ROW LEVEL SECURITY" not in text:

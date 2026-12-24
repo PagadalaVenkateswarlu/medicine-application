@@ -194,6 +194,36 @@ export default function PharmacyCommandCenter({
     { label: 'Completed', count: effectiveOrders.filter((order) => String(order.status).toLowerCase() === 'completed').length },
   ]
 
+  // Action queue: what needs attention now, ordered by urgency, with a direct
+  // jump to the matching tab. Purely derived from already-loaded data.
+  const actionItems = useMemo(() => {
+    const items = []
+    if (pendingOrders.length) {
+      items.push({ tone: 'caution', title: `${pendingOrders.length} customer request${pendingOrders.length === 1 ? '' : 's'} waiting`, detail: 'Review prescriptions and prepare bills.', action: 'Open orders', tab: 'orders' })
+    }
+    const expired = medicines.filter((medicine) => {
+      const days = daysUntilExpiry(medicine.batch_expiry_date || medicine.expiry)
+      return days !== null && days < 0
+    })
+    if (expired.length) {
+      items.push({ tone: 'danger', title: `${expired.length} batch${expired.length === 1 ? '' : 'es'} already expired`, detail: 'Quarantine these batches and record disposal.', action: 'Open inventory', tab: 'inventory' })
+    }
+    if (nearExpiry.length) {
+      items.push({ tone: 'caution', title: `${nearExpiry.length} batch${nearExpiry.length === 1 ? '' : 'es'} expiring within 90 days`, detail: 'Plan FEFO sales before they lapse.', action: 'Review FEFO', tab: 'inventory' })
+    }
+    if (outOfStock.length) {
+      items.push({ tone: 'danger', title: `${outOfStock.length} item${outOfStock.length === 1 ? '' : 's'} out of stock`, detail: 'Raise a supplier order to avoid lost sales.', action: 'Open inventory', tab: 'inventory' })
+    }
+    if (h1Flags.length) {
+      items.push({ tone: 'neutral', title: `${h1Flags.length} controlled item${h1Flags.length === 1 ? '' : 's'} need prescription checks`, detail: 'Confirm prescriber details before dispensing.', action: 'Open orders', tab: 'orders' })
+    }
+    return items
+  }, [pendingOrders.length, medicines, nearExpiry.length, outOfStock.length, h1Flags.length])
+
+  const todayTotal = salesByDay[salesByDay.length - 1]?.amount || 0
+  const yesterdayTotal = salesByDay[salesByDay.length - 2]?.amount || 0
+  const dayOverDay = yesterdayTotal > 0 ? Math.round(((todayTotal - yesterdayTotal) / yesterdayTotal) * 100) : null
+
   const normalizedQuery = query.trim().toLowerCase()
   const visibleOrders = pendingOrders.filter((order) => {
     if (!normalizedQuery) return true
@@ -311,6 +341,36 @@ export default function PharmacyCommandCenter({
         <KpiStatCard label="Near-expiry stock" value={nearExpiry.length} delta="< 90 days" deltaTone={nearExpiry.length ? 'caution' : 'safe'} caption="FEFO review required" onClick={() => setActiveTab('inventory')} />
         <KpiStatCard label="Out of stock SKUs" value={outOfStock.length} delta="Action" deltaTone={outOfStock.length ? 'danger' : 'safe'} caption="Unavailable now" onClick={() => setActiveTab('inventory')} />
         <KpiStatCard label="H1 / compliance flags" value={h1Flags.length} delta="Review" deltaTone={h1Flags.length ? 'caution' : 'safe'} caption="Pharmacist-controlled" onClick={() => setActiveTab('orders')} />
+      </section>
+
+      <section className="pharmacy-today-strip" aria-label="Today at a glance">
+        <div className="pharmacy-today-sales-card">
+          <span className="pharmacy-command-eyebrow">TODAY'S COUNTER SALES</span>
+          <strong className="tabular-nums">₹{todayTotal.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong>
+          <small>
+            {dayOverDay === null
+              ? 'No previous-day sales recorded to compare.'
+              : `vs yesterday: ${dayOverDay >= 0 ? '+' : ''}${dayOverDay}%`}
+          </small>
+        </div>
+        <div className="pharmacy-action-center" aria-label="Needs attention now">
+          <div className="pharmacy-action-center-heading">
+            <strong>Needs attention now</strong>
+            <span>{actionItems.length ? `${actionItems.length} item${actionItems.length === 1 ? '' : 's'}` : 'All clear'}</span>
+          </div>
+          {actionItems.length ? (
+            <ul className="pharmacy-action-list">
+              {actionItems.slice(0, 4).map((item) => (
+                <li key={item.title} className={`is-${item.tone}`}>
+                  <div><strong>{item.title}</strong><small>{item.detail}</small></div>
+                  <button type="button" className="text-button" onClick={() => setActiveTab(item.tab)}>{item.action}</button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="pharmacy-action-empty">No urgent requests, expiry risks, or stock exceptions right now.</p>
+          )}
+        </div>
       </section>
 
       <section className="pharmacy-command-overview-grid">

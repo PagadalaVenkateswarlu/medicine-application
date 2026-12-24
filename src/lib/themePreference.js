@@ -1,6 +1,6 @@
 const themeStorageKey = 'vm-theme'
 const paletteStorageKey = 'vm-palette'
-const palettes = new Set(['sage', 'ocean', 'berry', 'amber'])
+const palettes = new Set(['sage', 'ocean', 'berry', 'amber', 'indigo', 'teal', 'coral', 'slate'])
 export const themeChangeEvent = 'medvaidya:theme-change'
 export const paletteChangeEvent = 'medvaidya:palette-change'
 
@@ -53,6 +53,10 @@ export function applyThemeToDocument(theme) {
   root.classList.toggle('dark-theme', isDark)
   root.dataset.theme = isDark ? 'dark' : 'light'
   root.style.colorScheme = isDark ? 'dark' : 'light'
+  const meta = typeof document !== 'undefined' && typeof document.querySelector === 'function'
+    ? document.querySelector('meta[name="theme-color"]')
+    : null
+  if (meta) meta.setAttribute('content', isDark ? '#09090b' : '#f8faf9')
 }
 
 export function applyPaletteToDocument(palette) {

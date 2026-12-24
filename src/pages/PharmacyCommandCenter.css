@@ -473,3 +473,103 @@
 .pharmacy-pickup-verification { display: grid; gap: 8px; margin: 12px 0; padding: 12px; border: 1px solid #27272a; border-radius: 12px; }
 .pharmacy-pickup-verification label { display: grid; gap: 6px; }
 @media (max-width: 720px) { .pharmacy-live-order-pipeline { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+
+/* Today at a glance: sales summary + needs-attention action center */
+.pharmacy-today-strip {
+  display: grid;
+  grid-template-columns: minmax(200px, 0.9fr) minmax(0, 2fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.pharmacy-today-sales-card {
+  display: grid;
+  gap: 4px;
+  align-content: center;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border, #27272a);
+  border-radius: 14px;
+  background: var(--primary-tint, #121215);
+}
+
+.pharmacy-today-sales-card strong {
+  font-size: 1.75rem;
+  line-height: 1.1;
+  font-family: var(--font-clinical);
+}
+
+.pharmacy-today-sales-card small {
+  color: var(--color-muted, #a1a1aa);
+  font-size: 0.8rem;
+}
+
+.pharmacy-action-center {
+  padding: 16px 18px;
+  border: 1px solid var(--color-border, #27272a);
+  border-radius: 14px;
+  background: var(--color-paper, #121215);
+}
+
+.pharmacy-action-center-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.pharmacy-action-center-heading span {
+  font-size: 0.78rem;
+  color: var(--color-muted, #a1a1aa);
+}
+
+.pharmacy-action-list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pharmacy-action-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-left: 4px solid var(--color-primary, #14b8a6);
+  border-radius: 10px;
+  background: var(--color-surface, #18181b);
+}
+
+.pharmacy-action-list li.is-danger { border-left-color: var(--color-emergency, #ff9a9a); }
+.pharmacy-action-list li.is-caution { border-left-color: var(--color-review, #f5ca73); }
+.pharmacy-action-list li.is-neutral { border-left-color: var(--color-info, #8db9ff); }
+
+.pharmacy-action-list li > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pharmacy-action-list li small {
+  color: var(--color-muted, #a1a1aa);
+  font-size: 0.78rem;
+}
+
+.pharmacy-action-list .text-button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.pharmacy-action-empty {
+  margin: 0;
+  color: var(--color-muted, #a1a1aa);
+  font-size: 0.86rem;
+}
+
+@media (max-width: 900px) {
+  .pharmacy-today-strip {
+    grid-template-columns: 1fr;
+  }
+}

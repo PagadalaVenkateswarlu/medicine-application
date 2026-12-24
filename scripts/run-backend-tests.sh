@@ -24,5 +24,5 @@ export GOOGLE_CLOUD_PROJECT="${GOOGLE_CLOUD_PROJECT:-test-project}"
 if [[ "$#" -gt 0 ]]; then
   ".venv/bin/python" -m pytest "$@"
 else
-  ".venv/bin/python" -m pytest backend/tests
+  ".venv/bin/python" -m pytest backend/tests --cov=backend/app --cov-fail-under=60
 fi

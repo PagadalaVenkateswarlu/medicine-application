@@ -70,6 +70,13 @@
   --safe-area-right: env(safe-area-inset-right, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --safe-area-left: env(safe-area-inset-left, 0px);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-primary) 38%, transparent);
+  --primary-gradient: linear-gradient(135deg, var(--color-primary), var(--color-primary-highlight));
+  --primary-tint: color-mix(in srgb, var(--color-primary) 8%, var(--color-paper));
+  --primary-tint-strong: color-mix(in srgb, var(--color-primary) 16%, var(--color-paper));
+  --header-blur-bg: color-mix(in srgb, var(--color-paper) 88%, transparent);
+  --elevation-hover: 0 10px 28px color-mix(in srgb, var(--color-primary) 14%, rgb(0 0 0 / 6%));
+  --transition-base: 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root.dark-theme,
@@ -118,11 +125,19 @@
 :root.palette-ocean { --color-primary: #1d6a8a; --color-primary-dark: #15536f; --color-primary-soft: #e7f4fb; --color-primary-highlight: #2d83ad; }
 :root.palette-berry { --color-primary: #914367; --color-primary-dark: #743552; --color-primary-soft: #faeaf1; --color-primary-highlight: #a65378; }
 :root.palette-amber { --color-primary: #8a5a10; --color-primary-dark: #71480c; --color-primary-soft: #fbf1df; --color-primary-highlight: #b57b35; }
+:root.palette-indigo { --color-primary: #4338ca; --color-primary-dark: #3730a3; --color-primary-soft: #ecebfb; --color-primary-highlight: #5b54e0; }
+:root.palette-teal { --color-primary: #0e7490; --color-primary-dark: #155e75; --color-primary-soft: #e2f5f8; --color-primary-highlight: #0e8fa8; }
+:root.palette-coral { --color-primary: #b3432c; --color-primary-dark: #8f3422; --color-primary-soft: #fdece8; --color-primary-highlight: #cf5a42; }
+:root.palette-slate { --color-primary: #475569; --color-primary-dark: #334155; --color-primary-soft: #eef2f7; --color-primary-highlight: #5b6b82; }
 
 :root.dark-theme.palette-sage { --color-primary: #80d3a0; --color-primary-dark: #a0e9b3; --color-primary-soft: #203a2e; --color-primary-highlight: #9ce8b3; --color-primary-foreground: #08251a; }
 :root.dark-theme.palette-ocean { --color-primary: #80c9f1; --color-primary-dark: #a1dcf8; --color-primary-soft: #1d3443; --color-primary-highlight: #9bdcff; --color-primary-foreground: #092334; }
 :root.dark-theme.palette-berry { --color-primary: #efa7c4; --color-primary-dark: #f5bdd3; --color-primary-soft: #3d2935; --color-primary-highlight: #ffafd0; --color-primary-foreground: #351323; }
 :root.dark-theme.palette-amber { --color-primary: #f2c46c; --color-primary-dark: #f8d18c; --color-primary-soft: #3c311f; --color-primary-highlight: #ffd58a; --color-primary-foreground: #382506; }
+:root.dark-theme.palette-indigo { --color-primary: #a5b4fc; --color-primary-dark: #c7d2fe; --color-primary-soft: #232544; --color-primary-highlight: #b4bfff; --color-primary-foreground: #1c1b4a; }
+:root.dark-theme.palette-teal { --color-primary: #67e8f9; --color-primary-dark: #a5f3fc; --color-primary-soft: #142f37; --color-primary-highlight: #7eeaf9; --color-primary-foreground: #06303b; }
+:root.dark-theme.palette-coral { --color-primary: #fca5a5; --color-primary-dark: #fecaca; --color-primary-soft: #3b2320; --color-primary-highlight: #fbb6ac; --color-primary-foreground: #3d140d; }
+:root.dark-theme.palette-slate { --color-primary: #cbd5e1; --color-primary-dark: #e2e8f0; --color-primary-soft: #232a35; --color-primary-highlight: #d8e1ec; --color-primary-foreground: #1a2028; }
 
 :root {
   --ink: var(--color-ink);

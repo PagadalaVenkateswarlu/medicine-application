@@ -153,6 +153,7 @@ from app.middleware.rate_limiter import (
     consume_ai_daily_quota,
     distributed_rate_limit,
 )
+from app.middleware.observability import request_logging_middleware
 from app.services.provider_adapters import ProviderUnavailable
 from app.services.push_notifications import send_customer_notification
 from app.ai_safety import evaluate_lifestyle_interactions, schedule_x_blocks_online_order
@@ -246,8 +247,9 @@ app.add_middleware(
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
 )
+app.middleware("http")(request_logging_middleware)
 app.include_router(payments_api.router)
 app.include_router(caregiver_api.router)
 app.include_router(whatsapp_webhook.router)

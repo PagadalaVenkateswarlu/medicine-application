@@ -34,6 +34,44 @@ Production public pharmacy listings fail closed. Add a store ID to the backend-o
 
 ## What is implemented
 
+See the full implementation inventory in [`docs/FEATURE_REFERENCE.md`](./docs/FEATURE_REFERENCE.md).
+
+## Usage
+
+```bash
+npm run dev          # Vite dev server on :5173 (proxies /api to :8001)
+npm run test:demo    # frontend unit tests (node --test)
+npm run lint         # oxlint
+npm run check:i18n   # translation catalog coverage gate
+npm run build        # production build with policy gate (scripts/build-production.mjs)
+bash scripts/run-backend-tests.sh   # backend pytest suite
+```
+
+## Documentation index
+
+| Document | Contents |
+| --- | --- |
+| [`docs/FEATURE_REFERENCE.md`](./docs/FEATURE_REFERENCE.md) | Full feature inventory, safety boundaries, and open work (full implementation reference). |
+| [`ARCHITECTURE.md`](./ARCHITECTURE.md) | System architecture and runtime boundaries. |
+| [`PRODUCT_REQUIREMENTS.md`](./PRODUCT_REQUIREMENTS.md) | Product scope, personas, phased plan. |
+| [`PROJECT_BRIEF.md`](./PROJECT_BRIEF.md) | Vision, build direction, open questions. |
+| [`AI_ARCHITECTURE.md`](./AI_ARCHITECTURE.md) | AI modules, guardrails, rollout gates, runbooks. |
+| [`COMPLIANCE_MATRIX.md`](./COMPLIANCE_MATRIX.md) | Regulatory/compliance mapping. |
+| [`RULES_ENGINE.md`](./RULES_ENGINE.md) | Safety/business rules engine. |
+| [`ERD.md`](./ERD.md) | Data model / entity relationships. |
+| [`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md) | Tokens, components, visual conventions. |
+| [`PHASE0_RELEASE_GATES.md`](./PHASE0_RELEASE_GATES.md) | Release gate checklist. |
+| [`AUDIT.md`](./AUDIT.md) / [`THREAT_MODEL.md`](./THREAT_MODEL.md) | Security audit and threat model. |
+| [`docs/GCP_DEPLOYMENT_RUNBOOK.md`](./docs/GCP_DEPLOYMENT_RUNBOOK.md) | GCP deployment runbook. |
+| [`docs/PRODUCTION_SAFETY_OPERATIONS.md`](./docs/PRODUCTION_SAFETY_OPERATIONS.md) | Operational safety cutover. |
+| [`docs/DAY0_LAUNCH_CHECKLIST.md`](./docs/DAY0_LAUNCH_CHECKLIST.md) | Day-0 launch checklist. |
+| [`docs/CLINICAL_ESCALATION_SOP.md`](./docs/CLINICAL_ESCALATION_SOP.md) | Clinical escalation SOP. |
+| [`docs/STORE_TRAINING_CARD.md`](./docs/STORE_TRAINING_CARD.md) | Store training card. |
+| [`docs/MOBILE_AND_WEBVIEW.md`](./docs/MOBILE_AND_WEBVIEW.md) | Mobile and WebView notes. |
+| [`docs/PAN_INDIA_DEPLOYMENT.md`](./docs/PAN_INDIA_DEPLOYMENT.md) | Pan-India deployment notes. |
+| [`docs/STAGING.md`](./deploy/STAGING.md) | Staging overlay guide. |
+| [`CHANGELOG.md`](./CHANGELOG.md) | Release notes and pre-release checks. |
+
 - Cloud KMS envelope encryption is implemented through `backend/app/core/kms_crypto.py` for secure-order customer contact/address fields and store-customer chat message bodies. It uses the `asia-south1` `medicine-dpdp-keyring/pii-envelope-key` key when configured and preserves legacy plaintext chat rows on read. Full field-level rollout remains separate open work.
 - Distributed Redis sliding-window rate limiting is implemented in `backend/app/middleware/rate_limiter.py` for GKE replicas. Production Redis configuration is required in Kubernetes/Secret Manager; a process-local fallback is only resilience for non-production or Redis-outage behavior.
 - Razorpay Route split-payment order creation and signed webhook capture are implemented in `backend/app/api/payments.py`. Creation is tenant/identity checked and rejects `PENDING_CHECK` or `FLAGGED_PHARMACIST_REVIEW` orders; live merchant onboarding, settlement/refund operations, and reconciliation remain external gates.
@@ -100,7 +138,7 @@ Production public pharmacy listings fail closed. Add a store ID to the backend-o
 - The same local workspace includes an **AI module lab** with fixture workflows for M1-M16, intended-purpose statements, prompt previews, purpose-specific mock consent, per-module simulated kill switches, emergency/injection/PII guardrail tests, deterministic answer validation, seeded evaluation cases, and a redacted session audit preview. This lab makes no model, clinical database, ABHA, pharmacy-tool, voice, or external-channel calls. It does not interpret real reports, triage real symptoms, approve prescriptions, or provide clinical guidance. The validator and audit log are local simulations, not an independent validator model or tamper-proof production audit system. See [`AI_ARCHITECTURE.md`](./AI_ARCHITECTURE.md) for module specs, prompt/guardrail policy, rollout gates, and runbooks.
 - The local customer Health Hub includes a separate **Medicine share & expiry tracker**; the mock store-owner workspace includes its operations lab. Both use browser-local synthetic data only and do not alter the existing medicine cabinet, pharmacy orders, or inventory. The minimum shelf-life policy defaults to unset and household OTC sharing defaults off; this blocks listing until an owner selects a clearly marked test-only scenario. Prescription items cannot be publicly listed and can only exercise a matching mock clinic/licence/prescription case. Anonymous requests have an owner and 24-hour test deadline, handovers require donor and recipient confirmations, repeated synthetic CSV imports are idempotent, and caregiver/alert messages are recorded but never sent. Photos stay in local browser storage only after separate consent; withdrawing tracker consent clears its local records. The disposal directory contains no real addresses and falls back to asking a municipal body or pharmacist. This is not a verified medicine bank, recall feed, OCR service, legal policy, safe-disposal locator, offline-sync system, or production-ready sharing service; obtain qualified pharmacy, privacy, and legal review before any real-world use.
 - The tracker’s visible Health Hub overview includes configurable 90/30/0-day local alert prompts, persistent weekly/seasonal review marks, synthetic starter drafts, reviewed-source workflow answers, guided anonymous request fixtures, and mock human-review appeals. Recipient suggestions are shown only after the deterministic eligibility checks pass. The “label reader” control only previews synthetic fields; it does not read photos, scan barcodes, or demonstrate OCR accuracy. Export downloads synthetic browser-local records; it is not a backend data-export/deletion service. Offline sync, real voice capture, prescription upload/review, regulator feeds, external notifications, licensing/legal approval, and production mobile readiness remain unimplemented.
-- The tracker UI uses a local design-token theme, labeled/icon status indicators, expiry-month strips, count filters, keyboard-operable tabs, and larger form controls. High contrast and adjustable text size (80–200%, in 10% steps) are application-wide controls in the header, not tracker-only controls; both return to defaults when the page reloads. Their interface labels have draft translations for the supported locales; fluent review, bundled Atkinson/Noto fonts, and full tracker-copy translation remain outstanding. Production routes/deep links, per-tab navigation stacks, notification routing, and native map handoff are not implemented by this UI pass.
+- The tracker UI uses a local design-token theme, labeled/icon status indicators, expiry-month strips, count filters, keyboard-operable tabs, and larger form controls. High contrast and adjustable text size (80–200%, in 10% steps) are application-wide controls in the header, not tracker-only controls; both persist in browser storage and, for signed-in customers, sync to `GET/PUT /api/customer/accessibility-preferences` so they survive a page reload. Their interface labels have draft translations for the supported locales; fluent review, bundled Atkinson/Noto fonts, and full tracker-copy translation remain outstanding. Production routes/deep links, per-tab navigation stacks, notification routing, and native map handoff are not implemented by this UI pass.
 
 The customer purchase-history view is an owner-only, read-only reference built from sales for which the customer agreed to have contact details stored. It does not recommend, preselect, or dispense a repeat medicine; the exact product and current eligibility must be reviewed again for every sale. Do not store diagnoses, prescriptions, or dosage instructions.
 
@@ -537,7 +575,13 @@ Outside local demo development, the store workspace loads only from the authenti
 
 ## Existing Supabase/local data
 
-This deployment uses a new PostgreSQL schema. It does **not** migrate Supabase records or browser `localStorage`; a new account starts with an empty workspace. Do not apply the historical SQL files under `supabase/migrations/` to Cloud SQL. Before switching an existing live store, arrange a separately reviewed, testable migration/export and reconciliation process.
+This deployment uses a new PostgreSQL schema. It does **not** migrate Supabase records or browser `localStorage`; a new account starts with an empty workspace. Historical legacy SQL from earlier Supabase prototypes is no longer kept in this repository; before switching an existing live store, arrange a separately reviewed, testable migration/export and reconciliation process.
+
+## Dependency and supply-chain notes
+
+- All runtime dependencies are justified in `package.json`; React Query, Radix primitives, framer-motion, recharts, zod, lucide-react, Capacitor plugins, and the Google Maps loader each have concrete call sites in `src/` (verified by grep). Keep this true when adding dependencies.
+- CI runs `npm audit --audit-level=high` and a non-blocking `pip-audit` report, and the production build gate enforces a bundle-size ceiling via `PRODUCTION_BUNDLE_JS_BUDGET_BYTES` when set.
+- `npm run check:i18n` now verifies every declared translation key exists in all 23 locale tables and reports the remaining draft-English fallback count.
 
 ## Security boundaries and open work
 
@@ -560,3 +604,4 @@ This deployment uses a new PostgreSQL schema. It does **not** migrate Supabase r
 - DPDP erasure supports a dry-run inventory and append-only application hash-chain receipt. Enforced processing is gated by `RETENTION_POLICY_APPROVED=true`, anonymizes/deletes the scoped data described above, and disables rather than deletes the Identity Platform account; legal retention decisions and production credentials are external gates. The hash chain is not an externally anchored or privileged-operator-proof audit system. Push registration is consent-gated and revocation disables stored device tokens; Firebase/Apple provisioning, native-device verification, and delivery monitoring are outstanding. An optional in-process limiter covers mutating `/api/` and `/mcp/` requests, but is disabled in the base production config and is not shared across replicas; it is not a production-wide abuse control. An admin/database operator can access or alter data. Apply Cloud Armor and Identity Platform abuse protections, and complete qualified legal/security review before public launch.
 - No production GCP project or live provider infrastructure has been provisioned or verified from this workspace. CERT-In VAPT, independent penetration testing, restore testing, live CDSCO/commercial drug and Jan Aushadhi price feeds, real Razorpay settlement/refund reconciliation, WhatsApp approval, ABDM gateway conformance, NABL lab/provider activation, teleconsultation and legal e-prescription approval, cold-chain and delivery partners, and Form 20/21 verification of `VERIFIED_PUBLIC_STORE_IDS` remain external pre-launch gates. All external adapter modes must be configured and contract-tested with approved providers; local synthetic success is not evidence of live service. Complete staging, monitoring, Cloud Armor, incident-response, pharmacy/legal review, and qualified professional review before real customer data.
 - No production Cloud project, live Google identity flows, PostgreSQL migration/integration test, independent penetration test, or legal certification has been performed. Complete staging, restore, monitoring, Cloud Armor, incident-response, and professional review before entering real data.
+

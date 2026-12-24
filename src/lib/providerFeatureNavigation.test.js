@@ -34,11 +34,11 @@ test('store workspace groups cover dashboard sections once', () => {
   assert.equal(storeWorkspaceGroups.length, 5)
   assert.ok(storeWorkspaceGroups.every(({ description, icon }) => description && icon))
   assert.deepEqual(storeWorkspaceGroups.map(({ label }) => label), [
-    'Counter & Orders',
-    'Inventory & FEFO',
-    'H1 & Safety Logs',
-    'Forecast & AI',
-    'Store Profile',
+    'Today',
+    'Counter & Sales',
+    'Inventory & Stock',
+    'Reports & AI',
+    'Store Settings',
   ])
   const primaryLabels = storeWorkspaceGroups.flatMap(({ items }) => items.map(([label]) => label))
   assert.ok(!primaryLabels.includes('Pharmacy OS'))

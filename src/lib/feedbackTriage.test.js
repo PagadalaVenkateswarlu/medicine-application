@@ -18,7 +18,7 @@ test('admin triage UI supports all MFA workflow statuses', async () => {
 })
 
 test('feedback migration grants MFA-gated admin select and update', async () => {
-  const migration = await readFile(new URL('../../backend/migrations/versions/20261227_0037_community_feedback.py', import.meta.url), 'utf8')
+  const migration = await readFile(new URL('../../backend/migrations/versions/20261230_0040_community_feedback.py', import.meta.url), 'utf8')
   assert.match(migration, /FORCE ROW LEVEL SECURITY/)
   assert.match(migration, /GRANT SELECT, INSERT, UPDATE/)
   assert.match(migration, /app\.user_role/)

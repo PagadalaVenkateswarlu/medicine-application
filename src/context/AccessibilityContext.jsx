@@ -7,11 +7,27 @@ import { applyThemeToDocument, themeChangeEvent } from '../lib/themePreference'
 
 const CONTRAST_KEY = 'med_ui_contrast_v1'
 const TEXT_SCALE_KEY = 'med_ui_text_scale_v1'
+const PALETTE_KEY = 'vm-palette'
 const LEGACY_PREFERENCES_KEY = 'medv-accessibility-preferences'
+const PALETTE_VALUES = ['sage', 'ocean', 'berry', 'amber', 'indigo', 'teal', 'coral', 'slate']
+
+function normalizePalette(value) {
+  return PALETTE_VALUES.includes(value) ? value : 'sage'
+}
+
+function readInitialPalette() {
+  try {
+    return normalizePalette(localStorage.getItem(PALETTE_KEY))
+  } catch {
+    return 'sage'
+  }
+}
 
 const AccessibilityContext = createContext({
   themeMode: 'standard',
   textScale: 100,
+  palette: 'sage',
+  setPalette: () => {},
   toggleHighContrast: () => {},
   setTextScale: () => {},
   resetAccessibility: () => {},
@@ -47,6 +63,7 @@ function readInitialTextScale() {
 export function AccessibilityProvider({ children }) {
   const [themeMode, setThemeMode] = useState(readInitialThemeMode)
   const [textScale, setTextScaleState] = useState(readInitialTextScale)
+  const [palette, setPaletteState] = useState(readInitialPalette)
   const [profileSyncReady, setProfileSyncReady] = useState(false)
 
   useEffect(() => {
@@ -69,6 +86,7 @@ export function AccessibilityProvider({ children }) {
         if (Number.isFinite(Number(preferences?.text_scale))) {
           setTextScaleState(normalizeTextScale(preferences.text_scale))
         }
+        if (preferences?.palette) setPaletteState(normalizePalette(preferences.palette))
       })
       .catch(() => {})
       .finally(() => setProfileSyncReady(true))
@@ -86,11 +104,12 @@ export function AccessibilityProvider({ children }) {
         body: {
           high_contrast: themeMode === 'high-contrast',
           text_scale: normalizeTextScale(textScale),
+          palette,
         },
       }).catch(() => {})
     }, 500)
     return () => globalThis.clearTimeout(timer)
-  }, [profileSyncReady, themeMode, textScale])
+  }, [profileSyncReady, themeMode, textScale, palette])
 
   useLayoutEffect(() => {
     try {
@@ -121,17 +140,26 @@ export function AccessibilityProvider({ children }) {
     const clamped = normalizeTextScale(textScale)
     try {
       localStorage.setItem(TEXT_SCALE_KEY, String(clamped))
+      localStorage.setItem(PALETTE_KEY, palette)
       localStorage.setItem(
         LEGACY_PREFERENCES_KEY,
         JSON.stringify({
           highContrast: themeMode === 'high-contrast',
           textScale: clamped,
+          palette,
         }),
       )
     } catch {}
     document.documentElement.dataset.textScale = String(clamped)
+    document.documentElement.dataset.palette = palette
     document.documentElement.style.setProperty('--user-font-scale', String(clamped / 100))
-  }, [textScale, themeMode])
+  }, [textScale, themeMode, palette])
+
+  useEffect(() => {
+    const root = document.documentElement
+    for (const option of PALETTE_VALUES) root.classList.remove(`palette-${option}`)
+    root.classList.add(`palette-${palette}`)
+  }, [palette])
 
   function toggleHighContrast() {
     setThemeMode((current) => (current === 'high-contrast' ? 'standard' : 'high-contrast'))
@@ -141,14 +169,19 @@ export function AccessibilityProvider({ children }) {
     setTextScaleState(normalizeTextScale(nextValue))
   }
 
+  function setPalette(nextValue) {
+    setPaletteState(normalizePalette(nextValue))
+  }
+
   function resetAccessibility() {
     setThemeMode('standard')
     setTextScaleState(100)
+    setPaletteState('sage')
   }
 
   return (
     <AccessibilityContext.Provider
-      value={{ themeMode, textScale, toggleHighContrast, setTextScale, resetAccessibility }}
+      value={{ themeMode, textScale, palette, setPalette, toggleHighContrast, setTextScale, resetAccessibility }}
     >
       {children}
     </AccessibilityContext.Provider>

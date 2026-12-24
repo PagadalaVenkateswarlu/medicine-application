@@ -46,5 +46,25 @@ if (result.status === 0) {
 
   await collectJavaScriptAssets(outputDirectory)
   assertProductionBundlePolicy(assets)
+  const largestBytes = assets.reduce((max, asset) => Math.max(max, Buffer.byteLength(asset.content)), 0)
+  const assetBytes = await collectAssetBytes(outputDirectory)
+  const budgetBytes = Number(process.env.PRODUCTION_BUNDLE_JS_BUDGET_BYTES || 0)
+  if (budgetBytes > 0 && assetBytes > budgetBytes) {
+    throw new Error(`Production JavaScript bundle ${assetBytes} bytes exceeds budget ${budgetBytes} bytes.`)
+  }
+  console.log(`Production bundle check passed: ${assets.length} JS assets, ${assetBytes} bytes total (largest ${largestBytes} bytes).`)
+}
+
+async function collectAssetBytes(directory) {
+  let total = 0
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const assetPath = path.join(directory, entry.name)
+    if (entry.isDirectory()) {
+      total += await collectAssetBytes(assetPath)
+    } else if (entry.isFile() && /\.(js|css)$/.test(entry.name)) {
+      total += (await readFile(assetPath)).byteLength
+    }
+  }
+  return total
 }
 process.exitCode = result.status ?? 1

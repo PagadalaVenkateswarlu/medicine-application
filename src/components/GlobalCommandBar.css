@@ -89,3 +89,41 @@
   color: var(--color-muted);
   text-align: center;
 }
+
+.global-command-group {
+  display: grid;
+  gap: 3px;
+}
+
+.global-command-group-label {
+  padding: 6px 10px 2px;
+  color: var(--color-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.global-command-results a.is-active,
+.global-command-results a[aria-selected="true"] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+}
+
+.global-command-results a[aria-selected="true"] {
+  box-shadow: inset 2px 0 0 var(--color-primary);
+}
+
+.global-command-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--color-line);
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.global-command-footer kbd {
+  margin: 0 1px;
+}

@@ -39,7 +39,7 @@ data:
             self._registry_image() + self._cloud_sql_connection(),
         )
         self._write(
-            "backend/migrations/versions/20261227_0037_community_feedback.py",
+            "backend/migrations/versions/20261230_0040_community_feedback.py",
             'op.execute("FORCE ROW LEVEL SECURITY")\n',
         )
         self._write_release_migrations()
