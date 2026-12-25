@@ -16,6 +16,7 @@ import {
   Leaf,
   MapPin,
   Pill,
+  Phone,
   ShieldPlus,
   Sparkles,
   Utensils,
@@ -26,16 +27,24 @@ import {
   applyActionCode,
   getIdTokenResult,
   onAuthStateChanged,
+  reload,
   signOut,
 } from '@firebase/auth'
 import { apiRequest, publicApiRequest } from './lib/api'
 import { getCurrentPosition } from './lib/geolocation'
 import { identityPlatformAuth, isIdentityPlatformConfigured } from './lib/identityPlatform'
+import { loadGoogleMapsLibraries } from './lib/googleMaps'
+import { locationAddressFromGeocoder } from './lib/locationAddress'
 import { loadFeatureSettings } from './lib/featureFlags'
 import { useLocalization } from './lib/localization'
 import { isLocalDemoBuild, isLocalDemoMode } from './lib/localDemoMode'
 import { groupExactCatalogListings } from './lib/catalogPriceComparison'
 import { localDemoProviderNames } from './lib/localDemoData'
+import {
+  customerSearchLocationChangeEvent,
+  customerSearchLocationUpdateEvent,
+} from './lib/customerSearchLocationEvents'
+import { customerSignInOpenEvent } from './lib/customerSignInEvents'
 import { followSystemTheme, getInitialTheme, savePalettePreference, saveThemePreference, themeChangeEvent } from './lib/themePreference'
 import AccessibilityControls from './AccessibilityControls'
 import MedicineCabinet from './MedicineCabinet'
@@ -315,6 +324,14 @@ function getStorefrontRouteFromLocation() {
     pharmacyId: resolvedPage === 'pharmacies' ? searchParams.get('pharmacy') || '' : '',
     medicineId: resolvedPage === 'pharmacies' ? searchParams.get('medicine') || '' : '',
   }
+}
+
+function returnToCustomerHome() {
+  const url = new URL(window.location.href)
+  if (url.pathname === '/account') url.pathname = '/shop'
+  url.hash = ''
+  window.history.replaceState(window.history.state, document.title, `${url.pathname}${url.search}`)
+  window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
 function getCategoryDisplayName(category) {
@@ -942,13 +959,21 @@ function CustomerAccountPanel({
   isIdentityPlatformConfigured,
   devAuthEnabled,
   onContinueAsMock,
+  onSuccess,
+  onSignUp,
+  pendingUser,
+  sessionError,
   onClose,
 }) {
   return <PhoneOtpSignIn
     identityConfigured={isIdentityPlatformConfigured}
+    onSuccess={onSuccess}
+    onSignUp={onSignUp}
+    pendingUser={pendingUser}
+    sessionError={sessionError}
     onClose={onClose}
     onContinueAsMock={devAuthEnabled ? onContinueAsMock : undefined}
-    variant="berry"
+    variant="customer-login"
   />
 }
 
@@ -1433,19 +1458,46 @@ export function CustomerStorefront() {
   const [popupStoreId, setPopupStoreId] = useState('')
   const [visiblePharmacyCount, setVisiblePharmacyCount] = useState(6)
   const [region, setRegion] = useState('')
-  const [postalCode, setPostalCode] = useState('')
   const [catalogRegion, setCatalogRegion] = useState('')
   const [locationSelected, setLocationSelected] = useState(false)
   const [locationName, setLocationName] = useState('')
   const [locationLabel, setLocationLabel] = useState('')
+  const [selectedMapAddress, setSelectedMapAddress] = useState(null)
+  const [mapAddressDetailsOpen, setMapAddressDetailsOpen] = useState(false)
   const [caregiverNotice, setCaregiverNotice] = useState('')
   const [locationDetailsOpen, setLocationDetailsOpen] = useState(false)
   const locationControlRef = useRef(null)
+  const currentLocationLookupRequestId = useRef(0)
   const [showMap, setShowMap] = useState(false)
   const [nearbyMode, setNearbyMode] = useState(false)
   const [catalogNearby, setCatalogNearby] = useState(false)
   const [nearbyLocation, setNearbyLocation] = useState(null)
   const [catalogLocation, setCatalogLocation] = useState(null)
+  useEffect(() => {
+    function requestLocationChange() {
+      changeLocation()
+    }
+    window.addEventListener(customerSearchLocationChangeEvent, requestLocationChange)
+    return () => window.removeEventListener(customerSearchLocationChangeEvent, requestLocationChange)
+  }, [])
+
+  useEffect(() => {
+    function openCustomerSignIn() {
+      setAuthPanelOpen(true)
+    }
+    window.addEventListener(customerSignInOpenEvent, openCustomerSignIn)
+    return () => window.removeEventListener(customerSignInOpenEvent, openCustomerSignIn)
+  }, [])
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(customerSearchLocationUpdateEvent, {
+      detail: {
+        name: locationSelected ? locationName : '',
+        label: locationSelected ? locationLabel : '',
+      },
+    }))
+  }, [locationLabel, locationName, locationSelected])
+
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -1453,6 +1505,10 @@ export function CustomerStorefront() {
     const user = getDevAuthUser()
     return user?.devRole === 'customer' ? user : null
   })
+  const [accountSessionReady, setAccountSessionReady] = useState(() => (
+    Boolean(getDevAuthUser()) || !identityPlatformAuth
+  ))
+  const customerAuthInFlightRef = useRef(new Map())
   const [theme, setTheme] = useState(getInitialTheme)
   const [palette, setPalette] = useState(() => {
     const savedPalette = localStorage.getItem('vm-palette')
@@ -1499,6 +1555,69 @@ export function CustomerStorefront() {
   const [featureFlags, setFeatureFlags] = useState(null)
   const [featureFlagsError, setFeatureFlagsError] = useState('')
   const [syntheticTestMode, setSyntheticTestMode] = useState(false)
+
+  const completeCustomerSignIn = useCallback(async (user, isActive = () => true, customerProfile = null) => {
+    const taskKey = customerProfile ? `${user.uid}:registration` : user.uid
+    const existingTask = customerAuthInFlightRef.current.get(taskKey)
+    if (existingTask) return existingTask
+
+    const isCurrentSession = () => (
+      isActive() && identityPlatformAuth?.currentUser?.uid === user.uid
+    )
+    const task = (async () => {
+      const token = await getIdTokenResult(user, true)
+      if (!isCurrentSession()) throw new Error(t('Your sign-in session is no longer active. Sign in again before linking a phone.'))
+      if (token.claims.firebase?.sign_in_provider !== 'phone' || !user.phoneNumber) {
+        throw new Error(t('Identity Platform did not return a verified phone number. Try signing in again.'))
+      }
+      if (token.claims.store_role == null) {
+        if (!customerProfile) {
+          setAccount(null)
+          setAuthPanelOpen(true)
+          setAccountSessionReady(true)
+          return
+        }
+        await apiRequest('/api/customer/activate', {
+          method: 'POST',
+          body: {
+            first_name: customerProfile.firstName,
+            last_name: customerProfile.lastName,
+          },
+        })
+        if (!isCurrentSession()) throw new Error(t('Your sign-in session is no longer active. Sign in again before linking a phone.'))
+        await reload(user)
+        await user.getIdToken(true)
+      }
+      const refreshedToken = await getIdTokenResult(user, true)
+      if (!isCurrentSession()) throw new Error(t('Your sign-in session is no longer active. Sign in again before linking a phone.'))
+      if (refreshedToken.claims.store_role !== 'customer') {
+        throw new Error(t('This phone number is assigned to a different account type.'))
+      }
+
+      setAccount(user)
+      setAccountSessionReady(true)
+      setAuthPanelOpen(false)
+      setError('')
+      if (window.location.hash === '#customer-account') returnToCustomerHome()
+      void apiRequest('/api/customer/orders')
+        .then((ownOrders) => {
+          if (isCurrentSession()) setOrders(ownOrders)
+        })
+        .catch((cause) => {
+          if (isCurrentSession()) {
+            setError(cause instanceof Error ? cause.message : 'Customer requests could not be loaded.')
+          }
+        })
+    })()
+    customerAuthInFlightRef.current.set(taskKey, task)
+    try {
+      return await task
+    } finally {
+      if (customerAuthInFlightRef.current.get(taskKey) === task) {
+        customerAuthInFlightRef.current.delete(taskKey)
+      }
+    }
+  }, [t])
 
   useEffect(() => {
     if (chatOpen) chatCloseButtonRef.current?.focus()
@@ -2133,69 +2252,43 @@ export function CustomerStorefront() {
   }, [account])
 
   useEffect(() => {
-    let active = true
+    const active = { current: true }
     const devUser = getDevAuthUser()
     if (devUser?.devRole === 'customer') {
+      setAccountSessionReady(true)
       void apiRequest('/api/customer/orders')
-        .then((ownOrders) => { if (active) setOrders(ownOrders) })
-        .catch((cause) => { if (active) setError(cause.message) })
+        .then((ownOrders) => { if (active.current) setOrders(ownOrders) })
+        .catch((cause) => { if (active.current) setError(cause.message) })
     } else if (devUser?.devRole === 'owner') {
       window.location.replace('/')
-      return () => { active = false }
+      return () => { active.current = false }
     }
 
-    if (!identityPlatformAuth) return () => { active = false }
+    if (!identityPlatformAuth) return () => { active.current = false }
     const unsubscribe = onAuthStateChanged(identityPlatformAuth, async (user) => {
       if (getDevAuthUser()) return
       if (!user) {
         setAccount(null)
+        setAccountSessionReady(true)
         return
       }
       try {
-        const token = await getIdTokenResult(user, true)
-        if (!active || identityPlatformAuth.currentUser?.uid !== user.uid) return
-        const firebaseClaims = token.claims.firebase
-        if (firebaseClaims?.sign_in_provider !== 'phone' || !user.phoneNumber) {
-          setAccount(null)
-          return
-        }
-        if (token.claims.store_role == null) {
-          if (identityPlatformAuth.currentUser?.uid !== user.uid) return
-          await apiRequest('/api/customer/activate', { method: 'POST' })
-          if (!active || identityPlatformAuth.currentUser?.uid !== user.uid) return
-          await user.getIdToken(true)
-        }
-        const refreshedToken = await getIdTokenResult(user, true)
-        if (refreshedToken.claims.store_role === 'customer') {
-          if (!active || identityPlatformAuth.currentUser?.uid !== user.uid) return
-          setAccount(user)
-          setAuthPanelOpen(false)
-          if (window.location.hash === '#customer-account') {
-            window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`)
-          }
-          setError('')
-          try {
-            const ownOrders = await apiRequest('/api/customer/orders')
-            if (active && identityPlatformAuth.currentUser?.uid === user.uid) setOrders(ownOrders)
-          } catch (cause) {
-            if (active && identityPlatformAuth.currentUser?.uid === user.uid) {
-              setError(cause instanceof Error ? cause.message : 'Customer requests could not be loaded.')
-            }
-          }
-        } else {
-          if (!active || identityPlatformAuth.currentUser?.uid !== user.uid) return
-          setAccount(null)
-          setError('This phone number is assigned to a different account type.')
-        }
+        await completeCustomerSignIn(user, () => active.current)
       } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : 'Could not verify the customer session.')
+        if (active.current && identityPlatformAuth.currentUser?.uid === user.uid) {
+          setAccount(null)
+          setError(cause instanceof Error ? cause.message : 'Could not verify the customer session.')
+          if (user.phoneNumber) setAuthPanelOpen(true)
+        }
+      } finally {
+        if (active.current) setAccountSessionReady(true)
       }
     })
     return () => {
-      active = false
+      active.current = false
       unsubscribe()
     }
-  }, [])
+  }, [completeCustomerSignIn])
 
   useEffect(() => {
     const searchTerm = query.trim()
@@ -2315,11 +2408,6 @@ export function CustomerStorefront() {
       setCatalogLocation(location)
       setCart({})
       setCartStore('')
-      setMessage(stores.length
-        ? `${stores.length} participating ${stores.length === 1 ? 'pharmacy' : 'pharmacies'} found. Search a medicine above to check availability.`
-        : nearby
-          ? 'No participating pharmacies with registered locations were found within 25 km.'
-          : `No participating pharmacies are registered in ${regionName}.`)
       try {
         setCatalogCategories(await loadCatalogCategories(regionName, location))
       } catch (cause) {
@@ -2418,25 +2506,55 @@ export function CustomerStorefront() {
   }
 
   function useCurrentLocation() {
+    const requestId = ++currentLocationLookupRequestId.current
     setBusy(true)
     setError('')
     void getCurrentPosition({ enableHighAccuracy: false, maximumAge: 60_000, timeout: 10_000 })
-      .then((position) => {
+      .then(async (position) => {
         const location = {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
         }
+        let address = null
+        let addressLookupError = ''
+        try {
+          const { Geocoder } = await loadGoogleMapsLibraries()
+          const response = await new Geocoder().geocode({
+            location: { lat: location.latitude, lng: location.longitude },
+            region: 'IN',
+          })
+          address = locationAddressFromGeocoder(response.results || [], t('Current location'))
+          if (!address || address.label === t('Current location')) {
+            throw new Error(t('No address was found for this location.'))
+          }
+        } catch (cause) {
+          addressLookupError = cause instanceof Error
+            ? cause.message
+            : t('No address could be resolved for the current location.')
+        }
+        if (requestId !== currentLocationLookupRequestId.current) return
+
         clearCatalogResults()
         setLocationSelected(true)
-        setLocationName('Current location')
-        setLocationLabel('Current location')
+        setLocationName(address?.name || t('Current location'))
+        setLocationLabel(address?.label || t('Current location'))
+        setSelectedMapAddress(address ? {
+          name: address.name || t('Current location'),
+          label: address.label,
+          postalCode: address.postalCode,
+        } : null)
+        setMapAddressDetailsOpen(false)
         setLocationDetailsOpen(false)
         setNearbyMode(true)
         setNearbyLocation(location)
         setShowMap(true)
-        void loadStoreDirectory('', location)
+        await loadStoreDirectory('', location)
+        if (addressLookupError && requestId === currentLocationLookupRequestId.current) {
+          setMessage(`${t('Current location selected, but address details could not be resolved.')} ${addressLookupError}`)
+        }
       })
       .catch((cause) => {
+        if (requestId !== currentLocationLookupRequestId.current) return
         setBusy(false)
         setError(isLocationPermissionDenied(cause)
           ? 'Location permission was denied. Select a map location or search by city/locality instead.'
@@ -2455,14 +2573,12 @@ export function CustomerStorefront() {
       setError('Enter a city or locality name.')
       return
     }
-    const selectedPostalCode = postalCode.trim()
-    if (selectedPostalCode && !/^\d{6}$/.test(selectedPostalCode)) {
-      setError('Enter a 6-digit Indian pincode or leave it blank.')
-      return
-    }
+    currentLocationLookupRequestId.current += 1
     setLocationSelected(true)
     setLocationName(selectedRegion)
-    setLocationLabel(selectedPostalCode ? `${selectedRegion}, ${selectedPostalCode}` : selectedRegion)
+    setLocationLabel(selectedRegion)
+    setSelectedMapAddress(null)
+    setMapAddressDetailsOpen(false)
     setLocationDetailsOpen(false)
     setNearbyMode(false)
     setNearbyLocation(null)
@@ -2472,10 +2588,19 @@ export function CustomerStorefront() {
   }
 
   function chooseMapLocation(location) {
+    currentLocationLookupRequestId.current += 1
     clearCatalogResults()
     setLocationSelected(true)
-    setLocationName(location.name || location.label.split(',')[0] || location.label)
+    const name = location.name || location.label.split(',')[0] || location.label
+    const address = {
+      name,
+      label: location.label,
+      postalCode: location.postalCode || '',
+    }
+    setLocationName(name)
     setLocationLabel(location.label)
+    setSelectedMapAddress(address)
+    setMapAddressDetailsOpen(false)
     setLocationDetailsOpen(false)
     setRegion('')
     setNearbyMode(true)
@@ -2485,6 +2610,8 @@ export function CustomerStorefront() {
   }
 
   function changeLocation() {
+    currentLocationLookupRequestId.current += 1
+    setBusy(false)
     clearCatalogResults()
     setLocationSelected(false)
     setActiveStorefrontPage('home')
@@ -2492,7 +2619,8 @@ export function CustomerStorefront() {
     setSelectedDiagnosticCategory(null)
     setLocationName('')
     setLocationLabel('')
-    setPostalCode('')
+    setSelectedMapAddress(null)
+    setMapAddressDetailsOpen(false)
     setLocationDetailsOpen(false)
     setNearbyMode(false)
     setNearbyLocation(null)
@@ -3111,7 +3239,9 @@ export function CustomerStorefront() {
     try {
       startDevAuthSession('customer')
       setAccount(getDevAuthUser())
+      setAccountSessionReady(true)
       closeCustomerAccount()
+      if (window.location.pathname === '/account') returnToCustomerHome()
       setBusy(true)
       setError('')
       setMessage('')
@@ -3236,9 +3366,11 @@ export function CustomerStorefront() {
   const activeSuggestions = suggestionData?.key === activeSuggestionKey ? suggestionData.suggestions : []
   const activeCorrection = suggestionData?.key === activeSuggestionKey ? suggestionData.correction : null
   const activeSuggestionFailure = suggestionFailure?.key === activeSuggestionKey ? suggestionFailure.message : ''
-  const customerName = account?.displayName?.trim()
+  const customerName = (
+    account?.displayName?.trim()
     || orders.find((order) => order.customer_name?.trim())?.customer_name?.trim()
-    || (isDevAuthUser(account) ? 'Venkat' : 'Customer')
+    || (isDevAuthUser(account) ? 'Venkat' : '')
+  ).split(/\s+/)[0] || t('Customer')
   const popupStore = catalog.find((store) => store.id === popupStoreId)
   const reminderConsentActive = Boolean(account && reminderConsent && reminderConsentSubject === account.uid)
   const reminderEnabled = Boolean(featureFlags?.medication_reminders)
@@ -3266,6 +3398,17 @@ export function CustomerStorefront() {
     : !hasSelectedChatStore
       ? t('Choose a pharmacy before sending a message.')
       : ''
+  useEffect(() => {
+    const openSupport = () => {
+      if (!account) {
+        openCustomerAccount()
+        return
+      }
+      setChatOpen(true)
+    }
+    window.addEventListener('medvaidya:open-support', openSupport)
+    return () => window.removeEventListener('medvaidya:open-support', openSupport)
+  }, [account])
   const healthTimeline = [
     ...medicalReports.map((report) => ({
       id: `report-${report.id}`,
@@ -3394,8 +3537,73 @@ export function CustomerStorefront() {
     isIdentityPlatformConfigured={isIdentityPlatformConfigured}
     devAuthEnabled={devAuthEnabled}
     onContinueAsMock={continueAsDevelopmentCustomer}
+    onSuccess={completeCustomerSignIn}
+    onSignUp={(user, profile) => completeCustomerSignIn(user, () => true, profile)}
+    pendingUser={identityPlatformAuth?.currentUser}
+    sessionError={error}
     onClose={closeCustomerAccount}
   />
+
+  if (!accountSessionReady && window.location.pathname === '/shop') return <main className={`${storefrontClassName} storefront-customer-marketplace storefront-customer-signin-page`}>
+    <p className="storefront-map-status" role="status">{t('Checking your secure session…')}</p>
+  </main>
+
+  if (!account && window.location.pathname === '/shop') return <main className={`${storefrontClassName} storefront-customer-marketplace storefront-customer-signin-page`}>
+    <section className="storefront-customer-signin-hero" aria-labelledby="storefront-customer-signin-title">
+      <div className="storefront-customer-signin-copy">
+        <p className="storefront-eyebrow">{t('CUSTOMER ACCOUNT')}</p>
+        <h1 id="storefront-customer-signin-title">{t('Find a pharmacy near you.')}</h1>
+        <div className="storefront-customer-signin-actions">
+          <button type="button" className="storefront-button" onClick={openCustomerAccount}>
+            <Phone size={17} aria-hidden="true" />
+            {t('Customer sign in')}
+          </button>
+        </div>
+      </div>
+      <figure className="storefront-customer-signin-visual">
+        <StorefrontWelcomeIllustration />
+        <figcaption>{t('Participating pharmacy listings')}</figcaption>
+      </figure>
+    </section>
+
+    <section className="storefront-customer-public-steps" id="storefront-public-how-it-works" aria-labelledby="storefront-public-steps-title">
+      <div className="storefront-customer-public-steps-heading">
+        <h2 id="storefront-public-steps-title">{t('How the marketplace works')}</h2>
+      </div>
+      <div className="storefront-customer-public-steps-grid">
+        <article>
+          <span className="storefront-customer-public-step-icon"><MapPin size={19} aria-hidden="true" /></span>
+          <div>
+            <h3>{t('Choose your area')}</h3>
+            <p>{t('Search a city or locality, use your current location, or pin a map area.')}</p>
+          </div>
+        </article>
+        <article>
+          <span className="storefront-customer-public-step-icon"><Pill size={19} aria-hidden="true" /></span>
+          <div>
+            <h3>{t('Explore listed products')}</h3>
+            <p>{t('Listings, availability, and prices are supplied by participating pharmacies and can change.')}</p>
+          </div>
+        </article>
+        <article>
+          <span className="storefront-customer-public-step-icon"><Phone size={19} aria-hidden="true" /></span>
+          <div>
+            <h3>{t('Contact the pharmacy')}</h3>
+            <p>{t('Ask the store to confirm details. This marketplace does not collect online payment.')}</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <button type="button" className="storefront-chat-launcher" aria-label={t('WhatsApp support')} aria-haspopup="dialog" onClick={openCustomerAccount}>
+      <span className="storefront-whatsapp-mark" aria-hidden="true">
+        <img src="/whatsapp.svg" alt="" />
+      </span>
+    </button>
+    {error && <p className="storefront-alert error" role="alert">{error}</p>}
+    {message && <p className="storefront-alert" role="status">{message}</p>}
+    {customerAccountPanel}
+  </main>
 
   if (!locationSelected && window.location.pathname === '/shop') return <main className={`${storefrontClassName} storefront-customer-marketplace`}>
     {account && <header className="storefront-header storefront-header-location-only">
@@ -3456,15 +3664,33 @@ export function CustomerStorefront() {
               <span>{t('Search or pin a map location')}</span>
             </button>
           </div>
+          {selectedMapAddress && <div className="storefront-selected-map-address">
+            <button
+              type="button"
+              className="storefront-selected-map-address-trigger"
+              aria-expanded={mapAddressDetailsOpen}
+              onClick={() => setMapAddressDetailsOpen((open) => !open)}
+            >
+              <svg className="storefront-selected-map-address-pin" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5.2-8 11-8 11S4 15.2 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.6" /></svg>
+              <span className="storefront-selected-map-address-copy">
+                <span>{t('Search location')}</span>
+                <strong>{selectedMapAddress.name}{selectedMapAddress.postalCode ? ` ${selectedMapAddress.postalCode}` : ''}</strong>
+              </span>
+              <svg className="storefront-selected-map-address-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
+            {mapAddressDetailsOpen && <div className="storefront-selected-map-address-details" id="storefront-selected-map-address-details" role="region" aria-label={t('Selected search location')}>
+              <p>{selectedMapAddress.label}</p>
+              {!selectedMapAddress.postalCode && <small>{t('Pincode is not available for this map point.')}</small>}
+              <button type="button" className="storefront-button secondary" onClick={changeLocation}>{t('Change location')}</button>
+            </div>}
+          </div>}
           <form className="storefront-area-search" onSubmit={chooseArea}>
             <label htmlFor="storefront-region">{t('Or enter a city or locality')}</label>
             <div className="storefront-area-search-fields">
               <div className="storefront-inline-voice-field"><input id="storefront-region" aria-label={t('City or locality')} value={region} onChange={(event) => setRegion(event.target.value)} placeholder={t('City, town, or locality')} minLength="2" maxLength="120" required /></div>
-              <input aria-label={t('Pincode')} value={postalCode} onChange={(event) => setPostalCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder={t('Pincode')} inputMode="numeric" pattern="[0-9]{6}" maxLength="6" />
               <button className="storefront-button secondary storefront-area-submit" disabled={busy}><span>{t('Use this area')}</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></button>
             </div>
           </form>
-          <p className="storefront-location-privacy">{t('Location access is optional. Coordinates selected from your device or map are used only for this search and are not saved to your account. Google Maps may process place searches.')}</p>
           {showMap && <GoogleLocationPicker selectedLocation={nearbyMode ? nearbyLocation : null} stores={catalog} onLocationSelect={chooseMapLocation} />}
         </section>
         <div className="storefront-location-care-art" role="img" aria-label={t('Find a pharmacy near you.')}>
@@ -3481,7 +3707,6 @@ export function CustomerStorefront() {
       {message && <p className="storefront-alert" role="status">{message}</p>}
     </section>
     {customerAccountPanel}
-    <footer className="storefront-footer">{t('Pharmacy listings and prices are provided by participating stores. Confirm current availability directly with the pharmacy.')}</footer>
   </main>
 
   return <main className={`${storefrontClassName} storefront-customer-marketplace`}>
@@ -3502,15 +3727,19 @@ export function CustomerStorefront() {
         >
           <span className="storefront-header-location-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 10c0 5.2-8 11-8 11S4 15.2 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.6" /></svg></span>
           <span className="storefront-header-location-copy">
-            <strong>{locationName || locationLabel || t('Choose your search location')}</strong>
-            <span>{locationName && locationName !== locationLabel ? locationLabel : nearbyMode ? t('Nearby pharmacy search') : t('Search area')}</span>
+            <strong>{selectedMapAddress ? t('Search location') : locationName || locationLabel || t('Choose your search location')}</strong>
+            <span>{selectedMapAddress
+              ? `${selectedMapAddress.name}${selectedMapAddress.postalCode ? ` ${selectedMapAddress.postalCode}` : ''}`
+              : locationName && locationName !== locationLabel ? locationLabel : nearbyMode ? t('Nearby pharmacy search') : t('Search area')}</span>
           </span>
           <svg className="storefront-header-location-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
         </button>
         {locationDetailsOpen && <div className="storefront-location-details" id="storefront-location-details" role="region" aria-label={t('Selected pharmacy search location')}>
-          <strong>{locationName || locationLabel || t('Choose your search location')}</strong>
-          <p>{locationName && locationName !== locationLabel ? locationLabel : nearbyMode ? t('Nearby pharmacy search') : t('Search area')}</p>
-          {nearbyMode && <p className="storefront-location-details-note">{t('Location access is optional. Coordinates selected from your device or map are used only for this search and are not saved to your account. Google Maps may process place searches.')}</p>}
+          <strong>{selectedMapAddress ? t('Search location') : locationName || locationLabel || t('Choose your search location')}</strong>
+          <p>{selectedMapAddress
+            ? selectedMapAddress.label
+            : locationName && locationName !== locationLabel ? locationLabel : nearbyMode ? t('Nearby pharmacy search') : t('Search area')}</p>
+          {selectedMapAddress && !selectedMapAddress.postalCode && <p>{t('Pincode is not available for this map point.')}</p>}
           <button type="button" className="storefront-button secondary" onClick={changeLocation}>{t('Change location')}</button>
         </div>}
       </div>}
@@ -3647,7 +3876,7 @@ export function CustomerStorefront() {
     {activeStorefrontPage !== 'home' && activeStorefrontPage !== 'diagnostic-category' && !pharmacyDetailsId && <header className={`storefront-page-heading ${activeStorefrontPage === 'care' ? 'storefront-page-heading-care' : ''}`} aria-live="polite">
       <p className="storefront-eyebrow">{t(({ 'quick-order': 'QUICK ORDER PREVIEW', pharmacies: 'YOUR NEIGHBOURHOOD PHARMACY DIRECTORY', account: 'YOUR CUSTOMER ACCOUNT', requests: 'ORDERS, BILLS & PAYMENT STATUS', care: 'YOUR CUSTOMER ACCOUNT' })[activeStorefrontPage] || 'MEDVAIDYA CUSTOMER SERVICES')}</p>
       <h1>{activeStorefrontPage === 'pharmacies' && account ? `${t('Welcome back')}, ${customerName}.` : t(({ home: 'Your Medicine Finder', 'quick-order': 'Quick Order', pharmacies: 'Pharmacies in your area', cabinet: 'Your medicine cabinet & SOS card', requests: 'Orders, bills & payments', account: 'My MedVaidya', care: 'Care and health records' })[activeStorefrontPage])}</h1>
-      <p>{t(({ home: 'Find listed medicines and explore product categories from participating pharmacies.', 'quick-order': 'Choose a safe demo route to browse listings or contact a pharmacy. No order, upload, call, or payment is submitted here.', pharmacies: account ? `Browse participating pharmacies and medicine listings for ${locationLabel}. Confirm availability and price with the store.` : 'Compare local pharmacies, explore their public listings, and filter by store name, area, or medicine.', cabinet: 'Review your medicine schedule and emergency information. Follow timing instructions from your pharmacist or product label.', requests: 'Review request status, pharmacy bills, and payment instructions. Online payments and delivery are not connected.', account: 'Review your profile, bills, accessibility preferences, and privacy choices.', care: 'Review caregiver coordination, lab records, insurance pre-checks, and clinic tools.' })[activeStorefrontPage])}</p>
+      {activeStorefrontPage !== 'pharmacies' && <p>{t(({ home: 'Find listed medicines and explore product categories from participating pharmacies.', 'quick-order': 'Choose a safe demo route to browse listings or contact a pharmacy. No order, upload, call, or payment is submitted here.', cabinet: 'Review your medicine schedule and emergency information. Follow timing instructions from your pharmacist or product label.', requests: 'Review request status, pharmacy bills, and payment instructions. Online payments and delivery are not connected.', account: 'Review your profile, bills, accessibility preferences, and privacy choices.', care: 'Review caregiver coordination, lab records, insurance pre-checks, and clinic tools.' })[activeStorefrontPage])}</p>}
       {activeStorefrontPage === 'care' && <div className="storefront-care-hero-actions">
         <button type="button" className="storefront-button secondary" onClick={() => navigateStorefrontPage('pharmacies')}><StorefrontActionIcon name="pharmacy" />{t('Browse pharmacies')}</button>
         <a className="storefront-button secondary" href="/health-hub?view=dashboard">Open full Health Hub dashboard</a>
@@ -3898,8 +4127,7 @@ export function CustomerStorefront() {
       : <section className="storefront-catalog" id="store-results">
       {!catalog.length && !catalogQuery && !catalogCategory && !busy && !error && <div className="storefront-empty storefront-search-empty storefront-directory-empty" role="status">
         <p className="storefront-eyebrow">{t('PHARMACY DIRECTORY')}</p>
-        <h2>{t('Medical pharmacy stores are not available in {location}.').replace('{location}', catalogNearby ? locationName || locationLabel : catalogRegion || locationLabel)}</h2>
-        <p>{t('Search for another location to find participating pharmacies.')}</p>
+        <h2>{t('No pharmacies found in {location}.').replace('{location}', catalogNearby ? locationName || locationLabel : catalogRegion || locationLabel)}</h2>
         <button type="button" className="storefront-button secondary" onClick={changeLocation}>{t('Search another location')}</button>
       </div>}
       <CatalogAiRecommendations
@@ -4189,7 +4417,6 @@ export function CustomerStorefront() {
         </div>
         <p className="storefront-category-note">{t('Listings and availability are provided by participating pharmacies. Confirm the exact item and current details with the store.')}</p>
       </section>}
-      {!catalogQuery && !catalogCategory && !catalog.length && !busy && !error && <div className="storefront-empty"><h2>{catalogNearby ? 'No pharmacies found within 25 km' : `No pharmacies found in ${catalogRegion}`}</h2><p>Try a different location or select a nearby area.</p></div>}
     </section>}
     </>}
     {activeStorefrontPage === 'cabinet' && <>
@@ -4704,7 +4931,7 @@ export function CustomerStorefront() {
         </div>
         <AccessibilityControls />
         <div className="storefront-account-privacy-actions">
-          <a className="storefront-button secondary" href="/compliance.html#privacy">Privacy information</a>
+          <a className="storefront-button secondary" href="/legal.html#privacy">Privacy information</a>
           <button type="button" className="storefront-button secondary" onClick={() => navigateStorefrontPage('account', { tab: 'erasure' })}>Open account erasure controls</button>
         </div>
       </section>
@@ -5022,7 +5249,10 @@ export function CustomerStorefront() {
     {chatOpen && <section className="storefront-chat-widget" id="storefront-chat-widget" role="dialog" aria-label="Pharmacy chat assistant">
       <div className="storefront-chat-widget-heading"><div><span className="storefront-chat-status-dot" /><div><strong>{t('Pharmacy support')}</strong><small>{t('Choose a store to open its published phone number in WhatsApp, or use in-app chat.')}</small></div></div><button ref={chatCloseButtonRef} type="button" aria-label={t('Close support')} onClick={() => { setChatOpen(false); setChatPharmacyMenuOpen(false) }}>×</button></div>
       {whatsappChatUrl && selectedChatStore
-        ? <a className="storefront-whatsapp-external" href={whatsappChatUrl} target="_blank" rel="noopener noreferrer">{t('Chat with {store} on WhatsApp').replace('{store}', selectedChatStore.name)}</a>
+        ? <a className="storefront-whatsapp-external" href={whatsappChatUrl} target="_blank" rel="noopener noreferrer">
+          <img src="/whatsapp.svg" alt="" aria-hidden="true" width="22" height="22" />
+          {t('Chat with {store} on WhatsApp').replace('{store}', selectedChatStore.name)}
+        </a>
         : <p className="storefront-chat-widget-note">{t('This pharmacy has not published a WhatsApp-capable phone number. Use the in-app chat instead.')}</p>}
       <p className="storefront-chat-widget-note">{t('WhatsApp opens outside this app. Review the draft and press send yourself; your order or medicine details are not attached.')}</p>
       {chatStoreOptions.length ? <>

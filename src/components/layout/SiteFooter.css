@@ -4,40 +4,64 @@
   color: var(--color-ink);
 }
 
+.unified-app-shell:has(> .unified-app-shell-content > .storefront-page) {
+  --consumer-shell-surface: #f5f8f6;
+  background: var(--consumer-shell-surface);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.unified-app-shell:has(> .unified-app-shell-content > .storefront-page) .unified-app-shell-content > .storefront-page {
+  border: 0;
+  border-radius: 0;
+  background-color: var(--consumer-shell-surface);
+  background-image: none;
+}
+
+.unified-app-shell:has(> .unified-app-shell-content > .storefront-page.storefront-theme-dark) {
+  --consumer-shell-surface: var(--theme-dark-surface, #17241e);
+}
+
+.unified-app-shell:has(> .unified-app-shell-content > .storefront-page) .app-site-footer {
+  border-top: 0;
+  background: var(--consumer-shell-surface);
+}
+
+html[data-contrast="high"] .unified-app-shell:has(> .unified-app-shell-content > .storefront-page) {
+  --consumer-shell-surface: var(--color-page, #fff);
+}
+
 .app-site-footer-inner {
   display: grid;
   width: min(100%, var(--content-max-width));
   margin: 0 auto;
-  padding: clamp(20px, 2.6vw, 32px) clamp(16px, 2.4vw, 36px) 16px;
+  padding: clamp(18px, 2vw, 24px) clamp(16px, 2.4vw, 36px) 16px;
   box-sizing: border-box;
 }
 
-/* Keep the floating chat launcher clear of the footer bottom row. */
+/* Keep footer content clear of the fixed support launcher without adding a
+   large empty block below the footer. */
 @media (min-width: 681px) {
-  .app-site-footer {
-    padding-bottom: 76px;
+  .unified-app-shell:has(.storefront-chat-launcher) .app-site-footer {
+    padding-bottom: 0;
+  }
+
+  .unified-app-shell:has(.storefront-chat-launcher) .app-site-footer-brand-row {
+    padding-right: 84px;
+  }
+
+  .unified-app-shell:has(.storefront-chat-launcher) .app-site-footer-bottom {
+    padding-right: 84px;
   }
 }
 
-/* Short plain-language summary sits at the very top, full width. */
-.app-site-footer-intro {
-  max-width: 96ch;
-  margin: 0 0 18px;
-  color: var(--color-muted);
-  font-family: var(--font-ui);
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-/* Brand, social placeholders and support numbers share one aligned row. */
+/* Brand, social links and support numbers share one aligned row. */
 .app-site-footer-brand-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px 24px;
-  margin: 0 0 20px;
-  padding: 14px 0;
-  border-top: 1px solid var(--color-line);
+  margin: 0 0 16px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--color-line);
 }
 
@@ -82,31 +106,62 @@
 
 .app-site-footer-brand-actions {
   display: flex;
+  width: min(352px, 100%);
   align-items: center;
   flex-wrap: wrap;
   gap: 10px 20px;
 }
 
-.app-site-footer-social-icons,
+.app-site-footer-social-icons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.app-site-footer-social-icons a {
+  display: inline-flex;
+  width: 38px;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  transition:
+    border-color 150ms ease,
+    background 150ms ease;
+}
+
+.app-site-footer-social-icons a:hover,
+.app-site-footer-social-icons a:focus-visible {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.app-site-footer-social-icons img {
+  display: block;
+  width: 19px;
+  height: 19px;
+}
+
 .app-site-footer-support-icons {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.app-site-footer-social-icons button,
 .app-site-footer-support-icons a {
   display: inline-flex;
-  width: 38px;
+  width: auto;
   min-width: 38px;
   height: 38px;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 0;
+  padding: 0 10px;
   border: 1px solid var(--color-line);
   border-radius: 999px;
-  color: var(--color-primary-dark);
+  color: var(--color-ink);
   background: var(--color-surface);
   font-size: 12px;
   font-weight: 750;
@@ -117,25 +172,6 @@
     color 150ms ease;
 }
 
-.app-site-footer-social-icons button {
-  opacity: 0.7;
-}
-
-.app-site-footer-social-icons button:disabled {
-  cursor: not-allowed;
-}
-
-.app-site-footer-social-icons button span {
-  line-height: 1;
-}
-
-.app-site-footer-support-icons a {
-  width: auto;
-  min-width: 38px;
-  padding: 0 10px;
-  color: var(--color-ink);
-}
-
 .app-site-footer-support-icons a:hover,
 .app-site-footer-support-icons a:focus-visible {
   border-color: var(--color-primary);
@@ -143,22 +179,22 @@
   background: var(--color-primary-soft);
 }
 
-/* App-download card on the left, navigation groups on the right. The extra
-   bottom padding was previously reserved for a large banner image; that
-   image is removed, so the groups now end flush with the card. */
+
+/* Keep app downloads compact so the navigation doesn't leave a large blank
+   area beside a tall, vertically stacked badge card. */
 .app-site-footer-resource-row {
   display: grid;
-  grid-template-columns: minmax(210px, 268px) minmax(0, 1fr);
+  grid-template-columns: minmax(280px, 300px) minmax(0, 1fr);
   align-items: start;
-  gap: 20px clamp(20px, 3vw, 40px);
+  gap: 16px clamp(16px, 2vw, 24px);
 }
 
 .app-site-footer-downloads {
   display: grid;
   justify-items: start;
-  gap: 10px;
+  gap: 6px;
   margin: 0;
-  padding: 16px;
+  padding: 12px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
   background: var(--color-surface);
@@ -167,8 +203,8 @@
 
 .app-site-footer-downloads-icon {
   display: inline-grid;
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   place-items: center;
   border-radius: 10px;
   color: var(--color-primary-dark);
@@ -186,18 +222,19 @@
 
 .app-site-footer-store-badges {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
 }
 
 .app-site-footer-store-badges button {
-  flex: 1 1 118px;
+  flex: 1 1 0;
   display: flex;
-  min-width: 110px;
-  max-width: 148px;
-  height: 50px;
+  min-width: 0;
+  max-width: none;
+  height: 36px;
+  min-height: 36px;
   align-items: center;
   justify-content: center;
   padding: 0;
@@ -220,8 +257,8 @@
 
 .app-site-footer-store-badges button:last-child img {
   /* The Google Play PNG includes transparent side padding absent from the SVG. */
-  width: 115%;
-  max-width: none;
+  width: 100%;
+  max-width: 100%;
   max-height: none;
 }
 
@@ -246,7 +283,7 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: start;
-  gap: 0 clamp(16px, 2.4vw, 28px);
+  gap: 0 clamp(8px, 1vw, 12px);
   min-width: 0;
 }
 
@@ -308,7 +345,7 @@
 }
 
 .app-site-footer-links > .app-site-footer-group + .app-site-footer-group {
-  padding-left: clamp(12px, 1.8vw, 22px);
+  padding-left: clamp(8px, 1vw, 12px);
   border-left: 1px solid var(--color-line);
 }
 
@@ -317,7 +354,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  margin-top: 20px;
+  margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid var(--color-line);
   color: var(--color-muted);
@@ -336,31 +373,30 @@
   margin: 0;
 }
 
-.app-site-footer-top {
-  display: inline-flex;
-  min-height: 36px;
+.app-site-footer-legal-links {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-control);
-  color: var(--color-ink);
-  background: var(--color-surface);
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 750;
-  cursor: pointer;
-  transition:
-    border-color 150ms ease,
-    color 150ms ease,
-    background 150ms ease;
+  gap: 4px 10px;
+  margin-left: auto;
 }
 
-.app-site-footer-top:hover,
-.app-site-footer-top:focus-visible {
-  border-color: var(--color-primary);
+.app-site-footer-legal-links a {
+  color: var(--color-muted);
+  font-size: 12px;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+.app-site-footer-legal-links a:hover,
+.app-site-footer-legal-links a:focus-visible {
   color: var(--color-primary-dark);
-  background: var(--color-primary-soft);
+  text-decoration: underline;
+}
+
+.app-site-footer-legal-links span {
+  color: var(--color-line);
 }
 
 .app-site-footer :focus-visible {
@@ -389,6 +425,10 @@
     justify-content: space-between;
   }
 
+  .app-site-footer-brand-actions {
+    max-width: 100%;
+  }
+
   .app-site-footer-links {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px 18px;
@@ -409,6 +449,16 @@
   }
 }
 
+@media (max-width: 680px) {
+  .unified-app-shell:has(.storefront-chat-launcher) .app-site-footer-brand-row {
+    padding-right: calc(68px + env(safe-area-inset-right));
+  }
+
+  .unified-app-shell:has(.storefront-chat-launcher) .app-site-footer-bottom {
+    padding-right: calc(68px + env(safe-area-inset-right));
+  }
+}
+
 @media (max-width: 420px) {
   .app-site-footer-inner {
     padding-inline: 14px;
@@ -418,13 +468,15 @@
     align-items: flex-start;
   }
 
-  .app-site-footer-bottom p {
+  .app-site-footer-legal-links {
     flex-basis: 100%;
     order: 2;
+    margin-left: 0;
   }
 
-  .app-site-footer-top {
-    margin-left: auto;
+  .app-site-footer-bottom p {
+    flex-basis: 100%;
+    order: 3;
   }
 
   .app-site-footer-store-badges {

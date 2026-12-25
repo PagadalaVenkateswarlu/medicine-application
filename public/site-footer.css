@@ -74,6 +74,25 @@
   margin: 0;
 }
 
+.public-site-footer-legal-links {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-left: auto;
+}
+
+.public-site-footer-legal-links a {
+  font-size: .75rem;
+  text-decoration: none;
+}
+
+.public-site-footer-legal-links a:hover,
+.public-site-footer-legal-links a:focus-visible {
+  text-decoration: underline;
+}
+
 @media (max-width: 640px) {
   .public-site-footer-links {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -84,5 +103,10 @@
     margin-bottom: 0;
     font-size: .74rem;
     white-space: nowrap;
+  }
+
+  .public-site-footer-legal-links {
+    flex-basis: 100%;
+    margin-left: 0;
   }
 }

@@ -17,21 +17,45 @@ function getPageScroller() {
 }
 
 function getHeaderOffset(scroller) {
-  const header = document.querySelector('.storefront-page .storefront-header, .app-shell .topbar')
-  if (!header) return 0
+  const header = Array.from(document.querySelectorAll(
+    '.unified-consumer-header, .unified-mobile-header, .storefront-page .storefront-header, .app-shell .topbar',
+  )).find((candidate) => {
+    const style = getComputedStyle(candidate)
+    return style.display !== 'none' && candidate.getBoundingClientRect().height > 0
+  })
 
-  const position = getComputedStyle(header).position
-  const headerBottom = Math.round(header.getBoundingClientRect().bottom)
-  const headerOffset = position === 'sticky' || position === 'fixed'
-    ? Math.max(0, headerBottom + 8)
-    : scroller.scrollTop === 0 ? Math.max(0, headerBottom + 8) : 0
-  const homeRow = document.querySelector('.storefront-page .storefront-header-home-row')
-  if (!homeRow) return headerOffset
+  let headerBottom = 0
+  let headerOffset = 0
+  if (header) {
+    const position = getComputedStyle(header).position
+    headerBottom = Math.round(header.getBoundingClientRect().bottom)
+    headerOffset = position === 'sticky' || position === 'fixed'
+      ? Math.max(0, headerBottom + 2)
+      : scroller.scrollTop === 0 ? Math.max(0, headerBottom + 2) : 0
 
-  const homeRowBounds = homeRow.getBoundingClientRect()
-  return homeRowBounds.bottom > headerBottom && homeRowBounds.top < window.innerHeight
-    ? Math.max(headerOffset, Math.round(homeRowBounds.bottom) + 8)
-    : headerOffset
+    const homeRow = document.querySelector('.storefront-page .storefront-header-home-row')
+    if (homeRow) {
+      const homeRowBounds = homeRow.getBoundingClientRect()
+      if (homeRowBounds.bottom > headerBottom && homeRowBounds.top < window.innerHeight) {
+        headerOffset = Math.max(headerOffset, Math.round(homeRowBounds.bottom) + 2)
+      }
+    }
+  }
+
+  const tabOffset = Array.from(document.querySelectorAll(
+    'nav[aria-label="Customer destinations"], .storefront-destination-nav',
+  )).reduce((offset, candidate) => {
+    const style = getComputedStyle(candidate)
+    const bounds = candidate.getBoundingClientRect()
+    const isTopNavigation = bounds.top <= headerBottom + 120
+      && bounds.top < window.innerHeight
+      && bounds.bottom > headerOffset
+    return style.display !== 'none' && style.position === 'sticky' && bounds.height > 0 && isTopNavigation
+      ? Math.max(offset, Math.round(bounds.bottom) + 2)
+      : offset
+  }, headerOffset)
+
+  return Math.max(headerOffset, tabOffset)
 }
 
 export default function PageScrollProgress() {
@@ -44,7 +68,7 @@ export default function PageScrollProgress() {
       if (!progressBar) return
 
       const scroller = getPageScroller()
-      progressBar.style.top = `${getHeaderOffset(scroller)}px`
+      progressBar.style.setProperty('--page-scroll-progress-top', `${getHeaderOffset(scroller)}px`)
       window.cancelAnimationFrame(frameRef.current)
       frameRef.current = window.requestAnimationFrame(() => {
         const scrollableDistance = scroller.scrollHeight - scroller.clientHeight

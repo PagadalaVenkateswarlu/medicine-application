@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en-IN" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f8f4" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>About and policies | MedVaidya</title>
+    <link rel="stylesheet" href="/site-footer.css" />
+    <style>
+      :root { color-scheme: light; font-family: "Noto Sans", "Segoe UI", Arial, sans-serif; color: #23372c; background: #f5f8f4; }
+      * { box-sizing: border-box; }
+      body { margin: 0; line-height: 1.7; overflow-wrap: anywhere; }
+      main { width: min(100% - 32px, 920px); margin: 0 auto; padding: 20px 0 48px; }
+      header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0 20px; border-bottom: 1px solid #dfe8df; }
+      a { color: #17684f; font-weight: 650; text-underline-offset: 3px; }
+      h1 { margin: 26px 0 8px; font-size: clamp(30px, 6vw, 42px); line-height: 1.2; }
+      h2 { margin: 0 0 8px; font-size: clamp(20px, 4vw, 24px); line-height: 1.35; }
+      p, li { color: #53665a; }
+      .status { margin: 0 0 20px; padding: 14px 16px; border: 1px solid #e8c994; border-radius: 12px; background: #fff8e9; color: #614d25; font-weight: 700; }
+      .policy-card { scroll-margin-top: 16px; margin: 16px 0; padding: clamp(16px, 3vw, 24px); border: 1px solid #dce7de; border-radius: 14px; background: #fff; }
+      .policy-card p:last-child, .policy-card ul:last-child { margin-bottom: 0; }
+      li + li { margin-top: 8px; }
+      :focus-visible { outline: 3px solid #6f9b7c; outline-offset: 3px; }
+      @media (max-width: 560px) { main { width: min(100% - 24px, 920px); } header { align-items: flex-start; flex-direction: column; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="/shop">← Back to MedVaidya</a>
+        <a href="/compliance.html">Regulatory readiness notes</a>
+      </header>
+      <h1>About MedVaidya and site policies</h1>
+      <p class="status" role="note">Policy status: draft only. These notes are not approved terms or a complete privacy notice. Do not use this deployment scaffold to submit real customer or health-related data.</p>
+
+      <section class="policy-card" id="about" aria-labelledby="about-title">
+        <h2 id="about-title">About us</h2>
+        <p>MedVaidya is a pharmacy marketplace project intended to help customers discover participating pharmacies, review their public listings, and contact a store about availability. Stores provide their own listing and price information, so customers should confirm the exact product, strength, current price, and availability directly with the pharmacy.</p>
+        <p>This service does not provide medical advice, dispense medicines, reserve stock, collect online payment, or schedule delivery.</p>
+      </section>
+
+      <section class="policy-card" id="terms" aria-labelledby="terms-title">
+        <h2 id="terms-title">Terms and conditions — draft</h2>
+        <p>A complete set of terms has not been approved for public use. The current software is a deployment scaffold, not a production-verified pharmacy service. A search or request is not a confirmed order, stock reservation, payment, or delivery booking. Pharmacies must independently confirm listings and handle any request directly with the customer.</p>
+        <p>Before real customer use, the platform operator must publish terms reviewed by qualified Indian legal and pharmacy professionals, including accurate operator and grievance details.</p>
+      </section>
+
+      <section class="policy-card" id="privacy" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">Privacy policy — draft</h2>
+        <p>A complete, approved privacy notice is not yet available. The application may process account details, search and location choices, and information customers submit when contacting a pharmacy. Some health-related information may be sensitive. Do not enter real personal, medical, order, or contact information in this deployment.</p>
+        <p>Before processing real data, the operator must publish a reviewed notice explaining data collected, purposes, service providers, retention, user choices and rights, security limits, and a staffed grievance route. See the <a href="/compliance.html#privacy-readiness">privacy readiness checklist</a> for outstanding review requirements.</p>
+      </section>
+
+      <footer class="public-site-footer">
+        <nav class="public-site-footer-links" aria-label="Company and legal information">
+          <details class="public-site-footer-group" open>
+            <summary><h2>Company &amp; policies</h2></summary>
+            <ul>
+              <li><a href="#about">About us</a></li>
+              <li><a href="#terms">Terms and conditions</a></li>
+              <li><a href="#privacy">Privacy policy</a></li>
+              <li><a href="/compliance.html">Regulatory readiness</a></li>
+            </ul>
+          </details>
+          <details class="public-site-footer-group" open>
+            <summary><h2>Contact</h2></summary>
+            <ul>
+              <li><a href="mailto:support@venkateswaramedical.com">Email MedVaidya</a></li>
+              <li><a href="/shop">Return to the app</a></li>
+            </ul>
+          </details>
+        </nav>
+        <div class="public-site-footer-bottom">
+          <span>© 2026 MedVaidya</span>
+          <span>Informational drafts only — not legal advice.</span>
+        </div>
+      </footer>
+    </main>
+  </body>
+</html>

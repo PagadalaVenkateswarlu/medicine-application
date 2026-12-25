@@ -9,6 +9,9 @@ const localeCodes = [
 const sourceMessages = `
 APP EXPERIENCE PREVIEW
 A–Z
+Calling code
+Country and calling code
+Enter a valid phone number for the selected country.
 Add to demo list
 Z–A
 Call a pharmacy
@@ -61,6 +64,7 @@ This pharmacy has not published a WhatsApp-capable phone number. Use the in-app 
 Choose a store to open its published phone number in WhatsApp, or use in-app chat.
 Chat with {store} on WhatsApp
 Use the WhatsApp support button to contact a selected pharmacy with a public phone number.
+Sign in to contact a pharmacy on WhatsApp.
 Pharmacy support
 WhatsApp order updates
 Get generic order status alerts at your verified sign-in phone by WhatsApp. No medicine or prescription details are included. You can turn this off anytime.
@@ -116,7 +120,7 @@ Batch
 Batch number
 Before publishing, independently confirm the pharmacy’s current drug-sale licence and pharmacist credentials with the relevant authority. This platform does not collect or verify licences or grant government approval.
 Brand
-Browse pharmacies and listed medicines without signing in. Sign in with your mobile number and one-time code to send an order or sourcing request.
+Sign in with your mobile number and one-time code before choosing an area or browsing pharmacy listings.
 CUSTOMER ACCOUNT
 CUSTOMER SUPPORT
 Cabinet consent recorded. You can now save private medicine details.
@@ -159,6 +163,8 @@ Conversation · {count} messages
 Copy template
 Could not enable sound alerts.
 Could not get the shop location. Try again or enter the coordinates manually.
+No address could be resolved for the current location.
+Current location selected, but address details could not be resolved.
 Could not load your medicine cabinet or consent status.
 Could not load the saved photo.
 Could not preview this image.
@@ -412,6 +418,7 @@ Search or pin a map location
 Search requests
 Search requests by request ID or medicine name
 Search area
+Search location
 Search store medicines
 Search stays local and checks request IDs and listed medicine names only.
 Search the web
@@ -421,6 +428,13 @@ Select a location and view nearby pharmacies
 Selected pharmacy
 Selected pharmacy search location
 Selected place
+Selected search location
+Finding the full address…
+No address was found for this location.
+No address was found for this map point.
+The map point was selected, but its full address could not be found.
+Pincode is not available for this map point.
+Could not sign out. Try again.
 Send reset link
 Sending…
 Shared · unavailable
@@ -432,7 +446,10 @@ Shop latitude
 Shop longitude
 Shop name
 Showing {shown} of {total} {pharmacyWord}
+Back
+Enter phone number
 Sign in
+Sign in to your account
 Sign in to request from a listed pharmacy
 Sign in with phone OTP
 Sign out

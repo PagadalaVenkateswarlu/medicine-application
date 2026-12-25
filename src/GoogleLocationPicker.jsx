@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { googleMapsMapId, loadGoogleMapsLibraries } from './lib/googleMaps'
+import { formatLocationAddress, locationAddressFromGeocoder } from './lib/locationAddress'
 import { useLocalization } from './lib/localization'
 
 const defaultMapCenter = { lat: 20.5937, lng: 78.9629 }
@@ -31,7 +32,9 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
   const [mapsLibraries, setMapsLibraries] = useState(null)
   const [disposeMap, setDisposeMap] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [addressLoading, setAddressLoading] = useState(false)
   const [error, setError] = useState('')
+  const selectionRequestId = useRef(0)
 
   useEffect(() => {
     onLocationSelectRef.current = onLocationSelect
@@ -50,7 +53,7 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
         const libraries = await loadGoogleMapsLibraries()
         if (lifecycle.cancelled || !mapElement.current || !autocompleteElement.current) return
 
-        const { Map, InfoWindow, PlaceAutocompleteElement, AdvancedMarkerElement } = libraries
+        const { Map, InfoWindow, Geocoder, PlaceAutocompleteElement, AdvancedMarkerElement } = libraries
         const googleMap = new Map(mapElement.current, {
           center: defaultMapCenter,
           zoom: 5,
@@ -66,19 +69,48 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
           title: t('Selected pharmacy search location'),
         })
         selectedMarker.current = locationMarker
+        const geocoder = new Geocoder()
 
-        const mapClickListener = googleMap.addListener('click', (event) => {
+        const mapClickListener = googleMap.addListener('click', async (event) => {
           if (!event.latLng) return
           const latitude = event.latLng.lat()
           const longitude = event.latLng.lng()
           locationMarker.map = googleMap
           locationMarker.position = event.latLng
-          onLocationSelectRef.current({
-            latitude,
-            longitude,
-            name: t('Pinned location'),
-            label: t('Pinned map location'),
-          })
+          const requestId = ++selectionRequestId.current
+          setAddressLoading(true)
+          setError('')
+          try {
+            const response = await geocoder.geocode({
+              location: { lat: latitude, lng: longitude },
+              region: 'IN',
+            })
+            if (lifecycle.cancelled || requestId !== selectionRequestId.current) return
+
+            const address = locationAddressFromGeocoder(response.results || [], t('Pinned map location'))
+            if (!address) throw new Error(t('No address was found for this map point.'))
+
+            onLocationSelectRef.current({
+              latitude,
+              longitude,
+              ...address,
+              name: address.name || t('Pinned location'),
+            })
+          } catch {
+            if (lifecycle.cancelled || requestId !== selectionRequestId.current) return
+            const address = formatLocationAddress({ fallbackName: t('Pinned map location') })
+            onLocationSelectRef.current({
+              latitude,
+              longitude,
+              ...address,
+              name: t('Pinned location'),
+            })
+            setError(t('The map point was selected, but its full address could not be found.'))
+          } finally {
+            if (!lifecycle.cancelled && requestId === selectionRequestId.current) {
+              setAddressLoading(false)
+            }
+          }
         })
 
         const autocomplete = new PlaceAutocompleteElement()
@@ -87,11 +119,15 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
         autocomplete.style.display = 'block'
         autocomplete.style.width = '100%'
         const placeSelectListener = async ({ placePrediction }) => {
+          const requestId = ++selectionRequestId.current
+          setAddressLoading(true)
+          setError('')
           try {
             const place = placePrediction.toPlace()
             await place.fetchFields({
-              fields: ['formattedAddress', 'location', 'displayName'],
+              fields: ['formattedAddress', 'addressComponents', 'location', 'displayName'],
             })
+            if (lifecycle.cancelled || requestId !== selectionRequestId.current) return
             if (!place.location) throw new Error(t('Google Maps did not return a location for this place.'))
 
             const position = {
@@ -101,15 +137,24 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
             const displayName = typeof place.displayName === 'string'
               ? place.displayName
               : place.displayName?.text
-            const label = place.formattedAddress || displayName || t('Selected place')
+            const address = formatLocationAddress({
+              formattedAddress: place.formattedAddress,
+              addressComponents: place.addressComponents,
+              fallbackName: displayName || t('Selected place'),
+            })
             googleMap.panTo(locationPosition(position))
             googleMap.setZoom(14)
             locationMarker.map = googleMap
             locationMarker.position = locationPosition(position)
-            onLocationSelectRef.current({ ...position, name: displayName || label.split(',')[0], label })
-            setError('')
+            onLocationSelectRef.current({ ...position, ...address })
           } catch (cause) {
-            setError(cause instanceof Error ? cause.message : t('Could not select that place.'))
+            if (!lifecycle.cancelled && requestId === selectionRequestId.current) {
+              setError(cause instanceof Error ? cause.message : t('Could not select that place.'))
+            }
+          } finally {
+            if (!lifecycle.cancelled && requestId === selectionRequestId.current) {
+              setAddressLoading(false)
+            }
           }
         }
         autocomplete.addEventListener('gmp-select', placeSelectListener)
@@ -194,6 +239,7 @@ export default function GoogleLocationPicker({ selectedLocation, stores, onLocat
   return <div className="storefront-map-picker">
     <div className="storefront-map-autocomplete" ref={autocompleteElement} />
     {loading && <p className="storefront-map-status" role="status">{t('Loading Google Maps…')}</p>}
+    {addressLoading && <p className="storefront-map-status" role="status">{t('Finding the full address…')}</p>}
     {error && <p className="storefront-map-status error" role="alert">{error}</p>}
     <div className="storefront-map-canvas" ref={mapElement} aria-label={t('Select a location and view nearby pharmacies')} />
     <p className="storefront-map-status">

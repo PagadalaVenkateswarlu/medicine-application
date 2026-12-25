@@ -138,59 +138,68 @@
 
 * {
   box-sizing: border-box;
+  scrollbar-color: #64748b #e2e8f0;
+  scrollbar-width: auto;
 }
 
 html {
   min-width: 320px;
   min-height: 100%;
-  scrollbar-color: #94a3b8 #e2e8f0;
-  scrollbar-width: thin;
 }
 
-html::-webkit-scrollbar {
-  width: 12px;
-  height: 12px;
+*::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
 }
 
-html::-webkit-scrollbar-track {
+*::-webkit-scrollbar-track {
   background: #e2e8f0;
 }
 
-html::-webkit-scrollbar-thumb {
-  border: 3px solid #e2e8f0;
+*::-webkit-scrollbar-thumb {
+  border: 4px solid #e2e8f0;
   border-radius: 999px;
-  background: #94a3b8;
-}
-
-html::-webkit-scrollbar-thumb:hover {
   background: #64748b;
 }
 
+*::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
 html:has(.storefront-theme-dark),
-html:has(.dark-theme) {
+html:has(.dark-theme),
+html:has(.storefront-theme-dark) *,
+html:has(.dark-theme) * {
   scrollbar-color: #849b8c #263a30;
 }
 
 html:has(.storefront-theme-dark)::-webkit-scrollbar-track,
-html:has(.dark-theme)::-webkit-scrollbar-track {
+html:has(.dark-theme)::-webkit-scrollbar-track,
+html:has(.storefront-theme-dark) *::-webkit-scrollbar-track,
+html:has(.dark-theme) *::-webkit-scrollbar-track {
   background: #263a30;
 }
 
+html:has(.dark-theme)::-webkit-scrollbar-thumb,
 html:has(.storefront-theme-dark)::-webkit-scrollbar-thumb,
-html:has(.dark-theme)::-webkit-scrollbar-thumb {
+html:has(.dark-theme) *::-webkit-scrollbar-thumb,
+html:has(.storefront-theme-dark) *::-webkit-scrollbar-thumb {
   border-color: #263a30;
   background: #849b8c;
 }
 
-html[data-contrast="high"] {
+html[data-contrast="high"],
+html[data-contrast="high"] * {
   scrollbar-color: #000 #fff;
 }
 
-html[data-contrast="high"]::-webkit-scrollbar-track {
+html[data-contrast="high"]::-webkit-scrollbar-track,
+html[data-contrast="high"] *::-webkit-scrollbar-track {
   background: #fff;
 }
 
-html[data-contrast="high"]::-webkit-scrollbar-thumb {
+html[data-contrast="high"]::-webkit-scrollbar-thumb,
+html[data-contrast="high"] *::-webkit-scrollbar-thumb {
   border-color: #fff;
   background: #000;
 }

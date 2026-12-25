@@ -125,17 +125,6 @@ def upgrade() -> None:
         sa.UniqueConstraint("brand_a", "brand_b", name="uq_lasa_drug_pair"),
         sa.CheckConstraint("brand_a <> brand_b", name="ck_lasa_distinct_brands"),
     )
-    op.execute("ALTER TABLE public.lasa_drug_pairs ENABLE ROW LEVEL SECURITY")
-    op.execute("ALTER TABLE public.lasa_drug_pairs FORCE ROW LEVEL SECURITY")
-    op.execute(
-        """
-        CREATE POLICY lasa_drug_pairs_read
-        ON public.lasa_drug_pairs
-        FOR SELECT TO app_runtime, app_retention
-        USING (true)
-        """
-    )
-    op.execute("GRANT SELECT ON public.lasa_drug_pairs TO app_runtime, app_retention")
     op.execute(
         """
         INSERT INTO public.lasa_drug_pairs (brand_a, brand_b, check_instruction)
@@ -147,6 +136,17 @@ def upgrade() -> None:
         ON CONFLICT (brand_a, brand_b) DO NOTHING
         """
     )
+    op.execute("ALTER TABLE public.lasa_drug_pairs ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE public.lasa_drug_pairs FORCE ROW LEVEL SECURITY")
+    op.execute(
+        """
+        CREATE POLICY lasa_drug_pairs_read
+        ON public.lasa_drug_pairs
+        FOR SELECT TO app_runtime, app_retention
+        USING (true)
+        """
+    )
+    op.execute("GRANT SELECT ON public.lasa_drug_pairs TO app_runtime, app_retention")
 
     op.create_table(
         "pharmacovigilance_signals",

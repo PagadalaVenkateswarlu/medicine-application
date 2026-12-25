@@ -497,6 +497,20 @@ class CustomerRequestInput(BaseModel):
     identity_verified: Literal[True]
 
 
+class CustomerActivationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("first_name", "last_name")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Enter both your first and last name.")
+        return value
+
+
 class StaffInvitationInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: str = Field(min_length=3, max_length=254)
@@ -2505,6 +2519,7 @@ def get_customer_audit_events(
 @app.post("/api/customer/activate")
 def activate_customer_account(
     user: Annotated[AuthenticatedUser, Depends(get_customer_activation_user)],
+    customer: CustomerActivationInput,
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     require_staging_synthetic_identity(user)
@@ -2521,6 +2536,11 @@ def activate_customer_account(
     claims = dict(firebase_user.custom_claims or {})
     if claims.get("store_role") is not None:
         raise HTTPException(status_code=409, detail="This account already has a role assignment.")
+    firebase_admin_auth.update_user(
+        actor_uid,
+        display_name=f"{customer.first_name} {customer.last_name}",
+        app=get_identity_platform_app(),
+    )
     claims["store_role"] = "customer"
     claims.pop("store_owner_id", None)
     firebase_admin_auth.set_custom_user_claims(actor_uid, claims, app=get_identity_platform_app())

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { appLanguages, quickLanguageCodes, useLocalization } from './lib/localization'
 import './LanguageSelector.css'
 
@@ -74,7 +75,7 @@ export default function LanguageSelector({ compact = false }) {
     >
       <span className="storefront-language-label">{t('Language')}</span>
       <span className="storefront-language-value">{selectedLanguage}</span>
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+      <ChevronDown aria-hidden="true" size={16} />
     </button>
     {open && <div className="storefront-language-menu" id="app-language-menu" role="group" aria-label={t('Choose language')}>
       <p className="storefront-language-review-note">{t('Draft translations need fluent review.')}</p>

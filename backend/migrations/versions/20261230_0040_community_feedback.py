@@ -32,7 +32,7 @@ def upgrade() -> None:
             app_variant TEXT NOT NULL
                 CHECK (app_variant IN ('consumer_web', 'consumer_mobile', 'pharmacy_pos')),
             triage_status TEXT NOT NULL DEFAULT 'new'
-                CHECK (status IN ('new', 'reviewed', 'planned', 'resolved', 'dismissed')),
+                CHECK (triage_status IN ('new', 'reviewed', 'planned', 'resolved', 'dismissed')),
             triage_updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
             created_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )

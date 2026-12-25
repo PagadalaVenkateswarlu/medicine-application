@@ -137,51 +137,11 @@ def upgrade() -> None:
         ["caregiver_uid", "check_in_requested_at"],
     )
     op.execute(
-        """
-        CREATE POLICY medication_reminders_caregiver_read
-        ON public.medication_reminders
-        FOR SELECT TO app_runtime
-        USING (
-            EXISTS (
-                SELECT 1
-                FROM public.caregiver_links link
-                WHERE link.patient_uid = medication_reminders.customer_uid
-                  AND link.caregiver_uid = current_setting('app.user_id', true)
-                  AND link.consent_status = 'ACTIVE'
-            )
-        )
-        """
-    )
-    op.execute(
-        """
-        CREATE POLICY medication_dose_logs_caregiver_read
-        ON public.medication_dose_logs
-        FOR SELECT TO app_runtime
-        USING (
-            EXISTS (
-                SELECT 1
-                FROM public.caregiver_links link
-                WHERE link.patient_uid = medication_dose_logs.customer_uid
-                  AND link.caregiver_uid = current_setting('app.user_id', true)
-                  AND link.consent_status = 'ACTIVE'
-            )
-        )
-        """
-    )
-    op.execute(
         "GRANT SELECT ON public.cdsco_recall_registry TO app_runtime"
     )
 
 
 def downgrade() -> None:
-    op.execute(
-        "DROP POLICY IF EXISTS medication_dose_logs_caregiver_read "
-        "ON public.medication_dose_logs"
-    )
-    op.execute(
-        "DROP POLICY IF EXISTS medication_reminders_caregiver_read "
-        "ON public.medication_reminders"
-    )
     op.execute("REVOKE SELECT ON public.cdsco_recall_registry FROM app_runtime")
     op.drop_index("ix_caregiver_links_checkin", table_name="caregiver_links")
     op.drop_column("caregiver_links", "check_in_requested_at")

@@ -124,6 +124,7 @@
 }
 
 .unified-icon-button,
+.unified-location-button,
 .unified-feedback-button,
 .unified-sos-button {
   min-height: 36px;
@@ -136,6 +137,20 @@
   padding: 7px 9px;
   font-size: 11px;
   font-weight: 750;
+}
+
+.unified-location-button {
+  max-width: 250px;
+  gap: 6px;
+  color: var(--color-primary-dark, #115e59);
+  cursor: pointer;
+}
+
+.unified-location-button span {
+  overflow: hidden;
+  max-width: 205px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .unified-sos-button {
@@ -333,6 +348,15 @@
   .unified-consumer-actions .unified-sos-button {
     min-width: 38px;
     min-height: 38px;
+  }
+  .unified-authenticated-header > .unified-location-button {
+    max-width: min(130px, 34vw);
+    min-height: 38px;
+    gap: 4px;
+    padding: 0 6px;
+  }
+  .unified-authenticated-header > .unified-location-button span {
+    max-width: 76px;
   }
 
   .unified-consumer-header .storefront-language-menu {
@@ -753,6 +777,107 @@
   white-space: nowrap;
 }
 
+#root .unified-public-header .unified-theme-picker {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+#root .unified-public-header .unified-theme-picker > .unified-icon-button {
+  border-color: var(--color-border, #e2e8f0);
+  color: var(--color-ink, #0f172a);
+  background: var(--color-surface, #fff);
+}
+
+#root .unified-public-header .unified-theme-picker > .unified-icon-button:hover,
+#root .unified-public-header .unified-theme-picker > .unified-icon-button[aria-expanded="true"] {
+  border-color: var(--color-primary, #0f766e);
+  color: var(--color-primary-dark, #115e59);
+  background: var(--color-primary-soft, #e6f4f1);
+}
+
+#root .unified-public-header .unified-theme-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 100;
+  display: grid;
+  width: min(18rem, calc(100vw - 1rem));
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 14px;
+  color: var(--color-ink, #0f172a);
+  background: var(--color-surface, #fff);
+  box-shadow: 0 12px 32px rgb(15 23 42 / 18%);
+  white-space: normal;
+}
+
+#root .unified-public-header .unified-theme-menu > strong {
+  font-size: 14px;
+  font-weight: 750;
+}
+
+#root .unified-public-header .unified-theme-modes,
+#root .unified-public-header .unified-theme-palettes {
+  display: grid;
+  gap: 7px;
+}
+
+#root .unified-public-header .unified-theme-modes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#root .unified-public-header .unified-theme-palettes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#root .unified-public-header .unified-theme-menu button {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 38px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 9px;
+  color: var(--color-ink, #0f172a);
+  background: var(--color-bg, #f8fafc);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+#root .unified-public-header .unified-theme-modes button {
+  justify-content: center;
+  font-size: 13px;
+}
+
+#root .unified-public-header .unified-theme-palettes button > span {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  border: 1px solid rgb(15 23 42 / 20%);
+  border-radius: 50%;
+}
+
+#root .unified-public-header .unified-theme-menu button[aria-pressed="true"] {
+  border-color: var(--color-primary, #0f766e);
+  color: var(--color-primary-dark, #115e59);
+  background: var(--color-primary-soft, #e6f4f1);
+}
+
+#root .unified-public-header .unified-theme-menu button:hover {
+  border-color: var(--color-primary, #0f766e);
+}
+
+#root .unified-public-header .unified-theme-menu button:focus-visible,
+#root .unified-public-header .unified-theme-picker > .unified-icon-button:focus-visible {
+  outline: 3px solid var(--color-primary, #0f766e);
+  outline-offset: 2px;
+}
+
 #root .unified-public-nav {
   display: flex;
   min-width: 0;
@@ -762,36 +887,13 @@
   white-space: nowrap;
 }
 
-#root .unified-public-link {
-  display: inline-flex;
-  flex: 0 0 auto;
-  min-height: 36px;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  color: var(--color-ink);
-  background: transparent;
-  font-family: var(--font-ui);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-  text-decoration: none;
-  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+#root .unified-public-nav .unified-consumer-actions {
+  gap: 6px;
+  flex-wrap: nowrap;
 }
 
-#root .unified-public-link svg {
-  flex: 0 0 auto;
-  color: var(--color-primary);
-}
-
-#root .unified-public-link:hover,
-#root .unified-public-link:focus-visible {
-  border-color: color-mix(in srgb, var(--color-primary) 26%, var(--color-line));
-  color: var(--color-primary-dark);
-  background: var(--color-primary-soft);
+#root .unified-public-nav .app-language-selector {
+  width: min(190px, 24vw);
 }
 
 #root .unified-public-nav .unified-sos-pill {
@@ -801,8 +903,14 @@
   min-height: 36px;
   gap: 2px;
   padding: 0 4px 0 10px;
+  color: var(--emergency-fg, #b91c1c);
   border-color: color-mix(in srgb, var(--emergency-fg) 30%, var(--color-line));
   background: var(--emergency-bg);
+}
+
+#root .unified-public-nav .unified-sos-pill a:hover,
+#root .unified-public-nav .unified-sos-pill .unified-sos-button:hover {
+  background: color-mix(in srgb, var(--emergency-fg) 16%, var(--emergency-bg));
 }
 
 #root .unified-public-nav .unified-sos-label {
@@ -828,7 +936,7 @@
   font-weight: 800;
 }
 
-#root .unified-public-nav .unified-sign-in-button {
+#root .unified-public-nav :is(.unified-sign-in-button, .unified-sign-out-button) {
   display: inline-flex;
   flex: 0 0 auto;
   min-height: 36px;
@@ -848,10 +956,31 @@
   transition: background 160ms ease, box-shadow 160ms ease;
 }
 
-#root .unified-public-nav .unified-sign-in-button:hover,
-#root .unified-public-nav .unified-sign-in-button:focus-visible {
+#root .unified-public-nav :is(.unified-sign-in-button, .unified-sign-out-button):hover,
+#root .unified-public-nav :is(.unified-sign-in-button, .unified-sign-out-button):focus-visible {
   background: var(--color-primary-dark);
   box-shadow: 0 4px 12px color-mix(in srgb, var(--color-primary) 26%, transparent);
+}
+
+#root .unified-authenticated-header .unified-sign-out-button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.unified-signout-error {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 12px;
+  z-index: 100;
+  max-width: min(360px, calc(100vw - 24px));
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-danger, #b91c1c);
+  border-radius: 9px;
+  color: var(--color-danger, #b91c1c);
+  background: var(--color-surface, #fff);
+  box-shadow: 0 8px 20px rgb(15 23 42 / 14%);
+  font-size: 12px;
 }
 
 @media (max-width: 760px) {
@@ -859,20 +988,299 @@
     gap: 4px;
   }
 
-  #root .unified-public-link span {
+  #root .unified-public-header .unified-brand {
     display: none;
   }
 
-  #root .unified-public-link {
+  #root .unified-public-nav .unified-consumer-actions {
+    gap: 4px;
+  }
+
+  #root .unified-public-nav .unified-sos-button span {
+    display: none;
+  }
+
+  #root .unified-public-nav .app-language-selector {
+    width: clamp(72px, 22vw, 132px);
+    min-width: 72px;
+    flex: 0 1 clamp(72px, 22vw, 132px);
+  }
+
+  #root .unified-public-header .unified-icon-button {
+    display: inline-flex;
+    width: 36px;
     min-width: 36px;
-    padding-inline: 8px;
+    min-height: 36px;
+    flex: 0 0 36px;
+    padding-inline: 0;
   }
 
-  #root .unified-public-nav .unified-sos-label span {
+  #root .unified-public-header .unified-icon-button .unified-public-theme-label {
     display: none;
   }
 
-  #root .unified-public-nav .unified-sign-in-button {
+  #root .unified-public-nav .unified-sos-pill {
+    min-width: 100px;
+    gap: 0;
+    padding-inline: 2px;
+  }
+
+  #root .unified-public-nav .unified-sos-button {
+    width: 28px;
+    min-width: 28px;
+    padding: 0;
+  }
+
+  #root .unified-public-nav .unified-sos-pill a {
+    min-width: 26px;
+    flex-basis: 26px;
+  }
+
+  #root .unified-public-nav .unified-sos-divider {
+    display: none;
+  }
+
+  #root .unified-public-nav :is(.unified-sign-in-button, .unified-sign-out-button) {
     padding-inline: 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  #root .unified-public-nav :is(.unified-sign-in-button, .unified-sign-out-button) span {
+    display: none;
+  }
+}
+
+@media (min-width: 761px) {
+  #root .unified-public-nav .unified-consumer-actions {
+    gap: 12px;
+  }
+
+  #root .unified-public-nav .accessibility-controls-shell {
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #root .unified-public-nav .accessibility-controls-shell .accessibility-controls-zoom {
+    gap: 4px;
+    padding: 3px;
+    border: 1px solid var(--color-border, #e2e8f0);
+    border-radius: 12px;
+    background: var(--color-bg, #f8fafc);
+  }
+
+  #root .unified-public-nav .accessibility-controls-shell .accessibility-controls-zoom button {
+    box-sizing: border-box;
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    font-size: 13px;
+  }
+
+  #root .unified-public-nav .accessibility-controls-shell .accessibility-controls-zoom button:not(:disabled):hover {
+    background: var(--color-primary-soft, #f0fdfa);
+    color: var(--color-primary-dark, #115e59);
+  }
+
+  #root .unified-public-nav .accessibility-controls-shell .accessibility-controls-zoom output {
+    min-width: 42px;
+    color: var(--color-ink, #0f172a);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  #root .unified-public-nav .accessibility-shell-contrast {
+    box-sizing: border-box;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    border-radius: 11px;
+    border-color: var(--color-border, #e2e8f0);
+    background: var(--color-surface, #fff);
+  }
+
+  #root .unified-public-nav .accessibility-shell-contrast[aria-pressed="true"] {
+    border-color: var(--color-primary, #0f766e);
+    color: var(--color-primary-foreground, #fff);
+    background: var(--color-primary, #0f766e);
+  }
+
+  #root .unified-public-nav .accessibility-shell-contrast svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  #root .unified-public-header .unified-icon-button {
+    box-sizing: border-box;
+    min-width: 64px;
+    height: 44px;
+    min-height: 44px;
+    gap: 8px;
+    padding: 0 12px;
+    border-radius: 11px;
+    background: var(--color-surface, #fff);
+    font-size: 12px;
+  }
+
+  #root .unified-public-header .unified-icon-button svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  #root .unified-public-nav .app-language-selector .storefront-language-toggle {
+    height: 44px;
+    border-radius: 12px;
+  }
+
+  #root .unified-public-nav .unified-sos-pill {
+    height: 44px;
+    min-height: 44px;
+    gap: 3px;
+    padding-inline: 6px;
+    border-radius: 14px;
+  }
+
+  #root .unified-public-nav .unified-sos-pill .unified-sos-button {
+    min-height: 36px;
+    gap: 6px;
+    padding-inline: 8px;
+    border-radius: 9px;
+    font-size: 12px;
+  }
+
+  #root .unified-public-nav .unified-sos-pill a {
+    min-width: 30px;
+    flex-basis: 30px;
+    height: 30px;
+    border-radius: 9px;
+    font-size: 13px;
+  }
+
+  #root .unified-public-nav :is(.unified-sign-in-button, .unified-sign-out-button) {
+    min-height: 44px;
+    gap: 8px;
+    padding-inline: 16px;
+    border-radius: 11px;
+  }
+
+  #root .unified-public-header .storefront-language-toggle,
+  #root .unified-public-nav .accessibility-controls-shell,
+  #root .unified-public-nav .accessibility-shell-contrast,
+  #root .unified-public-header .unified-icon-button,
+  #root .unified-public-nav .unified-sos-pill,
+  #root .unified-public-header .unified-location-button,
+  #root .unified-public-header .unified-feedback-button,
+  #root .unified-public-nav :is(.unified-sign-in-button, .unified-sign-out-button) {
+    box-sizing: border-box;
+    height: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 960px) {
+  #root .unified-public-header {
+    height: auto !important;
+    min-height: 0 !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    padding: 8px 12px !important;
+    row-gap: 8px;
+  }
+
+  #root .unified-public-header .unified-brand {
+    justify-self: start;
+    width: max-content;
+  }
+
+  #root .unified-public-nav {
+    width: 100%;
+  }
+
+  #root .unified-public-nav .unified-consumer-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 767px) {
+  #root .unified-public-header {
+    display: grid !important;
+    height: auto !important;
+    min-height: 0 !important;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) !important;
+    padding: 8px 12px !important;
+    row-gap: 8px;
+  }
+
+  #root .unified-public-nav {
+    width: 100%;
+    height: auto;
+    justify-content: stretch;
+  }
+
+  #root .unified-public-nav .unified-consumer-actions {
+    display: grid;
+    width: 100%;
+    height: auto;
+    flex: none;
+    align-items: center;
+    justify-content: initial;
+    grid-template-columns: minmax(112px, 1fr) 36px minmax(54px, 1fr) auto;
+    grid-template-rows: 48px 52px;
+    grid-template-areas:
+      "language . . signin"
+      "access theme emergency emergency";
+    gap: 8px;
+  }
+
+  #root .unified-public-nav .app-language-selector {
+    grid-area: language;
+    width: min(100%, 220px);
+    min-width: 0;
+    flex: none;
+  }
+
+  #root .unified-public-nav .accessibility-controls-shell {
+    grid-area: access;
+    justify-self: start;
+  }
+
+  #root .unified-public-header .unified-theme-picker {
+    grid-area: theme;
+    justify-self: start;
+  }
+
+  #root .unified-public-header .unified-theme-chevron,
+  #root .unified-public-header .unified-theme-picker .unified-public-theme-label {
+    display: none;
+  }
+
+  #root .unified-public-header .unified-theme-menu {
+    right: auto;
+    left: 50%;
+    width: min(18rem, calc(100vw - 1rem));
+    transform: translateX(-50%);
+  }
+
+  #root .unified-public-nav .unified-sos-pill {
+    grid-area: emergency;
+    justify-self: end;
+  }
+
+  #root .unified-public-nav :is(.unified-sign-in-button, .unified-sign-out-button) {
+    grid-area: signin;
+    justify-self: end;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 767px) {
+  #root .unified-public-nav .unified-consumer-actions {
+    grid-template-columns: minmax(184px, 1fr) 64px minmax(100px, 1fr) auto;
   }
 }

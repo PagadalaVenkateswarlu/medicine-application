@@ -42,6 +42,26 @@ The API is designed for Google Cloud Identity Platform ID tokens and PostgreSQL.
    uvicorn app.main:app --app-dir backend --reload
    ```
 
+### Repair mixed local table ownership
+
+An existing disposable local database may contain tables owned by more than one
+development role. Alembic migrations that alter existing tables require the
+migration connection to own every altered table. In a local database with mixed
+ownership, repair it once with a database administrator connection:
+
+```sh
+DATABASE_ADMIN_URL='postgresql+psycopg://postgres:password@127.0.0.1:5432/medicine'
+python scripts/repair_local_migration_ownership.py \
+  --old-owner medicine_dev \
+  --new-owner local_migrator
+```
+
+Omit `--apply` first to print and review the ownership repair. The script
+requires `DATABASE_ADMIN_URL` to use `127.0.0.1` or `localhost`, uses only the
+`medicine` database, and must be connected as a PostgreSQL superuser or as a
+role with permission to reassign ownership. It will fail closed for production
+database URLs or invalid role names.
+
 ### Backend tests
 
 Install the development test dependency and run the regression suite from the
@@ -247,7 +267,7 @@ is implemented. Never expose this setting through `VITE_*`.
 
 Use the provided Docker and GKE scaffold. The API builds its SQLAlchemy URL from the mounted `DB_USER_FILE`/`DB_PASSWORD_FILE`, database host/name, and the Cloud SQL Auth Proxy endpoint. Do not put database credentials in ConfigMaps or frontend variables. Use a distinct non-owner `app_runtime` PostgreSQL login for the API, `medicine_migrator` only for Alembic, and `app_retention` only for the suspended retention Job. Keep `app_runtime` non-superuser, without `BYPASSRLS`, and without ownership of RLS-protected tables.
 
-The API sets `app.user_id` transaction-locally from a verified Identity Platform UID. Store/admin business requests require verified email/password sign-in; customer requests require verified phone OTP and the customer role claim assigned by `/api/customer/activate`. Run the provided Alembic Job explicitly with a separate migration identity; do not make every API replica run schema upgrades. Apply the documented grants to runtime and retention roles after migrations. Keep DB pool sizes within Cloud SQL connection limits and size the proxy/API replicas together.
+The API sets `app.user_id` transaction-locally from a verified Identity Platform UID. Store/admin business requests require verified email/password sign-in; customer requests require verified phone OTP and the customer role claim assigned by `/api/customer/activate`. First-time phone customers must submit first and last names to that endpoint; it validates and stores the combined display name in Identity Platform before assigning the customer role. Returning customers need only phone OTP. Run the provided Alembic Job explicitly with a separate migration identity; do not make every API replica run schema upgrades. Apply the documented grants to runtime and retention roles after migrations. Keep DB pool sizes within Cloud SQL connection limits and size the proxy/API replicas together.
 
 ## Current limitations
 

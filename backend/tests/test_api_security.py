@@ -21,6 +21,7 @@ from app.auth import AuthenticatedUser, _local_development_user, get_current_use
 from app.database import get_customer_db, get_platform_admin_db, get_tenant_db
 from app.main import (
     CustomerChatInput,
+    CustomerActivationInput,
     ClinicVerificationApplicationInput,
     ClinicVerificationReviewInput,
     PublicCatalogCategoriesInput,
@@ -935,21 +936,34 @@ class ApiSecurityTests(unittest.TestCase):
         db.get.return_value = None
         firebase_user = SimpleNamespace(custom_claims=None)
         identity_app = object()
+        customer = CustomerActivationInput(first_name="  Ada ", last_name=" Lovelace ")
 
         with (
             patch("app.main.require_staging_synthetic_identity"),
             patch("app.main.firebase_admin_auth.get_user", return_value=firebase_user),
+            patch("app.main.firebase_admin_auth.update_user") as update_user,
             patch("app.main.firebase_admin_auth.set_custom_user_claims") as set_claims,
             patch("app.main.get_identity_platform_app", return_value=identity_app),
         ):
-            result = activate_customer_account(user, db)
+            result = activate_customer_account(user, customer, db)
 
         self.assertEqual(result["status"], "activated")
+        update_user.assert_called_once_with(
+            "customer-1",
+            display_name="Ada Lovelace",
+            app=identity_app,
+        )
         set_claims.assert_called_once_with(
             "customer-1",
             {"store_role": "customer"},
             app=identity_app,
         )
+
+    def test_customer_activation_requires_non_empty_first_and_last_names(self):
+        with self.assertRaises(ValidationError):
+            CustomerActivationInput(first_name="   ", last_name="Lovelace")
+        with self.assertRaises(ValidationError):
+            CustomerActivationInput(first_name="Ada", last_name="")
 
     def test_customer_activation_rejects_an_existing_store_owner(self):
         user = AuthenticatedUser(
@@ -967,7 +981,11 @@ class ApiSecurityTests(unittest.TestCase):
             patch("app.main.firebase_admin_auth.set_custom_user_claims") as set_claims,
         ):
             with self.assertRaises(HTTPException) as raised:
-                activate_customer_account(user, db)
+                activate_customer_account(
+                    user,
+                    CustomerActivationInput(first_name="Ada", last_name="Lovelace"),
+                    db,
+                )
 
         self.assertEqual(raised.exception.status_code, 409)
         set_claims.assert_not_called()

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Contrast } from 'lucide-react'
+import { Eye, ZoomIn, ZoomOut } from 'lucide-react'
 import { useLocalization } from './lib/localization'
 import {
   adjustTextScale,
@@ -58,7 +58,9 @@ export default function AccessibilityControls({ compact = false, shellControls =
           title={t('Decrease text size')}
           disabled={textScale <= TEXT_SCALE_MIN}
           onClick={() => changeTextScale(-1)}
-        >A−</button>
+        >
+          <ZoomOut aria-hidden="true" size={18} />
+        </button>
         <output aria-live="polite" aria-label={t('Current text size')}>{textScale}%</output>
         <button
           type="button"
@@ -66,17 +68,19 @@ export default function AccessibilityControls({ compact = false, shellControls =
           title={t('Increase text size')}
           disabled={textScale >= TEXT_SCALE_MAX}
           onClick={() => changeTextScale(1)}
-        >A+</button>
+        >
+          <ZoomIn aria-hidden="true" size={18} />
+        </button>
       </div>
       <button
         type="button"
         className="accessibility-shell-contrast"
         aria-label={t('High contrast')}
-        title={t('High contrast')}
+        title={`${t('High contrast')}: ${themeMode === 'high-contrast' ? t('On') : t('Off')}`}
         aria-pressed={themeMode === 'high-contrast'}
         onClick={toggleHighContrast}
       >
-        <Contrast aria-hidden="true" />
+        <Eye aria-hidden="true" size={18} />
       </button>
     </div>
   }
@@ -89,14 +93,18 @@ export default function AccessibilityControls({ compact = false, shellControls =
         title={t('Decrease text size')}
         disabled={textScale <= TEXT_SCALE_MIN}
         onClick={() => changeTextScale(-1)}
-      >A−</button>
+      >
+        <ZoomOut aria-hidden="true" size={18} />
+      </button>
       <button
         type="button"
         aria-label={`${t('Increase text size')}, ${textScale}%`}
         title={t('Increase text size')}
         disabled={textScale >= TEXT_SCALE_MAX}
         onClick={() => changeTextScale(1)}
-      >A+</button>
+      >
+        <ZoomIn aria-hidden="true" size={18} />
+      </button>
     </div>}
     <button
       ref={triggerRef}
@@ -115,9 +123,9 @@ export default function AccessibilityControls({ compact = false, shellControls =
       {!compact && <div className="accessibility-text-size-control grid gap-2" role="group" aria-label={t('Text size')}>
         <span className="text-base font-bold">{t('Text size')}</span>
         <div className="grid grid-cols-[minmax(3rem,1fr)_auto_minmax(3rem,1fr)] items-center gap-2">
-          <button className="min-h-12 px-3 rounded-xl" type="button" aria-label={`${t('Decrease text size')}, ${textScale}%`} disabled={textScale <= TEXT_SCALE_MIN} onClick={() => changeTextScale(-1)}>A−</button>
+          <button className="min-h-12 px-3 rounded-xl" type="button" aria-label={`${t('Decrease text size')}, ${textScale}%`} disabled={textScale <= TEXT_SCALE_MIN} onClick={() => changeTextScale(-1)}><ZoomOut aria-hidden="true" size={18} /></button>
           <output className="min-w-14 text-center font-bold tabular-nums" aria-live="polite" aria-label={t('Current text size')}>{textScale}%</output>
-          <button className="min-h-12 px-3 rounded-xl" type="button" aria-label={`${t('Increase text size')}, ${textScale}%`} disabled={textScale >= TEXT_SCALE_MAX} onClick={() => changeTextScale(1)}>A+</button>
+          <button className="min-h-12 px-3 rounded-xl" type="button" aria-label={`${t('Increase text size')}, ${textScale}%`} disabled={textScale >= TEXT_SCALE_MAX} onClick={() => changeTextScale(1)}><ZoomIn aria-hidden="true" size={18} /></button>
         </div>
       </div>}
       <button

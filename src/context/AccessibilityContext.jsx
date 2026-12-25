@@ -3,7 +3,7 @@ import { apiRequest } from '../lib/api'
 import { identityPlatformAuth, isIdentityPlatformConfigured } from '../lib/identityPlatform'
 import { getDevAuthToken } from '../lib/devAuth'
 import { isLocalDemoBuild } from '../lib/localDemoMode'
-import { applyThemeToDocument, themeChangeEvent } from '../lib/themePreference'
+import { applyThemeToDocument, paletteChangeEvent, themeChangeEvent } from '../lib/themePreference'
 
 const CONTRAST_KEY = 'med_ui_contrast_v1'
 const TEXT_SCALE_KEY = 'med_ui_text_scale_v1'
@@ -137,6 +137,16 @@ export function AccessibilityProvider({ children }) {
   }, [])
 
   useEffect(() => {
+    function syncPalette(event) {
+      if (!PALETTE_VALUES.includes(event.detail)) return
+      setPaletteState(event.detail)
+    }
+
+    window.addEventListener(paletteChangeEvent, syncPalette)
+    return () => window.removeEventListener(paletteChangeEvent, syncPalette)
+  }, [])
+
+  useEffect(() => {
     const clamped = normalizeTextScale(textScale)
     try {
       localStorage.setItem(TEXT_SCALE_KEY, String(clamped))
@@ -170,7 +180,9 @@ export function AccessibilityProvider({ children }) {
   }
 
   function setPalette(nextValue) {
-    setPaletteState(normalizePalette(nextValue))
+    const nextPalette = normalizePalette(nextValue)
+    setPaletteState(nextPalette)
+    window.dispatchEvent(new CustomEvent(paletteChangeEvent, { detail: nextPalette }))
   }
 
   function resetAccessibility() {

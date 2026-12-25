@@ -20,10 +20,12 @@ export function loadGoogleMapsLibraries() {
       importLibrary('maps'),
       importLibrary('places'),
       importLibrary('marker'),
-    ]).then(([maps, places, markers]) => ({
+      importLibrary('geocoding'),
+    ]).then(([maps, places, markers, geocoding]) => ({
       Map: maps.Map,
       InfoWindow: maps.InfoWindow,
       LatLngBounds: maps.LatLngBounds,
+      Geocoder: geocoding.Geocoder,
       PlaceAutocompleteElement: places.PlaceAutocompleteElement,
       AdvancedMarkerElement: markers.AdvancedMarkerElement,
     })).catch((error) => {

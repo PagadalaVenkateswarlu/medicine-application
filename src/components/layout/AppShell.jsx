@@ -1,22 +1,29 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { onAuthStateChanged } from '@firebase/auth'
-import { BarChart3, BookOpen, CalendarDays, ClipboardList, Globe, HeartPulse, Inbox, MessageSquareHeart, Package, Phone, Pill, ReceiptText, ShieldCheck, ShoppingCart, Sparkles, Store, User, Users, Wallet, Boxes } from 'lucide-react'
+import { getIdTokenResult, onIdTokenChanged, signOut as firebaseSignOut } from '@firebase/auth'
+import { BarChart3, CalendarDays, ChevronDown, ClipboardList, Globe, HeartPulse, Inbox, LogOut, MapPin, MessageSquareHeart, Moon, Package, Phone, Pill, ReceiptText, ShieldCheck, ShoppingCart, Sparkles, Store, Sun, User, Users, Wallet, Boxes } from 'lucide-react'
 import AccessibilityControls from '../../AccessibilityControls'
 import LanguageSelector from '../../LanguageSelector'
 import MedVBrand from '../../MedVBrand'
 import BottomNav from '../BottomNav'
-import { devAuthChangeEvent, getDevAuthUser, isDevAuthUser } from '../../lib/devAuth'
+import { clearDevAuthSession, devAuthChangeEvent, getDevAuthUser, isDevAuthUser } from '../../lib/devAuth'
 import { identityPlatformAuth } from '../../lib/identityPlatform'
 import { useLocalization } from '../../lib/localization'
+import {
+  customerSearchLocationChangeEvent,
+  customerSearchLocationUpdateEvent,
+} from '../../lib/customerSearchLocationEvents'
+import { customerSignInOpenEvent } from '../../lib/customerSignInEvents'
 import {
   applyPaletteToDocument,
   applyThemeToDocument,
   getInitialTheme,
   paletteChangeEvent,
+  savePalettePreference,
   saveThemePreference,
   themeChangeEvent,
 } from '../../lib/themePreference'
+import { paletteOptions } from '../../lib/themePalettes'
 import FeedbackModal from '../feedback/FeedbackModal'
 import GlobalCommandBar from '../ui/GlobalCommandBar'
 import UiAppShell from '../ui/AppShell'
@@ -25,13 +32,6 @@ import { goBackInApp, isConsumerRoot } from '../../utils/platformNavigation'
 import './AppShell.css'
 
 export { UiAppShell }
-
-// Public (signed-out) destinations are listed in a decision order: browse
-// medicines -> learn about conditions. Emergency help is always reachable.
-const publicDestinations = [
-  { label: 'Medicines', href: '/shop', Icon: Pill },
-  { label: 'Health Conditions', href: '/awareness', Icon: BookOpen },
-]
 
 // Signed-in customer destinations, ordered by the journey: discover -> order ->
 // manage -> track -> account.
@@ -194,6 +194,91 @@ export function resolveAppShellVariant(role = '') {
   return 'consumer_web'
 }
 
+function ThemePicker({ theme, palette, onThemeChange, onPaletteChange }) {
+  const { t } = useLocalization()
+  const [open, setOpen] = useState(false)
+  const pickerRef = useRef(null)
+  const triggerRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) return undefined
+
+    function dismissOutside(event) {
+      if (!pickerRef.current?.contains(event.target)) setOpen(false)
+    }
+
+    function dismissOnEscape(event) {
+      if (event.key !== 'Escape') return
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
+
+    document.addEventListener('pointerdown', dismissOutside)
+    document.addEventListener('keydown', dismissOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside)
+      document.removeEventListener('keydown', dismissOnEscape)
+    }
+  }, [open])
+
+  return <div className="unified-theme-picker" ref={pickerRef}>
+    <button
+      ref={triggerRef}
+      type="button"
+      className="unified-icon-button"
+      aria-label={t('Colour theme')}
+      aria-expanded={open}
+      aria-controls="unified-theme-menu"
+      title={t('Colour theme')}
+      onClick={() => setOpen((current) => !current)}
+    >
+      {theme === 'dark' ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
+      <span className="unified-public-theme-label">{theme === 'dark' ? t('Dark') : t('Light')}</span>
+      <ChevronDown className="unified-theme-chevron" size={14} aria-hidden="true" />
+    </button>
+    {open && <section
+      className="unified-theme-menu"
+      id="unified-theme-menu"
+      aria-label={t('Colour theme')}
+    >
+      <strong>{t('Colour theme')}</strong>
+      <div className="unified-theme-modes" role="group" aria-label={`${t('Light')} / ${t('Dark')}`}>
+        <button
+          type="button"
+          aria-pressed={theme === 'light'}
+          onClick={() => onThemeChange('light')}
+        >
+          <Sun size={16} aria-hidden="true" />
+          {t('Light')}
+        </button>
+        <button
+          type="button"
+          aria-pressed={theme === 'dark'}
+          onClick={() => onThemeChange('dark')}
+        >
+          <Moon size={16} aria-hidden="true" />
+          {t('Dark')}
+        </button>
+      </div>
+      <div className="unified-theme-palettes" role="group" aria-label={t('Colour theme')}>
+        {paletteOptions.map(([value, label, swatch]) => (
+          <button
+            key={value}
+            type="button"
+            aria-label={t(label)}
+            aria-pressed={palette === value}
+            title={t(label)}
+            onClick={() => onPaletteChange(value)}
+          >
+            <span aria-hidden="true" style={{ backgroundColor: swatch }} />
+            {t(label)}
+          </button>
+        ))}
+      </div>
+    </section>}
+  </div>
+}
+
 export default function AppShell({
   variant,
   role,
@@ -208,6 +293,9 @@ export default function AppShell({
   const [detectedUser, setDetectedUser] = useState(() => getDevAuthUser() || identityPlatformAuth?.currentUser || null)
   const user = suppliedUser === undefined ? detectedUser : suppliedUser
   const isConsumerShell = resolvedVariant === 'consumer_web' || resolvedVariant === 'consumer_mobile'
+  const [customerSession, setCustomerSession] = useState(() => (
+    role === 'customer' || getDevAuthUser()?.devRole === 'customer'
+  ))
   const [isCompactViewport, setIsCompactViewport] = useState(() =>
     resolvedVariant === 'consumer_mobile'
     || (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches))
@@ -218,20 +306,59 @@ export default function AppShell({
   const [palette, setPalette] = useState(() => window.localStorage.getItem('vm-palette') || 'sage')
   const [sosOpen, setSosOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState('')
+  const [searchLocation, setSearchLocation] = useState({ name: '', label: '' })
   const authenticated = Boolean(user && (user.emailVerified === true || user.phoneNumber || isDevAuthUser(user)))
-  // Signed-out visitors see only the public header; the signed-in destination
-  // tabs are revealed after authentication so the header stays uncluttered.
-  const showCustomerNavigation = isConsumerShell && authenticated && (role === undefined || role === 'customer')
+  const customerAuthenticated = role === 'customer' || customerSession
+  const showCustomerNavigation = isConsumerShell && customerAuthenticated
 
   useEffect(() => {
-    const syncDevUser = () => setDetectedUser(getDevAuthUser() || identityPlatformAuth?.currentUser || null)
+    function updateSearchLocation(event) {
+      const name = typeof event.detail?.name === 'string' ? event.detail.name : ''
+      const label = typeof event.detail?.label === 'string' ? event.detail.label : ''
+      setSearchLocation({ name, label })
+    }
+    window.addEventListener(customerSearchLocationUpdateEvent, updateSearchLocation)
+    return () => window.removeEventListener(customerSearchLocationUpdateEvent, updateSearchLocation)
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    async function syncUser(nextUser) {
+      const devUser = getDevAuthUser()
+      if (devUser) {
+        setDetectedUser(devUser)
+        setCustomerSession(devUser.devRole === 'customer')
+        return
+      }
+
+      setDetectedUser(nextUser || null)
+      if (!nextUser) {
+        setCustomerSession(false)
+        return
+      }
+
+      try {
+        const token = await getIdTokenResult(nextUser)
+        if (!active || identityPlatformAuth?.currentUser?.uid !== nextUser.uid) return
+        setCustomerSession(token.claims.store_role === 'customer')
+      } catch (error) {
+        console.error('Could not verify the customer role for navigation.', error)
+        if (active) setCustomerSession(false)
+      }
+    }
+    const syncDevUser = () => {
+      void syncUser(getDevAuthUser() || identityPlatformAuth?.currentUser || null)
+    }
     window.addEventListener(devAuthChangeEvent, syncDevUser)
     const unsubscribe = identityPlatformAuth
-      ? onAuthStateChanged(identityPlatformAuth, (nextUser) => {
-        setDetectedUser(nextUser || getDevAuthUser())
+      ? onIdTokenChanged(identityPlatformAuth, (nextUser) => {
+        void syncUser(getDevAuthUser() || nextUser || null)
       })
       : undefined
     return () => {
+      active = false
       window.removeEventListener(devAuthChangeEvent, syncDevUser)
       unsubscribe?.()
     }
@@ -251,6 +378,14 @@ export default function AppShell({
       return
     }
     setFeedbackOpen(true)
+  }
+
+  function requestSearchLocationChange() {
+    if (window.location.pathname !== '/shop') {
+      window.location.assign('/shop')
+      return
+    }
+    window.dispatchEvent(new Event(customerSearchLocationChangeEvent))
   }
 
   function openSos() {
@@ -298,10 +433,37 @@ export default function AppShell({
     }
   }, [])
 
-  function toggleTheme() {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark'
+  function chooseTheme(nextTheme) {
     saveThemePreference(nextTheme)
     setTheme(nextTheme)
+  }
+
+  function choosePalette(nextPalette) {
+    savePalettePreference(nextPalette)
+    setPalette(nextPalette)
+  }
+
+  async function signOutCustomer() {
+    if (signingOut) return
+    setSigningOut(true)
+    setSignOutError('')
+    try {
+      if (isDevAuthUser(user) || getDevAuthUser()?.devRole === 'customer') {
+        clearDevAuthSession()
+      } else if (identityPlatformAuth?.currentUser) {
+        await firebaseSignOut(identityPlatformAuth)
+      } else {
+        throw new Error('No active customer session was found.')
+      }
+
+      setDetectedUser(null)
+      setCustomerSession(false)
+      window.location.replace('/shop')
+    } catch (error) {
+      console.error('Could not sign out the customer.', error)
+      setSignOutError(t('Could not sign out. Try again.'))
+      setSigningOut(false)
+    }
   }
 
   return (
@@ -314,7 +476,7 @@ export default function AppShell({
         paddingBottom: showCustomerNavigation && isCompactViewport ? 'calc(76px + env(safe-area-inset-bottom))' : 0,
       } : undefined}
     >
-      {!authenticated && !hideConsumerHeader && (
+      {isConsumerShell && !customerAuthenticated && !hideConsumerHeader && (
         <header
           className="unified-consumer-header unified-public-header"
           aria-label={t('Public navigation')}
@@ -330,44 +492,62 @@ export default function AppShell({
             background: 'var(--color-surface, #fff)',
           }}
         >
-          <a className="unified-brand" href="/shop" aria-label="MedVaidya home" style={{ minWidth: 0 }}>
-            <MedVBrand compact={isCompactViewport} />
-          </a>
-          <nav className="unified-public-nav" aria-label={t('Public destinations')}>
-            {publicDestinations.map(({ label, href, Icon }) => (
-              <a href={href} className="unified-public-link" key={href} aria-label={t(label)}>
-                <Icon size={16} aria-hidden="true" />
-                <span>{t(label)}</span>
+          {!isCompactViewport && <a className="unified-brand" href="/shop" aria-label="MedVaidya home" style={{ minWidth: 0 }}>
+            <MedVBrand />
+          </a>}
+          <nav className="unified-public-nav" aria-label={t('Public navigation')}>
+            <div className="unified-consumer-actions">
+              <LanguageSelector compact />
+              <AccessibilityControls compact shellControls />
+              <ThemePicker
+                theme={theme}
+                palette={palette}
+                onThemeChange={chooseTheme}
+                onPaletteChange={choosePalette}
+              />
+              <div className="unified-sos-pill" role="group" aria-label={t('Emergency calls')}>
+                <button type="button" className="unified-sos-button" onClick={openSos} aria-label={t('SOS')}>
+                  <Phone size={14} aria-hidden="true" />
+                  <span>{t('SOS')}</span>
+                </button>
+                <a href="tel:112" aria-label={t('Call emergency services at 112')}>112</a>
+                <span className="unified-sos-divider" aria-hidden="true">·</span>
+                <a href="tel:108" aria-label={t('Call ambulance at 108')}>108</a>
+              </div>
+              <a
+                href="/shop#customer-account"
+                className="unified-sign-in-button"
+                aria-label={t('Sign In')}
+                onClick={(event) => {
+                  if (window.location.pathname !== '/shop') return
+                  event.preventDefault()
+                  if (window.location.hash !== '#customer-account') {
+                    window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}#customer-account`)
+                  }
+                  window.dispatchEvent(new Event(customerSignInOpenEvent))
+                }}
+              >
+                <User size={16} aria-hidden="true" />
+                <span>{t('Sign In')}</span>
               </a>
-            ))}
-            <div className="unified-sos-pill" role="group" aria-label={t('Emergency calls')}>
-              <span className="unified-sos-label" aria-hidden="true">
-                <Phone size={14} />
-                <span>{t('SOS')}</span>
-              </span>
-              <a href="tel:112" aria-label={t('Call emergency services at 112')}>112</a>
-              <span className="unified-sos-divider" aria-hidden="true">·</span>
-              <a href="tel:108" aria-label={t('Call ambulance at 108')}>108</a>
             </div>
-            <a href="/account#customer-account" className="unified-sign-in-button" aria-label={t('Sign In')}>
-              <User size={16} aria-hidden="true" />
-              <span>{t('Sign In')}</span>
-            </a>
           </nav>
         </header>
       )}
-      {isConsumerShell && authenticated && !hideConsumerHeader && (
+      {isConsumerShell && customerAuthenticated && !hideConsumerHeader && (
         <>
           <header
-            className="unified-consumer-header"
-            aria-label={t(authenticated ? 'Consumer navigation' : 'Store access')}
+            className="unified-consumer-header unified-public-header unified-authenticated-header"
+            aria-label={t('Consumer navigation')}
             style={{
               position: 'sticky',
               inset: '0 0 auto',
               zIndex: 50,
               height: 56,
               minHeight: 56,
-              gridTemplateColumns: 'auto minmax(0, 1fr)',
+              gridTemplateColumns: isCompactViewport
+                ? 'auto minmax(0, 1fr)'
+                : 'auto auto minmax(0, 1fr)',
               gap: 8,
               padding: `6px ${isCompactViewport ? 8 : 12}px`,
               background: 'var(--color-surface, #fff)',
@@ -378,28 +558,58 @@ export default function AppShell({
                 <span className="unified-brand-mark">M</span>
                 <strong>MedVaidya</strong>
               </a>}
-              <div className="unified-consumer-actions">
-                <LanguageSelector compact />
-                <AccessibilityControls compact shellControls />
-                {!isCompactViewport && <button
-                  type="button"
-                  className="unified-icon-button"
-                  onClick={toggleTheme}
-                  aria-label={theme === 'dark' ? t('Switch to light mode') : t('Switch to dark mode')}
-                  aria-pressed={theme === 'dark'}
-                >{theme === 'dark' ? t('Light') : t('Dark')}</button>}
-                {!isCompactViewport && <button type="button" className="unified-feedback-button" onClick={openFeedback}>
-                  {t('Feedback')}
-                </button>}
-                <div className="unified-sos-pill" role="group" aria-label={t('Emergency calls')}>
-                  <button type="button" className="unified-sos-button" onClick={openSos}>{t('SOS')}</button>
-                  <a href="tel:112" aria-label={t('Call emergency services at 112')}>112</a>
-                  <a href="tel:108" aria-label={t('Call ambulance at 108')}>108</a>
+              <button
+                type="button"
+                className="unified-location-button"
+                aria-label={searchLocation.label
+                  ? t('Change search location, currently {location}').replace('{location}', searchLocation.label)
+                  : t('Choose your search location')}
+                title={searchLocation.label || t('Choose your search location')}
+                onClick={requestSearchLocationChange}
+              >
+                <MapPin size={16} aria-hidden="true" />
+                <span>{searchLocation.label || searchLocation.name || t('Choose your search location')}</span>
+              </button>
+              <nav className="unified-public-nav" aria-label={t('Consumer navigation')}>
+                <div className="unified-consumer-actions">
+                  <LanguageSelector compact />
+                  <AccessibilityControls compact shellControls />
+                  <ThemePicker
+                    theme={theme}
+                    palette={palette}
+                    onThemeChange={chooseTheme}
+                    onPaletteChange={choosePalette}
+                  />
+                  {!isCompactViewport && <button type="button" className="unified-feedback-button" onClick={openFeedback}>
+                    {t('Feedback')}
+                  </button>}
+                  <div className="unified-sos-pill" role="group" aria-label={t('Emergency calls')}>
+                    <button type="button" className="unified-sos-button" onClick={openSos} aria-label={t('SOS')}>
+                      <Phone size={14} aria-hidden="true" />
+                      <span>{t('SOS')}</span>
+                    </button>
+                    <a href="tel:112" aria-label={t('Call emergency services at 112')}>112</a>
+                    <span className="unified-sos-divider" aria-hidden="true">·</span>
+                    <a href="tel:108" aria-label={t('Call ambulance at 108')}>108</a>
+                  </div>
+                  <button
+                    type="button"
+                    className="unified-sign-out-button"
+                    aria-label={t('Sign out')}
+                    title={t('Sign out')}
+                    aria-busy={signingOut}
+                    disabled={signingOut}
+                    onClick={() => void signOutCustomer()}
+                  >
+                    <LogOut size={16} aria-hidden="true" />
+                    <span>{t('Sign out')}</span>
+                  </button>
                 </div>
-              </div>
+              </nav>
             </>
+            {signOutError && <p className="unified-signout-error" role="alert">{signOutError}</p>}
           </header>
-          {authenticated && !isConsumerRoot() && !['/shop', '/orders', '/account'].includes(window.location.pathname) && <div className="unified-consumer-back-row">
+          {customerAuthenticated && !isConsumerRoot() && !['/shop', '/orders', '/account'].includes(window.location.pathname) && <div className="unified-consumer-back-row">
             <button
               type="button"
               className="unified-consumer-back"

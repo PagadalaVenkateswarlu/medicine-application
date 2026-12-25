@@ -1,26 +1,43 @@
 import { useEffect, useState } from "react";
 import {
-  ArrowUpToLine,
   BookOpen,
   CircleHelp,
   Clock3,
-  Facebook,
   HeartPulse,
-  Instagram,
-  Linkedin,
   Mail,
   MapPin,
   Package,
-  Phone,
   Pill,
-  Send,
+  Phone,
   ShieldCheck,
-  Youtube,
 } from "lucide-react";
 import { useLocalization } from "../../lib/localization";
 import "./SiteFooter.css";
 
 const copyrightYear = new Date().getFullYear();
+
+const socialProfiles = [
+  {
+    label: "Facebook",
+    href: "https://www.facebook.com/profile",
+    icon: "/images/brand-icons/facebook.svg",
+  },
+  {
+    label: "Instagram",
+    href: "https://www.instagram.com/pagadalavenkateswarareddy97/",
+    icon: "/images/brand-icons/instagram.svg",
+  },
+  {
+    label: "LinkedIn",
+    href: "https://www.linkedin.com/in/venkateswarlu-pagadala",
+    icon: "/images/brand-icons/linkedin.svg",
+  },
+  {
+    label: "YouTube",
+    href: "https://www.youtube.com/@venkateswarareddypagadala3398",
+    icon: "/images/brand-icons/youtube.svg",
+  },
+];
 
 // Link groups are ordered by how a visitor thinks: discover a pharmacy or
 // medicine first, then their own tools, then how the service works, then help,
@@ -49,7 +66,7 @@ const linkGroups = [
     title: "Company",
     Icon: BookOpen,
     links: [
-      ["About MedVaidya", "/compliance.html"],
+      ["About MedVaidya", "/legal.html#about"],
       ["Regulatory readiness", "/compliance.html"],
       ["Photo credits", "/image-credits.html"],
     ],
@@ -73,15 +90,6 @@ const linkGroups = [
   },
 ];
 
-const socialDestinations = [
-  { label: "Facebook", Icon: Facebook },
-  { label: "Instagram", Icon: Instagram },
-  { label: "X", mark: "X" },
-  { label: "LinkedIn", Icon: Linkedin },
-  { label: "YouTube", Icon: Youtube },
-  { label: "Telegram", Icon: Send },
-];
-
 export default function SiteFooter({
   showAppDownloads: _showAppDownloads = false,
 }) {
@@ -100,11 +108,6 @@ export default function SiteFooter({
   return (
     <footer className="app-site-footer">
       <div className="app-site-footer-inner">
-        <p className="app-site-footer-intro">
-          {t(
-            "Find participating pharmacies, compare their listed medicines, and send a request to a selected store. Availability and prices can change; confirm the exact product and strength with the pharmacy. MedVaidya does not provide medical advice.",
-          )}
-        </p>
         <div className="app-site-footer-brand-row">
           <div className="app-site-footer-brand-block">
             <a
@@ -122,40 +125,33 @@ export default function SiteFooter({
             </p>
           </div>
           <div className="app-site-footer-brand-actions">
-            <div
-              className="app-site-footer-social-icons"
-              role="group"
-              aria-label="Social profiles not configured"
-            >
-              {socialDestinations.map(({ label, mark, Icon }) => (
-                <button key={label} type="button" disabled
-                  title={`${label} profile link is not configured`}
-                  aria-label={`${label} profile link is not configured`}
+            <nav className="app-site-footer-social-icons" aria-label={t("Social media")}>
+              {socialProfiles.map(({ label, href, icon }) => (
+                <a
+                  key={label}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t(`Visit MedVaidya on ${label}`)}
+                  title={label}
                 >
-                  {Icon ? (
-                    <Icon size={17} aria-hidden="true" />
-                  ) : (
-                    <span aria-hidden="true">{mark}</span>
-                  )}
-                </button>
+                  <img src={icon} alt="" aria-hidden="true" />
+                </a>
               ))}
-            </div>
-            <div
-              className="app-site-footer-support-icons"
-              aria-label="MedVaidya support"
-            >
+            </nav>
+            <div className="app-site-footer-support-icons" aria-label="MedVaidya support">
               <a
                 href="mailto:support@venkateswaramedical.com"
-                aria-label="Email MedVaidya support"
-                title="Email MedVaidya support"
+                aria-label={t("Email MedVaidya support")}
+                title={t("Email MedVaidya support")}
               >
                 <Mail size={17} aria-hidden="true" />
               </a>
-              <a href="tel:112" aria-label="Call emergency services">
+              <a href="tel:112" aria-label={t("Call emergency services at 112")}>
                 <Phone size={16} aria-hidden="true" />
                 <span>112</span>
               </a>
-              <a href="tel:108" aria-label="Call ambulance at 108">
+              <a href="tel:108" aria-label={t("Call ambulance at 108")}>
                 <span>108</span>
               </a>
             </div>
@@ -226,21 +222,13 @@ export default function SiteFooter({
           <span className="app-site-footer-copyright">
             © {copyrightYear} MedVaidya
           </span>
-          <p>
-            {t(
-              "Pharmacy listings, stock, and prices are supplied by participating stores and may change. Confirm details directly with the pharmacy. This service does not provide medical advice.",
-            )}
-            {" · "}
-            {t("No online payment")}
-          </p>
-          <button
-            type="button"
-            className="app-site-footer-top"
-            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          >
-            <ArrowUpToLine size={15} aria-hidden="true" />
-            <span>{t("Back to top")}</span>
-          </button>
+          <nav className="app-site-footer-legal-links" aria-label={t("Company and legal information")}>
+            <a href="/legal.html#about">{t("About us")}</a>
+            <span aria-hidden="true">·</span>
+            <a href="/legal.html#terms">{t("Terms and conditions")}</a>
+            <span aria-hidden="true">·</span>
+            <a href="/legal.html#privacy">{t("Privacy Policy")}</a>
+          </nav>
         </div>
       </div>
     </footer>

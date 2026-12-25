@@ -4364,7 +4364,7 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
   max-width: 100%;
   height: auto;
   min-height: 64px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
   align-items: stretch;
   justify-content: stretch;
   gap: 8px;
@@ -5958,7 +5958,7 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
   }
 
   #root .storefront-page .storefront-area-search-fields {
-    grid-template-columns: minmax(0, 1fr) 120px auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   #root .storefront-page .storefront-area-search-fields .storefront-area-submit {
@@ -6015,7 +6015,7 @@ html[data-accessibility-contrast="high"] #root .storefront-page .storefront-care
   }
 
   #root .storefront-page .storefront-area-search-fields {
-    grid-template-columns: minmax(0, 1fr) 84px 104px;
+    grid-template-columns: minmax(0, 1fr) 104px;
     gap: 6px;
   }
 

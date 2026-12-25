@@ -47,7 +47,13 @@ Before applying the API Deployment:
   claims must be assigned only to a test identity with MFA enrolled; verify an
   admin token without its second factor is denied. Enable the phone provider
   with a test-only SMS policy, authorized reCAPTCHA domains, and synthetic
-  test numbers before testing customer OTP.
+  test numbers before testing customer OTP. Identity Platform test phone
+  numbers use fixed codes and do not send SMS; test actual delivery only with
+  an approved test destination in this isolated project and account for SMS
+  charges. Verify first-time sign-up requires a first and last name and
+  returning customer sign-in does not ask for names. Verify country selection and
+  E.164 normalization for intended destinations; the Identity Platform SMS
+  region policy still controls which countries can receive messages.
 - Apply the Alembic Job successfully using `medicine_migrator`, then grant the
   least-privilege table/sequence permissions to `app_runtime` and
   `app_retention`. Confirm the runtime role is not a table owner and has no
@@ -114,16 +120,20 @@ Before applying the API Deployment:
   `VITE_LOCAL_DEMO_DATA` in a deployed client. The local demo adapter stores
   unencrypted synthetic state in browser storage and must never be used with
   staging or production data.
-- For the Capacitor builds, configure the Identity Platform authorized domain
-  and API-key website restrictions for `localhost`, and include the native
-  WebView's `https://localhost` origin in backend `ALLOWED_ORIGINS`. On physical
-  Android and iOS devices, test store email/password sign-in, customer phone
-  OTP, session persistence, store email verification and reset via the
-  configured public website, API failures, and location permission prompts.
-  Confirm the app makes no API request to a placeholder or non-HTTPS origin.
+- For Capacitor builds, include the native WebView's `https://localhost` origin
+  in backend `ALLOWED_ORIGINS`. Firebase's browser-based phone authentication
+  does not support `localhost` as a hosted domain: test web OTP on an authorized
+  HTTPS website, and do not claim native phone OTP works until a supported
+  native flow is implemented and device-tested. On physical Android and iOS
+  devices, test store email/password sign-in, session persistence, store email
+  verification and reset via the configured public website, API failures, and
+  location permission prompts. Confirm the app makes no API request to a
+  placeholder or non-HTTPS origin.
 - Test that customers first select current location, a Google Maps place/map
   point, or a city/locality, and only then enter the main customer page. Confirm
-  they can search medicines and chat with a selected pharmacy from that page.
+  map selections show the returned locality/pincode and reveal the full address;
+  when Geocoding returns no pincode, confirm none is fabricated. Confirm they
+  can search medicines and chat with a selected pharmacy from that page.
   Verify medicine suggestions contain only public listings from the selected
   area, typo corrections are explicit customer choices, ambiguous matches are
   not auto-corrected, and no suggestion implies a medicine substitute.

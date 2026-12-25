@@ -64,9 +64,10 @@ Do not represent these as implemented or production-ready without new evidence:
 - A production-ready mobile app. Capacitor Android/iOS scaffolding packages
   the responsive React website, but device-tested auth/permissions and a
   verified Play Store/App Store release are still outstanding.
-- Google Maps search requires a restricted Maps JavaScript/Places API key and
-  map ID. Without those provider settings, the app must retain explicit
-  current-location and city/locality fallbacks and surface the map error.
+- Google Maps search and map-pin address lookup require a restricted Maps
+  JavaScript, Places, and Geocoding API key plus a map ID. Without those
+  provider settings, the app must retain explicit current-location and
+  city/locality fallbacks and surface the map error.
 - Online checkout, UPI payment collection, payment reconciliation, refunds, or
   payouts. Bills contain manually entered payment instructions only.
 - Order stock reservation, delivery scheduling/tracking, or a delivery
