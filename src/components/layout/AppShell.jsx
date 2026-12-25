@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { onAuthStateChanged } from '@firebase/auth'
-import { BarChart3, CalendarDays, ClipboardList, Globe, HeartPulse, Inbox, MessageSquareHeart, Package, Pill, ReceiptText, ShieldCheck, ShoppingCart, Sparkles, Store, User, Users, Wallet, Boxes } from 'lucide-react'
+import { BarChart3, BookOpen, CalendarDays, ClipboardList, Globe, HeartPulse, Inbox, MessageSquareHeart, Package, Phone, Pill, ReceiptText, ShieldCheck, ShoppingCart, Sparkles, Store, User, Users, Wallet, Boxes } from 'lucide-react'
 import AccessibilityControls from '../../AccessibilityControls'
 import LanguageSelector from '../../LanguageSelector'
 import MedVBrand from '../../MedVBrand'
@@ -26,6 +26,15 @@ import './AppShell.css'
 
 export { UiAppShell }
 
+// Public (signed-out) destinations are listed in a decision order: browse
+// medicines -> learn about conditions. Emergency help is always reachable.
+const publicDestinations = [
+  { label: 'Medicines', href: '/shop', Icon: Pill },
+  { label: 'Health Conditions', href: '/awareness', Icon: BookOpen },
+]
+
+// Signed-in customer destinations, ordered by the journey: discover -> order ->
+// manage -> track -> account.
 const customerDestinations = [
   { label: 'Shop & Compare', href: '/shop', Icon: Store },
   { label: 'Pharmacies', href: '/shop?page=pharmacies', Icon: Store },
@@ -210,7 +219,9 @@ export default function AppShell({
   const [sosOpen, setSosOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const authenticated = Boolean(user && (user.emailVerified === true || user.phoneNumber || isDevAuthUser(user)))
-  const showCustomerNavigation = isConsumerShell && (role === undefined || role === 'customer')
+  // Signed-out visitors see only the public header; the signed-in destination
+  // tabs are revealed after authentication so the header stays uncluttered.
+  const showCustomerNavigation = isConsumerShell && authenticated && (role === undefined || role === 'customer')
 
   useEffect(() => {
     const syncDevUser = () => setDetectedUser(getDevAuthUser() || identityPlatformAuth?.currentUser || null)
@@ -322,16 +333,26 @@ export default function AppShell({
           <a className="unified-brand" href="/shop" aria-label="MedVaidya home" style={{ minWidth: 0 }}>
             <MedVBrand compact={isCompactViewport} />
           </a>
-          <nav aria-label={t('Public destinations')} style={{ display: 'flex', minWidth: 0, alignItems: 'center', justifyContent: 'flex-end', gap: isCompactViewport ? 5 : 12, overflowX: 'auto', whiteSpace: 'nowrap' }}>
-            <a href="/shop" style={{ color: 'var(--color-primary, #0f766e)', fontSize: isCompactViewport ? 10 : 12, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>{t('Medicines')}</a>
-            <a href="/awareness" style={{ color: 'var(--color-primary, #0f766e)', fontSize: isCompactViewport ? 10 : 12, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>{t('Health Conditions')}</a>
-            <div className="unified-sos-pill" role="group" aria-label={t('Emergency calls')} style={{ minWidth: 0, gap: 0 }}>
-              <span style={{ fontSize: isCompactViewport ? 9 : 11, fontWeight: 750 }}>{t('SOS')}</span>
+          <nav className="unified-public-nav" aria-label={t('Public destinations')}>
+            {publicDestinations.map(({ label, href, Icon }) => (
+              <a href={href} className="unified-public-link" key={href} aria-label={t(label)}>
+                <Icon size={16} aria-hidden="true" />
+                <span>{t(label)}</span>
+              </a>
+            ))}
+            <div className="unified-sos-pill" role="group" aria-label={t('Emergency calls')}>
+              <span className="unified-sos-label" aria-hidden="true">
+                <Phone size={14} />
+                <span>{t('SOS')}</span>
+              </span>
               <a href="tel:112" aria-label={t('Call emergency services at 112')}>112</a>
-              <span aria-hidden="true">/</span>
+              <span className="unified-sos-divider" aria-hidden="true">·</span>
               <a href="tel:108" aria-label={t('Call ambulance at 108')}>108</a>
             </div>
-            <a href="/account#customer-account" className="unified-sign-in-button" style={{ minHeight: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '0 10px', borderRadius: 9, color: '#fff', background: 'var(--color-primary, #0f766e)', fontSize: 11, fontWeight: 750, textDecoration: 'none' }}>{t('Sign In')}</a>
+            <a href="/account#customer-account" className="unified-sign-in-button" aria-label={t('Sign In')}>
+              <User size={16} aria-hidden="true" />
+              <span>{t('Sign In')}</span>
+            </a>
           </nav>
         </header>
       )}

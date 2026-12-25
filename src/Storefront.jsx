@@ -894,26 +894,18 @@ function QuickOrderVisual({ visualId }) {
 }
 
 function StorefrontHeroIllustration() {
-  return <svg className="storefront-hero-illustration" viewBox="0 0 440 320" role="img" aria-label="Original illustration of a pharmacy care kit">
-    <defs>
-      <linearGradient id="care-kit-bg" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#e9f8ef" /><stop offset="1" stopColor="#d7eff0" /></linearGradient>
-      <linearGradient id="care-kit-box" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#fff" /><stop offset="1" stopColor="#e7f2eb" /></linearGradient>
-    </defs>
-    <circle cx="223" cy="160" r="144" fill="url(#care-kit-bg)" />
-    <path d="M63 253c47-21 98-30 157-25 55 5 102 20 157 12" fill="none" stroke="#b3d8c3" strokeLinecap="round" strokeWidth="7" />
-    <rect x="112" y="78" width="192" height="177" rx="26" fill="url(#care-kit-box)" stroke="#b6d6c3" strokeWidth="4" />
-    <path d="M163 79V63c0-11 9-20 20-20h50c11 0 20 9 20 20v16" fill="none" stroke="#4b9b76" strokeWidth="10" />
-    <rect x="188" y="119" width="40" height="94" rx="12" fill="#4a9c77" />
-    <rect x="161" y="146" width="94" height="40" rx="12" fill="#4a9c77" />
-    <g transform="rotate(-35 327 112)">
-      <rect x="294" y="83" width="72" height="31" rx="15.5" fill="#fff" stroke="#e8ad66" strokeWidth="3" />
-      <path d="M330 84v30" stroke="#e8ad66" strokeWidth="3" />
-      <path d="M297 99a13 13 0 0 1 13-13h20v26h-20a13 13 0 0 1-13-13Z" fill="#efb36c" />
-    </g>
-    <path d="M83 125c-14-29 1-47 23-51 8 24-1 43-23 51Zm0 0c-12-10-25-10-38-4 6 18 20 25 38 4Z" fill="#83b88d" />
-    <circle cx="334" cy="218" r="20" fill="#fff" stroke="#c7e1d0" strokeWidth="4" />
-    <path d="M334 207v22m-11-11h22" stroke="#e28c83" strokeLinecap="round" strokeWidth="5" />
-  </svg>
+  return <figure className="storefront-hero-figure">
+    <img
+      className="storefront-hero-illustration"
+      src="/images/hero-care-scene.jpg"
+      alt="A neighbourhood pharmacist handing a medicine bag to a customer outside a local pharmacy"
+      width="1152"
+      height="864"
+      loading="eager"
+      decoding="async"
+    />
+    <figcaption>Illustration · not a listed pharmacy</figcaption>
+  </figure>
 }
 
 function CustomerSessionActions({ customerName, onSignOut }) {
